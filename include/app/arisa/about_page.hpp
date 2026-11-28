@@ -44,6 +44,7 @@ public:
     static constexpr float markSide = 44.0F;
     static constexpr float tileRadius = 16.0F;
     static constexpr std::size_t projectColumns = 4;
+    static constexpr std::size_t socialColumns = 2;
     static constexpr std::size_t contributorColumns = 5;
     static constexpr std::string_view contributorsFile = "about/chiaki-ng-CONTRIBUTORS.txt";
     static constexpr std::array<std::string_view, 2> leadingContributors{ "streetpea", "thestr4ng3r" };

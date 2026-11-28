@@ -287,9 +287,7 @@ auto AboutPage::body(composition::Context& context) const -> composition::Elemen
     std::vector<composition::Element> sections;
     sections.push_back(structure::Section(figures()));
     sections.push_back(structure::Section(structure::Section::Labels{}, std::move(notice)));
-    sections.push_back(structure::Section(components::HStack(
-        components::HStackOptions{ .alignment = components::VerticalAlignment::top, .spacing = theme::Space{ 16.0F } },
-        std::move(social))));
+    sections.push_back(structure::Section(rows(std::move(social), socialColumns, 16.0F)));
     sections.push_back(structure::Section(
         structure::Section::Labels{ .header = components::Text(strings->text("akira/about/thanks")) }, std::move(thanked)));
     sections.push_back(structure::Section(
