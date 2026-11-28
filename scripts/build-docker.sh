@@ -44,13 +44,9 @@ if [ "${AKIRA_PLATFORM}" = "nx" ]; then
     done
 fi
 
-LIBRARY_SUFFIX=""
-if [ "${AKIRA_PLATFORM}" = "ounce" ]; then
-    LIBRARY_SUFFIX="-ounce"
-fi
 CORE_DIR="${WITH_CORE:-${SOURCE_DIR}/library/libchiaki-core}"
-BOREALIS_DIR="${WITH_BOREALIS:-${SOURCE_DIR}/library/borealis${LIBRARY_SUFFIX}}"
-WIREGUARD_DIR="${WITH_WIREGUARD:-${SOURCE_DIR}/library/switch-wireguard${LIBRARY_SUFFIX}}"
+BOREALIS_DIR="${WITH_BOREALIS:-${SOURCE_DIR}/library/borealis}"
+WIREGUARD_DIR="${WITH_WIREGUARD:-${SOURCE_DIR}/library/switch-wireguard}"
 LWIP_DIR="${WITH_LWIP:-${SOURCE_DIR}/library/lwip}"
 
 for override in CORE BOREALIS WIREGUARD LWIP NX_DEPS CURL FFMPEG NGHTTP2 SIMDUTF; do

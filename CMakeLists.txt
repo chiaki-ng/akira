@@ -27,13 +27,7 @@ else()
 endif()
 
 # Borealis paths
-if (PLATFORM_SWITCH2)
-    set(AKIRA_LIBRARY_SUFFIX "-ounce")
-else()
-    set(AKIRA_LIBRARY_SUFFIX "")
-endif()
-
-set(BOREALIS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/library/borealis${AKIRA_LIBRARY_SUFFIX} CACHE PATH "Borealis source tree")
+set(BOREALIS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/library/borealis CACHE PATH "Borealis source tree")
 set(BOREALIS_LIBRARY ${BOREALIS_DIR}/library)
 
 if (PLATFORM_SWITCH2)

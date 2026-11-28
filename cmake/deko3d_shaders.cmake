@@ -22,6 +22,13 @@ if (USE_DEKO3D)
     # Compile borealis/nanovg shaders
     if (AKIRA_SHELL STREQUAL "borealis")
         gen_dksh("${SHADER_OUT_DIR}")
+    else()
+        set(AKIRA_DEKO3D_SHIM "${CMAKE_BINARY_DIR}/generated/deko3d_shim")
+        file(WRITE "${AKIRA_DEKO3D_SHIM}/borealis/platforms/switch/dk.hpp" "#pragma once\n\n#include <deko3d.hpp>\n")
+        target_include_directories(${AKIRA_TARGET} BEFORE PRIVATE "${AKIRA_DEKO3D_SHIM}")
+        if (TARGET akira_arisa_shell)
+            target_include_directories(akira_arisa_shell BEFORE PRIVATE "${AKIRA_DEKO3D_SHIM}")
+        endif()
     endif()
 
     # Compile text shaders (video shaders are compiled at runtime via uam library)

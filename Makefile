@@ -21,7 +21,6 @@ DOCKER_BUILD  = docker build -f "$(CURDIR)/docker/ounce/Dockerfile"
 IMAGE_DEPS   :=
 OVERRIDES    := CORE BOREALIS WIREGUARD LWIP
 SUBMODULE_FLAGS :=
-LIBRARY_SUFFIX := -ounce
 TEST_PLATFORM_SRC :=
 else
 IMAGE_HASH   := $(shell cat "$(CURDIR)/docker/nx/Dockerfile" "$(CURDIR)/docker/nx/Dockerfile.dockerignore" "$(CURDIR)/scripts/docker/install-nx-deps.sh" 2>/dev/null | shasum -a 256 | cut -c1-12)
@@ -29,7 +28,6 @@ DOCKER_BUILD  = docker build -f "$(CURDIR)/docker/nx/Dockerfile"
 IMAGE_DEPS   :=
 OVERRIDES    := CORE BOREALIS WIREGUARD LWIP NX_DEPS CURL FFMPEG NGHTTP2 SIMDUTF
 SUBMODULE_FLAGS := --recursive
-LIBRARY_SUFFIX :=
 TEST_PLATFORM_SRC := $(CURDIR)/source/platform/pads/extended/rumble_keys.cpp \
                      $(CURDIR)/source/platform/pads/extended/pad_output_state.cpp
 endif
@@ -486,7 +484,7 @@ lint-structure:
 	@bash "$(CURDIR)/scripts/lint-structure.sh"
 
 submodules:
-	@if [ ! -f "$(CURDIR)/library/borealis$(LIBRARY_SUFFIX)/README.md" ]; then \
+	@if [ ! -f "$(CURDIR)/library/borealis/README.md" ]; then \
 		printf "$(GREEN)[*]$(NC) Initializing submodules...\n"; \
 		git -C "$(CURDIR)" submodule update --init $(SUBMODULE_FLAGS); \
 	fi

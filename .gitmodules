@@ -1,20 +1,12 @@
 [submodule "library/borealis"]
 	path = library/borealis
 	url = git@github.com:xlanor/borealis.git
-[submodule "library/borealis-ounce"]
-	path = library/borealis-ounce
-	url = https://github.com/xlanor/borealis-ounce.git
-	branch = main
 [submodule "library/tomlplusplus"]
 	path = library/tomlplusplus
 	url = https://github.com/marzer/tomlplusplus.git
 [submodule "library/switch-wireguard"]
 	path = library/switch-wireguard
 	url = https://github.com/xlanor/wg-nx.git
-[submodule "library/switch-wireguard-ounce"]
-	path = library/switch-wireguard-ounce
-	url = https://github.com/xlanor/switch-wireguard-ounce.git
-	branch = main
 [submodule "library/lwip"]
 	path = library/lwip
 	url = https://github.com/lwip-tcpip/lwip.git
