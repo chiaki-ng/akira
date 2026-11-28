@@ -1,6 +1,3 @@
-[submodule "library/borealis"]
-	path = library/borealis
-	url = git@github.com:xlanor/borealis.git
 [submodule "library/tomlplusplus"]
 	path = library/tomlplusplus
 	url = https://github.com/marzer/tomlplusplus.git

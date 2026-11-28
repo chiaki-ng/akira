@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 
 #if defined(__SWITCH2__)
 #include <drako3d.hpp>
@@ -9,7 +10,7 @@
 #include <deko3d.hpp>
 #endif
 
-class CMemPool;
+#include "platform/video/deko3d/gpu_buffer.hpp"
 
 namespace akira::platform::deko3d {
 
@@ -49,7 +50,7 @@ public:
 
     virtual auto device() const -> dk::Device = 0;
     virtual auto queue() const -> dk::Queue = 0;
-    virtual auto images() -> CMemPool& = 0;
+    virtual auto allocate(GpuBuffer::Kind kind, std::uint32_t size, std::uint32_t alignment) -> std::optional<GpuBuffer> = 0;
     virtual auto framesInFlight() const -> std::uint32_t = 0;
     virtual auto displaySize() const -> DisplaySize = 0;
     virtual auto allocateImageSlot() -> int = 0;

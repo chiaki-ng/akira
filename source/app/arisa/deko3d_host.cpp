@@ -3,9 +3,28 @@
 #include "app/arisa/deko3d_presenter.hpp"
 #include "log/log.hpp"
 
+#include <cstdlib>
+
 namespace akira::app::arisa {
 
 namespace provider = ::arisa::provider;
+
+class Deko3dHost::Backing final : public platform::deko3d::GpuBuffer::Backing {
+public:
+    explicit Backing(provider::horizon::Deko3dMemory::Allocation allocation)
+        : allocation(std::move(allocation))
+    {
+    }
+
+    auto memblock() const -> DkMemBlock override { return allocation.memblock(); }
+    auto offset() const -> std::uint32_t override { return allocation.offset(); }
+    auto size() const -> std::uint32_t override { return allocation.size(); }
+    auto gpuAddress() const -> DkGpuAddr override { return allocation.gpu_address(); }
+    auto cpuBytes() const -> std::span<std::byte> override { return allocation.cpu_bytes(); }
+
+private:
+    provider::horizon::Deko3dMemory::Allocation allocation;
+};
 
 Deko3dHost::Deko3dHost(provider::horizon::Deko3dGpu& gpu, const provider::SurfaceProvider& surface,
     OverlayHandoff& handoff)
@@ -13,10 +32,8 @@ Deko3dHost::Deko3dHost(provider::horizon::Deko3dGpu& gpu, const provider::Surfac
     , surface(surface)
     , overlayHandoff(handoff)
     , privateQueue(dk::QueueMaker{gpu.device()}.setFlags(DkQueueFlags_Graphics).create())
-    , imagePool(gpu.device(), DkMemBlockFlags_GpuCached | DkMemBlockFlags_Image, 16 * 1024 * 1024)
-    , dataPool(gpu.device(), DkMemBlockFlags_CpuUncached | DkMemBlockFlags_GpuCached, 256 * 1024)
-    , imageDescriptors(dataPool.allocate(imageSlots * sizeof(DkImageDescriptor), DK_IMAGE_DESCRIPTOR_ALIGNMENT))
-    , samplerDescriptors(dataPool.allocate(sizeof(DkSamplerDescriptor), DK_SAMPLER_DESCRIPTOR_ALIGNMENT))
+    , imageDescriptors(reserve(gpu, imageSlots * sizeof(DkImageDescriptor), DK_IMAGE_DESCRIPTOR_ALIGNMENT))
+    , samplerDescriptors(reserve(gpu, sizeof(DkSamplerDescriptor), DK_SAMPLER_DESCRIPTOR_ALIGNMENT))
 {
     writeSampler();
 }
@@ -24,8 +41,18 @@ Deko3dHost::Deko3dHost(provider::horizon::Deko3dGpu& gpu, const provider::Surfac
 Deko3dHost::~Deko3dHost()
 {
     privateQueue.waitIdle();
-    imageDescriptors.destroy();
-    samplerDescriptors.destroy();
+}
+
+auto Deko3dHost::reserve(provider::horizon::Deko3dGpu& gpu, std::uint32_t size, std::uint32_t alignment)
+    -> provider::horizon::Deko3dMemory::Allocation
+{
+    auto allocation = gpu.memory().allocate(provider::horizon::Deko3dMemoryKind::data, size, alignment);
+    if (!allocation)
+    {
+        log::error("[ARISA] could not allocate {} bytes for the video descriptors", size);
+        std::abort();
+    }
+    return std::move(*allocation);
 }
 
 void Deko3dHost::writeSampler()
@@ -34,14 +61,13 @@ void Deko3dHost::writeSampler()
     descriptor.initialize(dk::Sampler{}
         .setFilter(DkFilter_Linear, DkFilter_Linear, DkMipFilter_None)
         .setWrapMode(DkWrapMode_ClampToEdge, DkWrapMode_ClampToEdge));
-    CMemPool::Handle memory = dataPool.allocate(DK_MEMBLOCK_ALIGNMENT);
+    const provider::horizon::Deko3dMemory::Allocation memory = reserve(gpu, DK_MEMBLOCK_ALIGNMENT, DK_CMDMEM_ALIGNMENT);
     dk::UniqueCmdBuf commands = dk::CmdBufMaker{gpu.device()}.create();
-    commands.addMemory(memory.getMemBlock(), memory.getOffset(), memory.getSize());
-    commands.pushData(samplerDescriptors.getGpuAddr(), &descriptor, sizeof(descriptor));
+    commands.addMemory(memory.memblock(), memory.offset(), memory.size());
+    commands.pushData(samplerDescriptors.gpu_address(), &descriptor, sizeof(descriptor));
     commands.barrier(DkBarrier_None, DkInvalidateFlags_Descriptors);
     privateQueue.submitCommands(commands.finishList());
     privateQueue.waitIdle();
-    memory.destroy();
 }
 
 auto Deko3dHost::device() const -> dk::Device
@@ -54,9 +80,18 @@ auto Deko3dHost::queue() const -> dk::Queue
     return privateQueue;
 }
 
-auto Deko3dHost::images() -> CMemPool&
+auto Deko3dHost::allocate(platform::deko3d::GpuBuffer::Kind kind, std::uint32_t size, std::uint32_t alignment)
+    -> std::optional<platform::deko3d::GpuBuffer>
 {
-    return imagePool;
+    using Kind = platform::deko3d::GpuBuffer::Kind;
+    using provider::horizon::Deko3dMemoryKind;
+    const Deko3dMemoryKind pool = kind == Kind::code ? Deko3dMemoryKind::code
+        : kind == Kind::image                        ? Deko3dMemoryKind::image
+                                                     : Deko3dMemoryKind::data;
+    auto allocation = gpu.memory().allocate(pool, size, alignment);
+    if (!allocation)
+        return std::nullopt;
+    return platform::deko3d::GpuBuffer{ std::make_unique<Backing>(std::move(*allocation)) };
 }
 
 auto Deko3dHost::framesInFlight() const -> std::uint32_t
@@ -94,7 +129,7 @@ auto Deko3dHost::writeImageSlot(dk::CmdBuf commands, int slot, const dk::ImageDe
 {
     if (slot < 0 || static_cast<std::uint32_t>(slot) >= imageSlots)
         return false;
-    commands.pushData(imageDescriptors.getGpuAddr() + static_cast<DkGpuAddr>(slot) * sizeof(DkImageDescriptor),
+    commands.pushData(imageDescriptors.gpu_address() + static_cast<DkGpuAddr>(slot) * sizeof(DkImageDescriptor),
         &descriptor, sizeof(DkImageDescriptor));
     return true;
 }
@@ -106,8 +141,8 @@ void Deko3dHost::invalidateImageSlots(dk::CmdBuf commands)
 
 void Deko3dHost::bindDescriptors(dk::CmdBuf commands) const
 {
-    commands.bindImageDescriptorSet(imageDescriptors.getGpuAddr(), imageSlots);
-    commands.bindSamplerDescriptorSet(samplerDescriptors.getGpuAddr(), 1);
+    commands.bindImageDescriptorSet(imageDescriptors.gpu_address(), imageSlots);
+    commands.bindSamplerDescriptorSet(samplerDescriptors.gpu_address(), 1);
     commands.barrier(DkBarrier_None, DkInvalidateFlags_Descriptors);
 }
 

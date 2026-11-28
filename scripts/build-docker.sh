@@ -8,19 +8,14 @@ case "${AKIRA_PLATFORM}" in
     *) echo "AKIRA_PLATFORM must be nx or ounce, not ${AKIRA_PLATFORM}"; exit 1 ;;
 esac
 
-AKIRA_SHELL="${AKIRA_SHELL:-borealis}"
 AKIRA_ARISA_GPU="${AKIRA_ARISA_GPU:-drako3d}"
 case "${AKIRA_ARISA_GPU}" in
     drako3d|vulkan) ;;
     *) echo "AKIRA_ARISA_GPU must be drako3d or vulkan, not ${AKIRA_ARISA_GPU}"; exit 1 ;;
 esac
-case "${AKIRA_SHELL}" in
-    borealis) BUILD_NAME="${AKIRA_PLATFORM}"; NRO_TARGET=akira ;;
-    arisa) BUILD_NAME="arisa-${AKIRA_PLATFORM}"; NRO_TARGET=akira ;;
-    *) echo "AKIRA_SHELL must be borealis or arisa, not ${AKIRA_SHELL}"; exit 1 ;;
-esac
-
-if [ "${AKIRA_SHELL}" = arisa ] && [ "${AKIRA_PLATFORM}" = ounce ] && [ "${AKIRA_ARISA_GPU}" = vulkan ]; then
+BUILD_NAME="arisa-${AKIRA_PLATFORM}"
+NRO_TARGET=akira
+if [ "${AKIRA_PLATFORM}" = ounce ] && [ "${AKIRA_ARISA_GPU}" = vulkan ]; then
     BUILD_NAME="arisa-ounce-vulkan"
 fi
 
@@ -45,18 +40,17 @@ if [ "${AKIRA_PLATFORM}" = "nx" ]; then
 fi
 
 CORE_DIR="${WITH_CORE:-${SOURCE_DIR}/library/libchiaki-core}"
-BOREALIS_DIR="${WITH_BOREALIS:-${SOURCE_DIR}/library/borealis}"
 WIREGUARD_DIR="${WITH_WIREGUARD:-${SOURCE_DIR}/library/switch-wireguard}"
 LWIP_DIR="${WITH_LWIP:-${SOURCE_DIR}/library/lwip}"
 
-for override in CORE BOREALIS WIREGUARD LWIP NX_DEPS CURL FFMPEG NGHTTP2 SIMDUTF; do
+for override in CORE WIREGUARD LWIP NX_DEPS CURL FFMPEG NGHTTP2 SIMDUTF; do
     variable="WITH_${override}"
     if [ -n "${!variable}" ]; then
         echo "=== Override ${override}: ${!variable} ==="
     fi
 done
 
-ENVIRONMENT="platform=${AKIRA_PLATFORM} shell=${AKIRA_SHELL} arisa=${AKIRA_ARISA_PREFIX} arisa_gpu=${AKIRA_ARISA_GPU} image=${AKIRA_IMAGE} source=${SOURCE_DIR} borealis=${BOREALIS_DIR} nx_deps=${WITH_NX_DEPS} curl=${WITH_CURL} ffmpeg=${WITH_FFMPEG} nghttp2=${WITH_NGHTTP2} simdutf=${WITH_SIMDUTF}"
+ENVIRONMENT="platform=${AKIRA_PLATFORM} arisa=${AKIRA_ARISA_PREFIX} arisa_gpu=${AKIRA_ARISA_GPU} image=${AKIRA_IMAGE} source=${SOURCE_DIR} nx_deps=${WITH_NX_DEPS} curl=${WITH_CURL} ffmpeg=${WITH_FFMPEG} nghttp2=${WITH_NGHTTP2} simdutf=${WITH_SIMDUTF}"
 if [ "$(cat "${ENVIRONMENT_FILE}" 2>/dev/null)" != "${ENVIRONMENT}" ]; then
     echo "=== Build environment changed, starting a clean build ==="
     rm -rf "${BUILD_DIR}"
@@ -97,10 +91,8 @@ cmake -G Ninja -S "${SOURCE_DIR}" -B "${BUILD_DIR}" \
     -DAKIRA_PS5_CLOUD_LAUNCH="${AKIRA_PS5_CLOUD_LAUNCH}" \
     -DAKIRA_PS4_CLOUD_LAUNCH="${AKIRA_PS4_CLOUD_LAUNCH}" \
     -DAKIRA_CORE_DIR="${CORE_DIR}" \
-    -DBOREALIS_DIR="${BOREALIS_DIR}" \
     -DWIREGUARD_DIR="${WIREGUARD_DIR}" \
     -DLWIP_DIR="${LWIP_DIR}" \
-    -DAKIRA_SHELL="${AKIRA_SHELL}" \
     -DAKIRA_ARISA_PREFIX="${AKIRA_ARISA_PREFIX}" \
     -DAKIRA_ARISA_GPU="${AKIRA_ARISA_GPU}"
 echo "${ENVIRONMENT}" > "${ENVIRONMENT_FILE}"

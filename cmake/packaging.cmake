@@ -7,13 +7,9 @@ foreach (overlay IN ITEMS platform/${AKIRA_PLATFORM_DIR} video/${AKIRA_VIDEO_PRO
             COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROJECT_RESOURCES}/${overlay} ${CMAKE_BINARY_DIR}/resources)
     endif()
 endforeach()
-if (AKIRA_SHELL STREQUAL "arisa")
-    set(AKIRA_ROMFS_DROPPED ${CMAKE_BINARY_DIR}/resources/xml ${CMAKE_BINARY_DIR}/resources/i18n)
-    list(APPEND AKIRA_OVERLAY_COMMANDS
-        COMMAND ${CMAKE_COMMAND} -E copy_directory ${arisa_ASSETS_DIR} ${CMAKE_BINARY_DIR}/resources)
-else()
-    set(AKIRA_ROMFS_DROPPED ${CMAKE_BINARY_DIR}/resources/strings)
-endif()
+set(AKIRA_ROMFS_DROPPED ${CMAKE_BINARY_DIR}/resources/xml ${CMAKE_BINARY_DIR}/resources/i18n)
+list(APPEND AKIRA_OVERLAY_COMMANDS
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${arisa_ASSETS_DIR} ${CMAKE_BINARY_DIR}/resources)
 add_custom_target(${AKIRA_TARGET}.nro
     DEPENDS ${AKIRA_TARGET}
     COMMAND ${NX_NACPTOOL_EXE} --create "${APP_TITLE}" "${PROJECT_AUTHOR}" "${APP_VERSION_NACP}" ${AKIRA_TARGET}.nacp

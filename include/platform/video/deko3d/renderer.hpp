@@ -14,16 +14,10 @@
 #include <string>
 #include <vector>
 
-#if AKIRA_STATS_OVERLAY
-#include <nanovg/dk_renderer.hpp>
-#endif
-#include <nanovg/framework/CShader.h>
-#include <nanovg/framework/CMemPool.h>
-#include <nanovg/framework/CCmdMemRing.h>
-#include <nanovg/framework/CDescriptorSet.h>
 
 #include "platform/video/deko3d/frame.hpp"
 #include "platform/video/deko3d/gpu_host.hpp"
+#include "platform/video/deko3d/shader.hpp"
 #include "platform/video/deko3d/shader_source.hpp"
 
 namespace akira::network {
@@ -55,24 +49,6 @@ public:
     void cleanup() override;
     void waitIdle() override;
 
-#if AKIRA_STATS_OVERLAY
-    void setStatsOverlayMode(play::StatsOverlayMode mode) override
-    {
-        m_stats_mode.store(mode, std::memory_order_relaxed);
-        if (mode == play::StatsOverlayMode::Off)
-            m_ovl_front.store(-1, std::memory_order_release);
-        else
-            m_ovl_dirty = true;
-    }
-    bool overlayTouchBegin(float x, float y) override;
-    void overlayTouchMove(float x, float y) override;
-    void overlayTouchEnd() override;
-    bool takeOverlayPositionDirty() override;
-    void setConnectionContext(const std::string& context) override;
-    void triggerBorderFlash() {
-        m_border_flash_frames.store(BORDER_FLASH_DURATION, std::memory_order_release);
-    }
-#endif
     void setStreamStats(const play::StreamStats& stats) override { m_stats = stats; }
     float getRenderFPS() const override { return m_render_fps; }
     auto upscaling() const -> play::UpscalingSummary override;
@@ -94,182 +70,35 @@ private:
     const play::StreamState& m_stream_state;
     const network::WireGuardManager& m_wire_guard;
     std::atomic<bool> m_paused{false};
-    std::optional<CMemPool> m_pool_code;
-    std::optional<CMemPool> m_pool_data;
-
-
-    enum class Tone { Good = 0, Warn = 1, Bad = 2 };
-
-    struct OverlayText
-    {
-        std::string fps, rate, loss, rtt, uptime;
-        std::string req_res, req_fps, req_rate, req_codec;
-        std::string out_res, out_codec, out_path;
-        std::string fsr_path, fsr_detail, fsr_compact;
-        bool fsr_active = false;
-        std::string lost, recovered;
-        std::string ghash, vpn, context;
-        std::string lat_net, lat_visual, lat_total, lat_jitter, lat_decode, src_fps;
-        float lat_net_ms = 0.0f, lat_visual_ms = 0.0f, lat_total_ms = 0.0f;
-        bool lat_valid = false;
-    };
-
-    OverlayText m_ov;
-    std::string m_connection_context;
-    std::chrono::steady_clock::time_point m_ov_last_rebuild{};
-    int m_overlay_font = -1;
-    float m_overlay_scale = 1.0f;
-    bool m_font_atlas_warm = false;
-
-#if AKIRA_STATS_OVERLAY
-    struct OverlayColours
-    {
-        NVGcolor accent;
-        NVGcolor warning;
-        NVGcolor danger;
-        NVGcolor success;
-        NVGcolor text;
-        NVGcolor backgroundDeep;
-        NVGcolor media;
-    };
-
-    OverlayColours colours() const;
-    void warmFontAtlas(NVGcontext* vg);
-    void rebuildOverlayText();
-    bool ensureOverlayShaders();
-    bool ensureOverlayContext();
-    void destroyOverlayContext();
-    bool ensureOverlayTarget();
-    void destroyOverlayTarget();
-    void compositeOverlay(FrameRecorder& frame);
-    void renderBorderFlash(FrameRecorder& frame);
-
-public:
-    void updateOverlayTexture() override;
-
-private:
-    Tone toneFps() const;
-    Tone toneLoss() const;
-    Tone toneRate() const;
-    Tone toneRtt() const;
-    Tone toneLost() const;
-    Tone toneLatency() const;
-    NVGcolor toneColor(Tone tone) const;
-    void drawOverlayPanel(NVGcontext* vg, float x, float y, float w, float h);
-    void drawStatRow(NVGcontext* vg, float x, float y, float w,
-                     const char* label, const std::string& value,
-                     const char* unit, Tone tone);
-    void drawFsrRow(NVGcontext* vg, float x, float y, float w);
-    void drawCompactCell(NVGcontext* vg, float& cursorX, float centerY,
-                         const char* label, const std::string& value,
-                         const char* unit, Tone tone, bool first);
-    void drawCompactFsrLine(NVGcontext* vg, float x, float centerY);
-    void drawLatencyStrip(NVGcontext* vg, float x, float y, float w, float h);
-    void drawCompactOverlay(NVGcontext* vg);
-    void drawFullOverlay(NVGcontext* vg);
-#endif
-
-    std::atomic<int> m_border_flash_frames{0};
-    static constexpr int BORDER_FLASH_DURATION = 20;
-
-
-
 
     bool m_initialized = false;
 
     int m_frame_width = 0;
     int m_frame_height = 0;
 
-    bool m_overlay_to_texture = false;
-    bool m_ovl_dirty = true;
-
-    dk::UniqueQueue m_ovl_queue;
-    std::optional<CMemPool> m_ovl_images_pool;
-    std::optional<CMemPool> m_ovl_code_pool;
-    std::optional<CMemPool> m_ovl_data_pool;
-#if AKIRA_STATS_OVERLAY
-    std::optional<nvg::DkRenderer> m_ovl_renderer;
-    NVGcontext* m_ovl_vg = nullptr;
-#endif
-    bool m_ovl_ctx_ready = false;
-
-    dk::UniqueCmdBuf m_ovl_rt_cmdbuf;
-    std::optional<CCmdMemRing<2>> m_ovl_rt_cmdmem;
-
-    dk::ImageLayout m_ovl_rt_layout;
-    dk::ImageLayout m_ovl_ds_layout;
-    dk::Image m_ovl_rt_image[2];
-    dk::Image m_ovl_ds_image;
-    dk::ImageDescriptor m_ovl_rt_desc[2];
-    CMemPool::Handle m_ovl_rt_handle[2];
-    CMemPool::Handle m_ovl_ds_handle;
-    int m_ovl_rt_texture_id[2] = { 0, 0 };
-    std::atomic<int> m_ovl_front{-1};
-    dk::UniqueCmdBuf m_ovl_desc_cmdbuf;
-    CMemPool::Handle m_ovl_desc_cmdmem;
-    DkCmdList m_ovl_desc_list = 0;
-    std::atomic<bool> m_ovl_desc_pending{false};
-    bool m_ovl_desc_live = false;
-    unsigned m_ovl_rt_w = 0;
-    unsigned m_ovl_rt_h = 0;
-    float m_ovl_rt_scale = 0.0f;
-
-    CShader m_ovl_vertex_shader;
-    CShader m_ovl_fragment_shader;
-    CShader m_border_fragment_shader;
-    bool m_ovl_shaders_ready = false;
-
-    dk::UniqueCmdBuf m_ovl_cmdbuf;
-    std::optional<CCmdMemRing<2>> m_ovl_cmdmem;
-    CMemPool::Handle m_ovl_uniform;
-    unsigned m_ovl_uniform_slot = 0;
-    unsigned m_border_uniform_slot = 0;
-
-    std::atomic<float> m_ovl_panel_w{0.0f};
-    std::atomic<float> m_ovl_panel_h{0.0f};
     dk::Device m_device;
     dk::Queue m_queue;
 
     dk::UniqueCmdBuf m_cmdbuf;
     DkCmdList m_video_cmdlist = 0;
 
+    GpuBuffer m_static_cmdmem;
+
     dk::UniqueCmdBuf m_update_cmdbuf;
-    CMemPool::Handle m_update_cmdmem;
+    GpuBuffer m_update_cmdmem;
     uint32_t m_update_cmdmem_slice = 0;
     static constexpr unsigned UpdateCmdSliceSize = 0x1000;
 
-    dk::UniqueCmdBuf m_overlay_cmdbuf;
-    static constexpr unsigned OverlayCmdSlices = 4;
-    static constexpr unsigned OverlayCmdSliceSize = 0x2000;
-    std::optional<CCmdMemRing<OverlayCmdSlices>> m_overlay_cmdmem;
-
-    std::atomic<float> m_overlay_norm_x{-1.0f};
-    std::atomic<float> m_overlay_norm_y{-1.0f};
-    std::atomic<float> m_overlay_x{0.0f};
-    std::atomic<float> m_overlay_y{0.0f};
-    std::atomic<float> m_overlay_w{0.0f};
-    std::atomic<float> m_overlay_h{0.0f};
-    bool m_overlay_drag = false;
-    std::mutex m_overlay_touch_mutex;
-    std::atomic<float> m_overlay_hit_scale{1.0f};
-    std::atomic<bool> m_overlay_pos_dirty{false};
-    float m_overlay_grab_dx = 0.0f;
-    float m_overlay_grab_dy = 0.0f;
-#if AKIRA_STATS_OVERLAY
-    void overlayOrigin(float w, float h, float& ox, float& oy);
-    void updateOverlayPlacement();
-#endif
-
-    CShader m_vertex_shader;
+    std::optional<Shader> m_vertex_shader;
 
     struct CachedFragmentShader {
         VideoFragmentVariant key;
-        CShader shader;
+        Shader shader;
     };
 
-    CShader* m_fragment_shader = nullptr;
+    const Shader* m_fragment_shader = nullptr;
 
-    CMemPool::Handle m_vertex_buffer;
+    GpuBuffer m_vertex_buffer;
 
     dk::ImageLayout m_luma_layout;
     dk::ImageLayout m_chroma_layout;
@@ -313,9 +142,10 @@ private:
     void updateFrameBindings(const VideoFrame& frame, FrameRecorder& recorder);
     void recordStaticVideoCommands();
 
-    bool loadShader(CShader& shader, std::optional<ShaderSource::Code> code);
+    auto reserve(GpuBuffer::Kind kind, std::uint32_t size, std::uint32_t alignment) -> std::optional<GpuBuffer>;
+    auto loadShader(std::optional<ShaderSource::Code> code) -> std::optional<Shader>;
     bool ensureVertexShaderCompiled();
-    CShader* getOrCreateFragmentShader(const VideoFragmentVariant& key);
+    const Shader* getOrCreateFragmentShader(const VideoFragmentVariant& key);
     bool compileVideoShaders(bool dithering);
     bool ditherUniformNeeded() const;
     void writeDitherUniform();
@@ -324,11 +154,11 @@ private:
     static constexpr uint32_t ColourUniformBinding = 2;
     void writeColourUniform();
     void bindColourUniform(dk::CmdBuf cmdbuf);
-    CMemPool::Handle m_colour_uniform;
+    GpuBuffer m_colour_uniform;
     std::mutex m_colour_mutex;
     play::ColourAdjustments m_colour;
     std::atomic<bool> m_colour_dirty{true};
-    CMemPool::Handle m_dither_uniform;
+    GpuBuffer m_dither_uniform;
     bool m_dithering_enabled = false;
     std::atomic<bool> m_dithering_wanted{false};
     bool m_fsr_enabled = false;
@@ -342,33 +172,33 @@ private:
     int m_fsr_target_width = 0;
     int m_fsr_target_height = 0;
 
-    CShader* m_fsr_easu_shader = nullptr;
-    CShader* m_fsr_rcas_shader = nullptr;
-    CShader* m_fsr_pass_shader = nullptr;
+    const Shader* m_fsr_easu_shader = nullptr;
+    const Shader* m_fsr_rcas_shader = nullptr;
+    const Shader* m_fsr_pass_shader = nullptr;
     std::vector<std::unique_ptr<CachedFragmentShader>> m_fragment_shader_cache;
 
-    CMemPool::Handle m_rt_easu_handle;
+    GpuBuffer m_rt_easu_handle;
     dk::Image m_rt_easu_image;
     dk::ImageLayout m_rt_easu_layout;
     dk::ImageDescriptor m_rt_easu_desc;
     int m_rt_easu_texture_id = 0;
 
-    CMemPool::Handle m_rt_rcas_handle;
+    GpuBuffer m_rt_rcas_handle;
     dk::Image m_rt_rcas_image;
     dk::ImageDescriptor m_rt_rcas_desc;
     int m_rt_rcas_texture_id = 0;
 
     dk::UniqueCmdBuf m_fsr_static_cmdbuf;
-    CMemPool::Handle m_fsr_static_cmdmem;
+    GpuBuffer m_fsr_static_cmdmem;
     static constexpr unsigned FsrStaticCmdSize = 0x10000;
     DkCmdList m_fsr_easu_cmdlist = 0;
 
     dk::UniqueCmdBuf m_fsr_rcas_cmdbuf;
-    CMemPool::Handle m_fsr_rcas_cmdmem;
+    GpuBuffer m_fsr_rcas_cmdmem;
     uint32_t m_fsr_rcas_cmdmem_slice = 0;
     static constexpr unsigned FsrRcasCmdSize = 0x4000;
 
-    CMemPool::Handle m_fsr_uniform_buffer;
+    GpuBuffer m_fsr_uniform_buffer;
 
     void initFsr();
     void cleanupFsr();
@@ -399,7 +229,6 @@ private:
     bool m_render_fps_init = false;
 
 };
-
 
 }
 

@@ -26,10 +26,6 @@
 #include <variant>
 #include <vector>
 
-#if AKIRA_STATS_OVERLAY
-#include <nanovg/vk_renderer.hpp>
-#endif
-
 namespace akira::network
 {
 class WireGuardManager;
@@ -62,24 +58,9 @@ public:
     void cleanup() override;
     void waitIdle() override;
 
-#if AKIRA_STATS_OVERLAY
-    void updateOverlayTexture() override;
-    void setStatsOverlayMode(play::StatsOverlayMode mode) override;
-    bool overlayTouchBegin(float x, float y) override;
-    void overlayTouchMove(float x, float y) override;
-    void overlayTouchEnd() override;
-    bool takeOverlayPositionDirty() override;
-#endif
     float getRenderFPS() const override { return m_render_fps.load(std::memory_order_relaxed); }
     auto upscaling() const -> play::UpscalingSummary override;
     void setPaused(bool paused) override;
-#if AKIRA_STATS_OVERLAY
-    void setConnectionContext(const std::string& context) override;
-    void triggerBorderFlash() override
-    {
-        m_border_flash_frames.store(BORDER_FLASH_DURATION, std::memory_order_release);
-    }
-#endif
 
     bool captureLastFrame(std::vector<uint8_t>& rgba, int& width, int& height) override;
     std::shared_ptr<akira::platform::viddec::OutputMemory> decoderOutputMemory() const;
@@ -316,34 +297,6 @@ private:
         RenderTarget m_stencil;
     };
 
-#if AKIRA_STATS_OVERLAY
-    class OverlayContext
-    {
-    public:
-        OverlayContext(CommandPool pool, std::array<VkCommandBuffer, 2> commands, Fence fence,
-            std::unique_ptr<nvg::VkRenderer> renderer, NVGcontext* vg, int font);
-        ~OverlayContext();
-        OverlayContext(const OverlayContext&) = delete;
-        OverlayContext& operator=(const OverlayContext&) = delete;
-
-        VkCommandPool pool() const { return m_pool.get(); }
-        VkCommandBuffer upload() const { return m_commands[0]; }
-        VkCommandBuffer draw() const { return m_commands[1]; }
-        VkFence fence() const { return m_fence.get(); }
-        nvg::VkRenderer& renderer() { return *m_renderer; }
-        NVGcontext* vg() const { return m_vg; }
-        int font() const { return m_font; }
-
-    private:
-        CommandPool m_pool;
-        std::array<VkCommandBuffer, 2> m_commands;
-        Fence m_fence;
-        std::unique_ptr<nvg::VkRenderer> m_renderer;
-        NVGcontext* m_vg;
-        int m_font;
-    };
-#endif
-
     struct SharedObjects
     {
         std::array<ShaderModule, ShaderCount> shaders;
@@ -365,23 +318,6 @@ private:
         std::shared_ptr<OverlayTarget> overlay;
     };
 
-    enum class Tone { Good = 0, Warn = 1, Bad = 2 };
-
-    struct OverlayText
-    {
-        std::string fps, rate, loss, rtt, uptime;
-        std::string req_res, req_fps, req_rate, req_codec;
-        std::string out_res, out_codec, out_path;
-        std::string fsr_path, fsr_detail, fsr_compact;
-        bool fsr_active = false;
-        std::string lost, recovered;
-        std::string ghash, vpn, context;
-        std::string lat_net, lat_visual, lat_total, lat_jitter, lat_decode, src_fps;
-        float lat_net_ms = 0.0f, lat_visual_ms = 0.0f, lat_total_ms = 0.0f;
-        bool lat_valid = false;
-    };
-
-    static constexpr int BORDER_FLASH_DURATION = 20;
     static constexpr int CAPTURE_WIDTH = 640;
     static constexpr VkFormat OffscreenFormat = VK_FORMAT_R8G8B8A8_UNORM;
     static constexpr std::uint64_t LinearModifier = 0;
@@ -389,22 +325,6 @@ private:
     static constexpr std::uint64_t SamplingProbeTimeoutNs = 1'000'000'000;
 
     static bool succeeded(VkResult result, std::string_view what);
-#if AKIRA_STATS_OVERLAY
-    struct OverlayColours
-    {
-        NVGcolor accent;
-        NVGcolor warning;
-        NVGcolor danger;
-        NVGcolor success;
-        NVGcolor text;
-        NVGcolor backgroundDeep;
-        NVGcolor media;
-    };
-
-    static float ovlSize(float px);
-    static NVGcolor ovl(NVGcolor color, unsigned char alpha);
-    OverlayColours colours() const;
-#endif
     static VkImageAspectFlags stencilAspect(VkFormat format);
     static void imageBarrier(VkCommandBuffer cmd, VkImage image, VkImageAspectFlags aspect, VkImageLayout oldLayout,
         VkImageLayout newLayout, VkPipelineStageFlags2 srcStage, VkAccessFlags2 srcAccess, VkPipelineStageFlags2 dstStage,
@@ -455,40 +375,6 @@ private:
     void renderOffscreen(VkCommandBuffer cmd, const RenderTarget& target, const PipelineKey& key, VkDescriptorSet set,
         std::span<const std::byte> push);
     void recordPresentedFrame();
-#if AKIRA_STATS_OVERLAY
-    std::shared_ptr<OverlayTarget> compositeOverlay(FrameRecorder& frame);
-    void renderBorderFlash(FrameRecorder& frame);
-
-    bool ensureOverlayContext();
-    void destroyOverlayContext();
-    bool settleOverlay(bool wait);
-    bool ensureOverlayTarget();
-    bool renderOverlay(const OverlayTarget& target, int back);
-    void warmFontAtlas(NVGcontext* vg);
-    void rebuildOverlayText();
-
-    Tone toneFps() const;
-    Tone toneLoss() const;
-    Tone toneRate() const;
-    Tone toneRtt() const;
-    Tone toneLost() const;
-    Tone toneLatency() const;
-    NVGcolor toneColor(Tone tone) const;
-    void drawOverlayPanel(NVGcontext* vg, float x, float y, float w, float h);
-    void drawStatRow(NVGcontext* vg, float x, float y, float w,
-                     const char* label, const std::string& value,
-                     const char* unit, Tone tone);
-    void drawFsrRow(NVGcontext* vg, float x, float y, float w);
-    void drawCompactCell(NVGcontext* vg, float& cursorX, float centerY,
-                         const char* label, const std::string& value,
-                         const char* unit, Tone tone, bool first);
-    void drawCompactFsrLine(NVGcontext* vg, float x, float centerY);
-    void drawLatencyStrip(NVGcontext* vg, float x, float y, float w, float h);
-    void drawCompactOverlay(NVGcontext* vg);
-    void drawFullOverlay(NVGcontext* vg);
-    void overlayOrigin(float w, float h, float& ox, float& oy);
-    void updateOverlayPlacement();
-#endif
 
     GpuHost& m_gpu;
     play::StreamSettings& m_stream;
@@ -536,47 +422,9 @@ private:
     std::uint64_t m_copied_bytes = 0;
     std::uint64_t m_imported_frames = 0;
 
-    std::atomic<int> m_border_flash_frames{0};
-
-    OverlayText m_ov;
-    std::string m_connection_context;
-    std::chrono::steady_clock::time_point m_ov_last_rebuild{};
-    float m_overlay_scale = 1.0f;
-    bool m_font_atlas_warm = false;
-    bool m_overlay_to_texture = false;
-    bool m_ovl_dirty = true;
-
-#if AKIRA_STATS_OVERLAY
-    std::unique_ptr<OverlayContext> m_ovl_context;
-#endif
-    std::mutex m_ovl_mutex;
-    std::shared_ptr<OverlayTarget> m_ovl_target;
-    int m_ovl_front = -1;
-    struct OverlayInFlight
-    {
-        std::shared_ptr<OverlayTarget> target;
-        int back = 0;
-        float width = 0.0f;
-        float height = 0.0f;
-    };
-    std::optional<OverlayInFlight> m_ovl_in_flight;
-    float m_ovl_panel_w = 0.0f;
-    float m_ovl_panel_h = 0.0f;
-
     std::atomic<float> m_overlay_norm_x{-1.0f};
     std::atomic<float> m_overlay_norm_y{-1.0f};
-    std::atomic<float> m_overlay_x{0.0f};
-    std::atomic<float> m_overlay_y{0.0f};
-    std::atomic<float> m_overlay_w{0.0f};
-    std::atomic<float> m_overlay_h{0.0f};
-    bool m_overlay_drag = false;
-    std::mutex m_overlay_touch_mutex;
-    std::atomic<float> m_overlay_hit_scale{1.0f};
-    std::atomic<bool> m_overlay_pos_dirty{false};
-    float m_overlay_grab_dx = 0.0f;
-    float m_overlay_grab_dy = 0.0f;
 };
-
 
 }
 

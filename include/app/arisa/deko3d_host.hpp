@@ -4,10 +4,10 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <optional>
 
 #include <arisa/provider/horizon/deko3d_gpu.hpp>
 #include <arisa/provider/surface/provider.hpp>
-#include <nanovg/framework/CMemPool.h>
 
 #include "app/arisa/overlay_handoff.hpp"
 #include "app/arisa/stream_capture.hpp"
@@ -31,7 +31,8 @@ public:
 
     auto device() const -> dk::Device override;
     auto queue() const -> dk::Queue override;
-    auto images() -> CMemPool& override;
+    auto allocate(platform::deko3d::GpuBuffer::Kind kind, std::uint32_t size, std::uint32_t alignment)
+        -> std::optional<platform::deko3d::GpuBuffer> override;
     auto framesInFlight() const -> std::uint32_t override;
     auto displaySize() const -> DisplaySize override;
     auto allocateImageSlot() -> int override;
@@ -49,16 +50,18 @@ public:
     [[nodiscard]] auto captureStream(StreamCapture::Delivery& delivery) -> bool;
 
 private:
+    class Backing;
+
+    static auto reserve(::arisa::provider::horizon::Deko3dGpu& gpu, std::uint32_t size, std::uint32_t alignment)
+        -> ::arisa::provider::horizon::Deko3dMemory::Allocation;
     void writeSampler();
 
     ::arisa::provider::horizon::Deko3dGpu& gpu;
     const ::arisa::provider::SurfaceProvider& surface;
     OverlayHandoff& overlayHandoff;
     dk::UniqueQueue privateQueue;
-    CMemPool imagePool;
-    CMemPool dataPool;
-    CMemPool::Handle imageDescriptors;
-    CMemPool::Handle samplerDescriptors;
+    ::arisa::provider::horizon::Deko3dMemory::Allocation imageDescriptors;
+    ::arisa::provider::horizon::Deko3dMemory::Allocation samplerDescriptors;
     std::array<bool, imageSlots> usedSlots{};
     std::mutex presenting;
     Deko3dPresenter* active = nullptr;

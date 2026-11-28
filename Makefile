@@ -19,14 +19,14 @@ ifeq ($(PLATFORM),ounce)
 IMAGE_HASH   := $(shell cat "$(CURDIR)/docker/ounce/Dockerfile" "$(CURDIR)/.dockerignore" "$(CURDIR)/scripts/docker/install-ounce-deps.sh" 2>/dev/null | shasum -a 256 | cut -c1-12)
 DOCKER_BUILD  = docker build -f "$(CURDIR)/docker/ounce/Dockerfile"
 IMAGE_DEPS   :=
-OVERRIDES    := CORE BOREALIS WIREGUARD LWIP
+OVERRIDES    := CORE WIREGUARD LWIP
 SUBMODULE_FLAGS :=
 TEST_PLATFORM_SRC :=
 else
 IMAGE_HASH   := $(shell cat "$(CURDIR)/docker/nx/Dockerfile" "$(CURDIR)/docker/nx/Dockerfile.dockerignore" "$(CURDIR)/scripts/docker/install-nx-deps.sh" 2>/dev/null | shasum -a 256 | cut -c1-12)
 DOCKER_BUILD  = docker build -f "$(CURDIR)/docker/nx/Dockerfile"
 IMAGE_DEPS   :=
-OVERRIDES    := CORE BOREALIS WIREGUARD LWIP NX_DEPS CURL FFMPEG NGHTTP2 SIMDUTF
+OVERRIDES    := CORE WIREGUARD LWIP NX_DEPS CURL FFMPEG NGHTTP2 SIMDUTF
 SUBMODULE_FLAGS := --recursive
 TEST_PLATFORM_SRC := $(CURDIR)/source/platform/pads/extended/rumble_keys.cpp \
                      $(CURDIR)/source/platform/pads/extended/pad_output_state.cpp
@@ -167,9 +167,9 @@ ARISA_TEST_SCREENS  = $(CURDIR)/source/consoles/ui/console_shelf.cpp \
                       $(CURDIR)/source/app/arisa/link_code.cpp \
                       $(CURDIR)/source/app/arisa/build_info_page.cpp \
                       $(CURDIR)/source/app/arisa/pad_capture.cpp
-ARISA_TEST_STB      = $(CURDIR)/library/borealis/library/lib/extern/glfw/deps
-NRO_FILE     := $(CURDIR)/build/$(PLATFORM)/akira.nro
-ELF_FILE     := build/$(PLATFORM)/akira.elf
+ARISA_TEST_STB      = $(CURDIR)/library/stb
+NRO_FILE      = $(ARISA_NRO_FILE)
+ELF_FILE      = build/$(ARISA_BUILD_NAME)/akira.elf
 FTP_PORT     ?= 5000
 MUTE_CHIAKI  ?= false
 CLOUD ?= false
@@ -338,13 +338,12 @@ help:
 	@echo "Usage: make <target>-nx | <target>-ounce [SWITCH_IP=<ip>] [MUTE_CHIAKI=true]"
 	@echo ""
 	@echo "Targets (-nx builds for Switch 1, -ounce for Switch 2):"
-	@echo "  build-nx, build-ounce            Build the NRO into build/<platform>"
+	@echo "  build-nx, build-ounce            Build akira.nro into build/arisa-<platform> (ARISA_GPU=drako3d|vulkan on ounce)"
 	@echo "  deploy-nx, deploy-ounce          Build and deploy to Switch (requires SWITCH_IP)"
 	@echo "  rebuild-nx, rebuild-ounce        Rebuild the docker image and the NRO from scratch"
 	@echo "  shell-nx, shell-ounce            Open shell in build container"
 	@echo "  crash-nx, crash-ounce            Symbolicate the latest Switch crash report (SWITCH_IP or LOG)"
 	@echo "  test-nx, test-ounce              Run the host-side unit tests"
-	@echo "  build-arisa-nx, build-arisa-ounce  Build akira.nro on the arisa submodule (ARISA_GPU=drako3d|vulkan on ounce)"
 	@echo "  arisa-library-nx, arisa-library-ounce  Build the arisa submodule into build/arisa-lib"
 	@echo "  test-arisa     Run the arisa shell seam tests on the headless arisa macOS package"
 	@echo "  image-tag-nx, image-tag-ounce    Print the builder image tag for this checkout"
@@ -367,7 +366,6 @@ help:
 	@echo ""
 	@echo "Library overrides (build against a local copy instead of the pinned one):"
 	@echo "  WITH_CORE=<dir>       libchiaki-core source tree"
-	@echo "  WITH_BOREALIS=<dir>   borealis source tree"
 	@echo "  WITH_WIREGUARD=<dir>  switch-wireguard source tree"
 	@echo "  WITH_LWIP=<dir>       lwIP source tree"
 	@echo "  WITH_NX_DEPS=<dir>    a native-deps pool (out/aarch64/pool) replacing the release"
@@ -484,7 +482,7 @@ lint-structure:
 	@bash "$(CURDIR)/scripts/lint-structure.sh"
 
 submodules:
-	@if [ ! -f "$(CURDIR)/library/borealis/README.md" ]; then \
+	@if [ ! -f "$(CURDIR)/library/arisa/CMakeLists.txt" ]; then \
 		printf "$(GREEN)[*]$(NC) Initializing submodules...\n"; \
 		git -C "$(CURDIR)" submodule update --init $(SUBMODULE_FLAGS); \
 	fi
@@ -502,26 +500,6 @@ image-tag: platform
 release-notes: platform
 	@"$(CURDIR)/scripts/release-notes.sh" "$(PLATFORM)" "$(DOCKER_IMAGE)"
 
-build: platform docker-image
-	@printf "$(GREEN)[*]$(NC) Building $(PLATFORM) with $(DOCKER_IMAGE)...\n"
-	@$(DOCKER_RUN) \
-		-e AKIRA_PLATFORM="$(PLATFORM)" \
-		-e AKIRA_SOURCE="$(CURDIR)" \
-		-e AKIRA_IMAGE="$(DOCKER_IMAGE)" \
-		-e MUTE_CHIAKI="$(MUTE_CHIAKI)" \
-		-e CLOUD="$(CLOUD)" \
-		-e PS5_CLOUD_LAUNCH="$(PS5_CLOUD_LAUNCH)" \
-		-e PS4_CLOUD_LAUNCH="$(PS4_CLOUD_LAUNCH)" \
-		-e BUILD_CHANNEL="$(BUILD_CHANNEL)" \
-		-e VERSION_PRERELEASE="$(VERSION_PRERELEASE)" \
-		$(DOCKER_IMAGE) \
-		bash "$(CURDIR)/scripts/build-docker.sh"
-	@if [ ! -f "$(NRO_FILE)" ]; then \
-		printf "$(RED)[x]$(NC) Build failed - NRO not found at $(NRO_FILE)\n"; \
-		exit 1; \
-	fi
-	@printf "$(GREEN)[*]$(NC) Build successful: $(NRO_FILE)\n"
-
 arisa-library: platform docker-image
 	@test -n "$(ARISA_FLAVOUR)" || { printf "$(RED)[x]$(NC) ARISA_GPU must be drako3d or vulkan, not $(ARISA_GPU)\n"; exit 1; }
 	@test -f "$(ARISA_SOURCE)/CMakePresets.json" || { printf "$(RED)[x]$(NC) No arisa sources at $(ARISA_SOURCE): run git submodule update --init library/arisa\n"; exit 1; }
@@ -534,11 +512,10 @@ arisa-library: platform docker-image
 		cmake --install "$(ARISA_LIB_DIR)/build" > /dev/null'
 	@test -f "$(ARISA_PREFIX)/lib/libarisa.a" || { printf "$(RED)[x]$(NC) arisa did not install to $(ARISA_PREFIX)\n"; exit 1; }
 
-build-arisa: platform docker-image arisa-library
-	@printf "$(GREEN)[*]$(NC) Building akira on arisa for $(PLATFORM) with $(DOCKER_IMAGE)...\n"
+build: platform docker-image arisa-library
+	@printf "$(GREEN)[*]$(NC) Building akira for $(PLATFORM) with $(DOCKER_IMAGE)...\n"
 	@$(DOCKER_RUN) \
 		-e AKIRA_PLATFORM="$(PLATFORM)" \
-		-e AKIRA_SHELL=arisa \
 		-e AKIRA_ARISA_PREFIX="$(ARISA_PREFIX)" \
 		-e AKIRA_ARISA_GPU="$(ARISA_GPU)" \
 		-e AKIRA_SOURCE="$(CURDIR)" \
@@ -553,6 +530,8 @@ build-arisa: platform docker-image arisa-library
 		bash "$(CURDIR)/scripts/build-docker.sh"
 	@test -f "$(ARISA_NRO_FILE)" || { printf "$(RED)[x]$(NC) Build failed - NRO not found at $(ARISA_NRO_FILE)\n"; exit 1; }
 	@printf "$(GREEN)[*]$(NC) Build successful: $(ARISA_NRO_FILE)\n"
+
+build-arisa: build
 
 backup:
 	@if [ -z "$(SWITCH_IP)" ]; then \
