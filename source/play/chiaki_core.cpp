@@ -21,6 +21,11 @@ auto ChiakiCore::threadPlacement() noexcept -> platform::horizon::ThreadPlacemen
     if (const auto background = platform::horizon::ThreadPlacement::make(
             base.core(), static_cast<std::uint8_t>(base.priority() + 1), base.stack_size()))
         policy.place(platform::ThreadRole::unspecified, *background);
+    if constexpr (AKIRA_PLATFORM_OUNCE) {
+        const auto link = policy.placement(platform::ThreadRole::transport);
+        if (const auto transport = platform::horizon::ThreadPlacement::make(3, link.priority(), link.stack_size()))
+            policy.place(platform::ThreadRole::transport, *transport);
+    }
     return policy;
 }
 
