@@ -73,6 +73,7 @@ ARISA_HOST_PREFIX   = $(ARISA_HOST_UNPACK)/$(ARISA_HOST_NAME)
 ARISA_HOST_CXX     ?= /opt/homebrew/bin/g++-16
 ARISA_TEST_DIR      = $(CURDIR)/build/tests/arisa
 ARISA_TEST_MODELS   = $(CURDIR)/source/log/log.cpp \
+                      $(CURDIR)/source/util/text_format.cpp \
                       $(CURDIR)/source/play/present_timing.cpp \
                       $(CURDIR)/source/play/present_loop.cpp \
                       $(CURDIR)/source/app/strings.cpp \
@@ -247,6 +248,7 @@ TEST_SRC     := $(wildcard $(CURDIR)/tests/*.cpp) \
                 $(CURDIR)/source/consoles/remote_lookup.cpp \
                 $(CURDIR)/source/consoles/debug_consoles.cpp \
                 $(CURDIR)/source/log/log.cpp \
+                $(CURDIR)/source/util/text_format.cpp \
                 $(CURDIR)/source/log/core_log.cpp \
                 $(CURDIR)/source/log/log_tail.cpp \
                 $(CURDIR)/source/log/log_folder.cpp \
