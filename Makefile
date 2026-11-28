@@ -527,7 +527,7 @@ arisa-library: platform docker-image
 	@test -f "$(ARISA_SOURCE)/CMakePresets.json" || { printf "$(RED)[x]$(NC) No arisa sources at $(ARISA_SOURCE): run git submodule update --init library/arisa\n"; exit 1; }
 	@printf "$(GREEN)[*]$(NC) Building arisa $$(git -C "$(ARISA_SOURCE)" rev-parse --short HEAD 2>/dev/null) for $(ARISA_FLAVOUR)...\n"
 	@$(DOCKER_RUN) -w "$(ARISA_SOURCE)" $(DOCKER_IMAGE) sh -c '\
-		cmake --preset package-$(ARISA_FLAVOUR) -B "$(ARISA_LIB_DIR)/build" \
+		cmake --preset package-$(ARISA_FLAVOUR) -B "$(ARISA_LIB_DIR)/build" -DARISA_HORIZON_GPU=$(ARISA_GPU) \
 			-DCMAKE_C_COMPILER_LAUNCHER= -DCMAKE_CXX_COMPILER_LAUNCHER= -DCMAKE_INSTALL_PREFIX="$(ARISA_PREFIX)" \
 			-DARISA_DEKO3D_SHADER_FLAGS="$(ARISA_SHADER_FLAGS_$(PLATFORM))" > /dev/null && \
 		nice -n 10 cmake --build "$(ARISA_LIB_DIR)/build" -j4 && \
