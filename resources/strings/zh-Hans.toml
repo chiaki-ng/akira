@@ -337,6 +337,7 @@
 "akira/connection/fail_in_use" = "有人正在串流该主机"
 "akira/connection/fail_link" = "无法与主机建立直连"
 "akira/connection/fail_regist" = "配对失败。请重新配对主机"
+"akira/connection/fail_regist_primary_ps4" = "此 PS4 不是您 PSN 账号的主 PS4。请在 PS4 的「设置 › 账号管理」中将其激活为主 PS4，然后重试"
 "akira/connection/fail_rp_disabled" = "主机上此账号的串流功能已关闭。请在主机的「设置 › 系统 › 远程游玩」中开启"
 "akira/connection/fail_stream" = "启动串流时连接中断"
 "akira/connection/fail_unreachable" = "无法连接到主机"

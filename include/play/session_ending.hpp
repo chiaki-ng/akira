@@ -14,6 +14,7 @@ public:
         bool consoleAwake = false;
         bool cloudScreen = false;
         bool cloudLaunch = false;
+        bool primaryPs4 = false;
     };
 
     SessionEnding(libchiaking::play::Outcome outcome, Situation situation);
@@ -29,6 +30,7 @@ private:
     bool stopped() const;
     bool unpaired() const;
     bool rejectedWhileAwake() const;
+    const char* routed(const char* key) const;
 
     libchiaking::play::Outcome outcome;
     Situation situation;

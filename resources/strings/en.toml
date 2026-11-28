@@ -337,6 +337,7 @@
 "akira/connection/fail_in_use" = "Someone's already streaming on it"
 "akira/connection/fail_link" = "Couldn't establish a link to your console"
 "akira/connection/fail_regist" = "Registration failed. Pair the console again"
+"akira/connection/fail_regist_primary_ps4" = "This PS4 isn't the primary PS4 on your PSN account. On the PS4, go to Settings › Account Management › Activate as Your Primary PS4, then try again"
 "akira/connection/fail_rp_disabled" = "Remote Play is turned off on the console for this account. Enable it in the console's Settings › System › Remote Play"
 "akira/connection/fail_stream" = "Lost the connection while starting the stream"
 "akira/connection/fail_unreachable" = "Couldn't reach your console"

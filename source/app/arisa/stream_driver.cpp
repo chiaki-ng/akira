@@ -1030,6 +1030,7 @@ void StreamDriver::onEnded(const libchiaking::play::Outcome& outcome)
         .consoleAwake = host && host->isAwake(),
         .cloudScreen = cloud,
         .cloudLaunch = host && host->cloudLaunch(),
+        .primaryPs4 = host && host->facts().primaryPs4,
     });
     const std::string reason = services.strings.text(ending.reasonKey());
     const std::string stopped = cloud ? cloudStopped(ending, outcome) : std::string();
@@ -1080,10 +1081,11 @@ void StreamDriver::onRefused(const libchiaking::play::StartRefusal& refusal)
         fail(services.strings.format("akira/cloud/start_stopped", text), true, true);
         return;
     }
+    const char* key = play::ConnectFailure::forRefusal(refusal.kind());
+    if (host && host->facts().primaryPs4)
+        key = play::ConnectFailure::forPrimaryPs4(key);
     stop();
-    fail(services.strings.format("akira/connection/connect_failed_title",
-             services.strings.text(play::ConnectFailure::forRefusal(refusal.kind()))),
-        false);
+    fail(services.strings.format("akira/connection/connect_failed_title", services.strings.text(key)), false);
 }
 
 void StreamDriver::onLoginPinNeeded(bool previousWasWrong)

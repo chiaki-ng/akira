@@ -51,6 +51,8 @@ bool ConsoleList::lists(const ConsoleFacts& facts) const
 {
     if (!facts.paired && !facts.discovered && facts.type != HostType::Manual)
         return false;
+    if (facts.primaryPs4 && !hasHomePs4())
+        return false;
     /*
      * A profile converted from a normal one keeps its "(Remote)" entries in the
      * toml. They are inert without a token, but they would still list and then
@@ -66,24 +68,44 @@ std::optional<ConsoleFacts> ConsoleList::internetFor(const ConsoleFacts& home) c
     const auto found = std::ranges::find_if(consoles, [&home](const ConsoleFacts& facts) {
         return facts.type == HostType::Remote && facts.paired && facts.catalogName == home.catalogName + std::string(ConsoleEntry::remoteSuffix);
     });
-    if (found == consoles.end())
+    if (found != consoles.end())
+        return *found;
+    if (!soleHomePs4(home))
         return std::nullopt;
-    return *found;
+    const auto primary = std::ranges::find_if(consoles, &ConsoleFacts::primaryPs4);
+    if (primary == consoles.end())
+        return std::nullopt;
+    return *primary;
 }
 
 bool ConsoleList::folded(const ConsoleFacts& facts) const
 {
-    if (facts.type != HostType::Remote || !facts.catalogName.ends_with(ConsoleEntry::remoteSuffix))
+    if (facts.type != HostType::Remote)
         return false;
-    const std::string home = facts.catalogName.substr(0, facts.catalogName.size() - ConsoleEntry::remoteSuffix.size());
-    return std::ranges::any_of(consoles, [this, &home](const ConsoleFacts& candidate) {
-        return candidate.catalogName == home && internetFor(candidate).has_value();
+    return std::ranges::any_of(consoles, [this, &facts](const ConsoleFacts& candidate) {
+        const auto internet = internetFor(candidate);
+        return internet && internet->catalogName == facts.catalogName;
     });
 }
 
 bool ConsoleList::linkable(const ConsoleFacts& facts)
 {
     return facts.paired && facts.type != HostType::Remote;
+}
+
+bool ConsoleList::homePs4(const ConsoleFacts& facts)
+{
+    return linkable(facts) && !facts.cloud && !facts.ps5;
+}
+
+bool ConsoleList::soleHomePs4(const ConsoleFacts& facts) const
+{
+    return homePs4(facts) && std::ranges::count_if(consoles, &ConsoleList::homePs4) == 1;
+}
+
+bool ConsoleList::hasHomePs4() const
+{
+    return std::ranges::any_of(consoles, &ConsoleList::homePs4);
 }
 
 }

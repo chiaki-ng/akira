@@ -2,6 +2,7 @@
 
 #include "consoles/console_list.hpp"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -27,6 +28,23 @@ ConsoleFacts paired(std::string name, HostType type)
 {
     ConsoleFacts facts = console(std::move(name), type);
     facts.paired = true;
+    return facts;
+}
+
+ConsoleFacts homePs4(std::string name)
+{
+    ConsoleFacts facts = paired(std::move(name), HostType::Discovered);
+    facts.ps5 = false;
+    facts.discovered = true;
+    return facts;
+}
+
+ConsoleFacts primaryPs4()
+{
+    ConsoleFacts facts = console("Main PS4 Console (Remote)", HostType::Remote);
+    facts.ps5 = false;
+    facts.discovered = true;
+    facts.primaryPs4 = true;
     return facts;
 }
 
@@ -221,4 +239,42 @@ TEST(console_list_offers_only_home_on_a_legacy_profile)
     const auto shown = list.shown();
     CHECK(names(shown) == std::vector<std::string>({"PS5"}));
     CHECK(shown.front().routes() == std::vector<ConsoleEntry::Route>({ConsoleEntry::Route::Home}));
+}
+
+TEST(console_list_folds_the_primary_ps4_into_the_only_registered_ps4)
+{
+    ConsoleList list({homePs4("PS4-890"), primaryPs4()}, ConsoleList::Profile::Signed);
+    const auto shown = list.shown();
+    CHECK(names(shown) == std::vector<std::string>({"PS4-890"}));
+    CHECK(shown.front().routes()
+        == std::vector<ConsoleEntry::Route>({ConsoleEntry::Route::Home, ConsoleEntry::Route::Internet}));
+    CHECK(shown.front().over(ConsoleEntry::Route::Internet).facts().catalogName == "Main PS4 Console (Remote)");
+    CHECK(shown.front().over(ConsoleEntry::Route::Internet).status() == ConsoleEntry::Status::Ready);
+    const auto options = shown.front().options();
+    CHECK(std::ranges::find(options, ConsoleEntry::Option::Delete) != options.end());
+}
+
+TEST(console_list_keeps_the_primary_ps4_apart_beside_several_registered_ps4s)
+{
+    ConsoleList list({homePs4("Living room"), homePs4("Bedroom"), primaryPs4()}, ConsoleList::Profile::Signed);
+    CHECK(names(list.shown())
+        == std::vector<std::string>({"Living room", "Bedroom", "Main PS4 Console (Remote)"}));
+}
+
+TEST(console_list_never_folds_the_primary_ps4_into_a_ps5)
+{
+    ConsoleFacts ps5 = paired("PS5", HostType::Discovered);
+    ps5.discovered = true;
+    ConsoleList list({ps5, homePs4("PS4-890"), primaryPs4()}, ConsoleList::Profile::Signed);
+    const auto shown = list.shown();
+    CHECK(names(shown) == std::vector<std::string>({"PS5", "PS4-890"}));
+    CHECK(shown.front().routes() == std::vector<ConsoleEntry::Route>({ConsoleEntry::Route::Home}));
+}
+
+TEST(console_list_hides_the_primary_ps4_once_no_ps4_is_registered)
+{
+    ConsoleFacts ps5 = paired("PS5", HostType::Discovered);
+    ps5.discovered = true;
+    ConsoleList list({ps5, primaryPs4()}, ConsoleList::Profile::Signed);
+    CHECK(names(list.shown()) == std::vector<std::string>({"PS5"}));
 }

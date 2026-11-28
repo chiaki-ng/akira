@@ -27,6 +27,9 @@ private:
     std::optional<ConsoleFacts> internetFor(const ConsoleFacts& home) const;
     bool folded(const ConsoleFacts& facts) const;
     static bool linkable(const ConsoleFacts& facts);
+    static bool homePs4(const ConsoleFacts& facts);
+    bool soleHomePs4(const ConsoleFacts& facts) const;
+    bool hasHomePs4() const;
 
     std::vector<ConsoleFacts> consoles;
     Profile profile;

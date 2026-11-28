@@ -546,6 +546,7 @@
     "fail_version": "Your console needs a system update",
     "fail_rp_disabled": "Remote Play is turned off on the console for this account. Enable it in the console's Settings › System › Remote Play",
     "fail_regist": "Registration failed. Pair the console again",
+    "fail_regist_primary_ps4": "This PS4 isn't the primary PS4 on your PSN account. On the PS4, go to Settings › Account Management › Activate as Your Primary PS4, then try again",
     "fail_crash": "Remote Play crashed on the console",
     "starting_stream": "Starting your stream",
     "step_of": "Step {} of {}",

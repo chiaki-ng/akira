@@ -22,6 +22,7 @@ struct ConsoleFacts {
     std::string presence;
     std::string address;
     bool remotePlayDisabled = false;
+    bool primaryPs4 = false;
 };
 
 }

@@ -71,6 +71,8 @@ ConsoleFacts Host::facts() const
         .presence = getStateString(),
         .address = getHostAddr(),
         .remotePlayDisabled = psnRemotePlayDisabled,
+        .primaryPs4 = hostType == HostType::Remote
+            && remoteDuid == libchiaking::consoles::DeviceUid::main_ps4().text(),
     };
 }
 

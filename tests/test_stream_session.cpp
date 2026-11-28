@@ -80,6 +80,21 @@ TEST(session_ending_reads_an_awake_refusal_as_remote_play_off)
     CHECK_EQ(std::string(asleep.connectFailureKey()), std::string("akira/connection/fail_generic"));
 }
 
+TEST(session_ending_points_a_primary_ps4_rejection_at_the_psn_setting)
+{
+    const Outcome rejected = Outcome::not_started(EndReason::Cause::pairing_rejected);
+    SessionEnding primary(rejected, SessionEnding::Situation{.duringConnect = true, .primaryPs4 = true});
+    CHECK(std::string(primary.connectFailureKey()) == "akira/connection/fail_regist_primary_ps4");
+    CHECK(std::string(primary.failureKey()) == "akira/connection/fail_regist_primary_ps4");
+
+    SessionEnding paired(rejected, SessionEnding::Situation{.duringConnect = true});
+    CHECK(std::string(paired.connectFailureKey()) == "akira/connection/fail_regist");
+
+    SessionEnding unreachable(Outcome::not_started(EndReason::Cause::route_failed),
+                              SessionEnding::Situation{.duringConnect = true, .primaryPs4 = true});
+    CHECK(std::string(unreachable.connectFailureKey()) == "akira/connection/fail_unreachable");
+}
+
 TEST(stream_route_picks_profile_and_context)
 {
     CHECK(StreamRoute(std::string("Astro Bot"), true, true, true).profile() == StreamProfile::Cloud);

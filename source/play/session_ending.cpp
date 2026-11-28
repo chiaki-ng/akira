@@ -40,17 +40,17 @@ bool SessionEnding::endsPlayTime() const
 const char* SessionEnding::reasonKey() const
 {
     const auto& quit = outcome.quit();
-    return quit ? ConnectFailure::quitReason(quit->reason()) : ConnectFailure::forOutcome(outcome);
+    return routed(quit ? ConnectFailure::quitReason(quit->reason()) : ConnectFailure::forOutcome(outcome));
 }
 
 const char* SessionEnding::failureKey() const
 {
-    return ConnectFailure::forOutcome(outcome);
+    return routed(ConnectFailure::forOutcome(outcome));
 }
 
 const char* SessionEnding::connectFailureKey() const
 {
-    return rejectedWhileAwake() ? "akira/connection/fail_rp_disabled" : ConnectFailure::forOutcome(outcome);
+    return rejectedWhileAwake() ? "akira/connection/fail_rp_disabled" : routed(ConnectFailure::forOutcome(outcome));
 }
 
 bool SessionEnding::stopped() const
@@ -68,6 +68,11 @@ bool SessionEnding::rejectedWhileAwake() const
 {
     const auto& quit = outcome.quit();
     return situation.consoleAwake && quit && quit->reason() == ConsoleQuit::Reason::session_request_unknown;
+}
+
+const char* SessionEnding::routed(const char* key) const
+{
+    return situation.primaryPs4 ? ConnectFailure::forPrimaryPs4(key) : key;
 }
 
 }

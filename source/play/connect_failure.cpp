@@ -1,5 +1,7 @@
 #include "play/connect_failure.hpp"
 
+#include <string_view>
+
 namespace akira::play {
 
 const char* ConnectFailure::forStage(ConnectionStage stage)
@@ -67,6 +69,11 @@ const char* ConnectFailure::forRefusal(libchiaking::play::StartRefusal::Kind kin
         case Kind::busy: return "akira/connection/fail_in_use";
         default: return "akira/connection/fail_generic";
     }
+}
+
+const char* ConnectFailure::forPrimaryPs4(const char* key)
+{
+    return std::string_view(key) == "akira/connection/fail_regist" ? "akira/connection/fail_regist_primary_ps4" : key;
 }
 
 const char* ConnectFailure::quitReason(libchiaking::play::ConsoleQuit::Reason reason)
