@@ -10,40 +10,24 @@
 #   make crash SWITCH_IP=192.168.x.x     Pull + symbolicate the latest crash report
 #   make crash LOG=path/to/report.log    Symbolicate a crash report already on disk
 #   make test                            Run the host-side unit tests
-#   make devkit-image OUNCE_DEVKIT=dir   Build devkita64-ounce from an extracted ounce devkit
-#   make fetch-devkit OUNCE_DEVKIT_URL=u Download the pinned ounce devkit and check its sha256
-#   make ounce-deps                      Build ../native-deps-ounce inside devkita64-ounce
 
-.PHONY: help build build-arisa arisa-library test-arisa deploy crash test check-strings lint-structure rebuild shell clean docker-image devkit-image fetch-devkit devkit-pin release-notes ounce-deps ounce-deps-check image-tag submodules backup platform
+.PHONY: help build build-arisa arisa-library test-arisa deploy crash test check-strings lint-structure rebuild shell clean docker-image release-notes image-tag submodules backup platform
 
 PLATFORM ?=
 
-OUNCE_DEVKIT_VERSION := 20261113f
-OUNCE_DEVKIT_SHA256  := 6134335c80034aeaa2a769a64dc6d7266b19adcd270a8522077547512a113146
-OUNCE_DEVKIT_URL     ?= https://github.com/ouncebrew/ounce-devkit/releases/download/devkit-$(OUNCE_DEVKIT_VERSION)/ounce-devkit-$(OUNCE_DEVKIT_VERSION).tar.xz
-OUNCE_DEVKIT ?= $(if $(wildcard $(CURDIR)/../ounce-devkit/$(OUNCE_DEVKIT_VERSION)/ounce-devkit-version.txt),$(abspath $(CURDIR)/../ounce-devkit/$(OUNCE_DEVKIT_VERSION)),$(CURDIR)/.cache/ounce-devkit/$(OUNCE_DEVKIT_VERSION))
-DEVKIT_REV   := $(shell shasum -a 256 "$(CURDIR)/scripts/devkit/Dockerfile" 2>/dev/null | cut -c1-8)
-DEVKIT_IMAGE ?= devkita64-ounce:$(OUNCE_DEVKIT_VERSION)-$(DEVKIT_REV)
-NATIVE_DEPS  ?= $(CURDIR)/library/native-deps
-OUNCE_DEPS   ?= $(NATIVE_DEPS)/out/aarch64/pool
-OUNCE_DEPS_PACKAGES := make cmake ninja-build pkg-config python3 perl patch git ca-certificates curl jq rsync xz-utils bzip2 zstd
 ifeq ($(PLATFORM),ounce)
-IMAGE_HASH   := $(shell { echo "$(DEVKIT_IMAGE)"; cat "$(CURDIR)/docker/ounce/Dockerfile" "$(CURDIR)/.dockerignore" "$(CURDIR)/scripts/docker/install-ounce-deps.sh" \
-                          $(sort $(wildcard $(OUNCE_DEPS)/*/BUILD-INFO)); } 2>/dev/null | shasum -a 256 | cut -c1-12)
-DOCKER_BUILD  = docker build -f "$(CURDIR)/docker/ounce/Dockerfile" --build-context ounce-deps="$(OUNCE_DEPS)" --build-arg BASE="$(DEVKIT_IMAGE)"
-IMAGE_DEPS   := devkit-image ounce-deps-check
+IMAGE_HASH   := $(shell cat "$(CURDIR)/docker/ounce/Dockerfile" "$(CURDIR)/.dockerignore" "$(CURDIR)/scripts/docker/install-ounce-deps.sh" 2>/dev/null | shasum -a 256 | cut -c1-12)
+DOCKER_BUILD  = docker build -f "$(CURDIR)/docker/ounce/Dockerfile"
+IMAGE_DEPS   :=
 OVERRIDES    := CORE BOREALIS WIREGUARD LWIP
 SUBMODULE_FLAGS :=
 LIBRARY_SUFFIX := -ounce
 TEST_PLATFORM_SRC :=
 else
-IMAGE_HASH   := $(shell { cat "$(CURDIR)/docker/nx/Dockerfile" "$(CURDIR)/docker/nx/Dockerfile.dockerignore" \
-                          "$(CURDIR)/scripts/docker/build-uam.sh" "$(CURDIR)/scripts/docker/uam-dual-issue.patch" "$(CURDIR)/scripts/docker/uam-min-stall.patch" "$(CURDIR)/scripts/docker/install-nx-deps.sh"; \
-                          git -C "$(CURDIR)/library/uam" rev-parse HEAD; \
-                          git -C "$(CURDIR)/library/uam" diff HEAD; } 2>/dev/null | shasum -a 256 | cut -c1-12)
+IMAGE_HASH   := $(shell cat "$(CURDIR)/docker/nx/Dockerfile" "$(CURDIR)/docker/nx/Dockerfile.dockerignore" "$(CURDIR)/scripts/docker/install-nx-deps.sh" 2>/dev/null | shasum -a 256 | cut -c1-12)
 DOCKER_BUILD  = docker build -f "$(CURDIR)/docker/nx/Dockerfile"
 IMAGE_DEPS   :=
-OVERRIDES    := CORE BOREALIS WIREGUARD LWIP UAM NX_DEPS CURL FFMPEG NGHTTP2 SIMDUTF
+OVERRIDES    := CORE BOREALIS WIREGUARD LWIP NX_DEPS CURL FFMPEG NGHTTP2 SIMDUTF
 SUBMODULE_FLAGS := --recursive
 LIBRARY_SUFFIX :=
 TEST_PLATFORM_SRC := $(CURDIR)/source/platform/pads/extended/rumble_keys.cpp \
@@ -388,7 +372,6 @@ help:
 	@echo "  WITH_BOREALIS=<dir>   borealis source tree"
 	@echo "  WITH_WIREGUARD=<dir>  switch-wireguard source tree"
 	@echo "  WITH_LWIP=<dir>       lwIP source tree"
-	@echo "  WITH_UAM=<dir>        uam source tree, rebuilt into the container"
 	@echo "  WITH_NX_DEPS=<dir>    a native-deps pool (out/aarch64/pool) replacing the release"
 	@echo "  WITH_CURL=<prefix>    an installed curl prefix (also FFMPEG, NGHTTP2, SIMDUTF)"
 	@echo ""
@@ -508,36 +491,6 @@ submodules:
 		git -C "$(CURDIR)" submodule update --init $(SUBMODULE_FLAGS); \
 	fi
 
-devkit-pin:
-	@echo $(OUNCE_DEVKIT_VERSION)
-
-fetch-devkit:
-	@if [ ! -f "$(OUNCE_DEVKIT)/ounce-devkit-version.txt" ]; then \
-		test -n "$(OUNCE_DEVKIT_URL)" || { printf "$(RED)[x]$(NC) No ounce devkit at $(OUNCE_DEVKIT): pass OUNCE_DEVKIT=<dir> or OUNCE_DEVKIT_URL=<url>\n"; exit 1; }; \
-		printf "$(GREEN)[*]$(NC) Downloading ounce devkit $(OUNCE_DEVKIT_VERSION)...\n"; \
-		mkdir -p "$(OUNCE_DEVKIT)"; \
-		curl -fsSL --retry 3 -o "$(OUNCE_DEVKIT).tar.xz" "$(OUNCE_DEVKIT_URL)"; \
-		echo "$(OUNCE_DEVKIT_SHA256)  $(OUNCE_DEVKIT).tar.xz" | shasum -a 256 -c - > /dev/null || { printf "$(RED)[x]$(NC) The ounce devkit does not match sha256 $(OUNCE_DEVKIT_SHA256)\n"; rm -f "$(OUNCE_DEVKIT).tar.xz"; exit 1; }; \
-		tar -xJf "$(OUNCE_DEVKIT).tar.xz" -C "$(OUNCE_DEVKIT)"; \
-		rm -f "$(OUNCE_DEVKIT).tar.xz"; \
-	fi
-	@grep -qx "ounce-devkit $(OUNCE_DEVKIT_VERSION)" "$(OUNCE_DEVKIT)/ounce-devkit-version.txt" || { printf "$(RED)[x]$(NC) $(OUNCE_DEVKIT) is not ounce devkit $(OUNCE_DEVKIT_VERSION)\n"; exit 1; }
-
-devkit-image: fetch-devkit
-	@docker image inspect $(DEVKIT_IMAGE) > /dev/null 2>&1 || { \
-		printf "$(GREEN)[*]$(NC) Building $(DEVKIT_IMAGE) from $(OUNCE_DEVKIT)...\n"; \
-		docker build --build-context ounce-devkit="$(OUNCE_DEVKIT)" --build-arg OUNCE_DEVKIT_VERSION="$(OUNCE_DEVKIT_VERSION)" \
-			-t $(DEVKIT_IMAGE) "$(CURDIR)/scripts/devkit"; }
-
-ounce-deps: devkit-image
-	@printf "$(GREEN)[*]$(NC) Building $(NATIVE_DEPS) in $(DEVKIT_IMAGE)...\n"
-	@docker run --rm -v "$(CURDIR):$(CURDIR)" -v "$(NATIVE_DEPS):$(NATIVE_DEPS)" -w "$(NATIVE_DEPS)" $(DEVKIT_IMAGE) bash -c \
-		'apt-get update -qq && apt-get install -y -qq --no-install-recommends $(OUNCE_DEPS_PACKAGES) >/dev/null && \
-		git config --global --add safe.directory "*" && make build PLATFORM=ounce ARCH=aarch64'
-
-ounce-deps-check:
-	@docker image inspect $(DOCKER_IMAGE) > /dev/null 2>&1 || test -d "$(OUNCE_DEPS)" || { printf "$(RED)[x]$(NC) No ounce deps at $(OUNCE_DEPS): run make ounce-deps\n"; exit 1; }
-
 docker-image: platform submodules $(IMAGE_DEPS)
 	@IMAGE_EXISTS=$$(docker image inspect $(DOCKER_IMAGE) > /dev/null 2>&1 && echo yes || echo no); \
 	if [ "$$IMAGE_EXISTS" = "no" ]; then \
@@ -549,7 +502,7 @@ image-tag: platform
 	@echo $(DOCKER_IMAGE)
 
 release-notes: platform
-	@"$(CURDIR)/scripts/release-notes.sh" "$(OUNCE_DEVKIT)" "$(DOCKER_IMAGE)"
+	@"$(CURDIR)/scripts/release-notes.sh" "$(PLATFORM)" "$(DOCKER_IMAGE)"
 
 build: platform docker-image
 	@printf "$(GREEN)[*]$(NC) Building $(PLATFORM) with $(DOCKER_IMAGE)...\n"

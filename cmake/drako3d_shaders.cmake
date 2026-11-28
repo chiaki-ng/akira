@@ -1,6 +1,6 @@
 find_program(UAM2_EXE NAMES uam2 HINTS "${DEVKITPRO}/tools/bin")
 if (NOT UAM2_EXE)
-    message(FATAL_ERROR "Could not find uam2: rebuild the devkit image with make devkit-image")
+    message(FATAL_ERROR "Could not find uam2: build inside the ounce builder image")
 endif()
 
 set(DRAKO3D_SHADER_SOURCE_DIR "${PROJECT_RESOURCES}/video/deko3d/shaders")

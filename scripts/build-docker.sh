@@ -42,10 +42,6 @@ if [ "${AKIRA_PLATFORM}" = "nx" ]; then
             bash "${DOCKER_SCRIPTS}/install-nx-deps.sh" "${library}" "${!variable}"
         fi
     done
-
-    if [ -n "${WITH_UAM}" ]; then
-        bash "${DOCKER_SCRIPTS}/build-uam.sh" "${WITH_UAM}"
-    fi
 fi
 
 LIBRARY_SUFFIX=""
@@ -57,14 +53,14 @@ BOREALIS_DIR="${WITH_BOREALIS:-${SOURCE_DIR}/library/borealis${LIBRARY_SUFFIX}}"
 WIREGUARD_DIR="${WITH_WIREGUARD:-${SOURCE_DIR}/library/switch-wireguard${LIBRARY_SUFFIX}}"
 LWIP_DIR="${WITH_LWIP:-${SOURCE_DIR}/library/lwip}"
 
-for override in CORE BOREALIS WIREGUARD LWIP UAM NX_DEPS CURL FFMPEG NGHTTP2 SIMDUTF; do
+for override in CORE BOREALIS WIREGUARD LWIP NX_DEPS CURL FFMPEG NGHTTP2 SIMDUTF; do
     variable="WITH_${override}"
     if [ -n "${!variable}" ]; then
         echo "=== Override ${override}: ${!variable} ==="
     fi
 done
 
-ENVIRONMENT="platform=${AKIRA_PLATFORM} shell=${AKIRA_SHELL} arisa=${AKIRA_ARISA_PREFIX} arisa_gpu=${AKIRA_ARISA_GPU} image=${AKIRA_IMAGE} source=${SOURCE_DIR} borealis=${BOREALIS_DIR} nx_deps=${WITH_NX_DEPS} curl=${WITH_CURL} ffmpeg=${WITH_FFMPEG} nghttp2=${WITH_NGHTTP2} simdutf=${WITH_SIMDUTF} uam=${WITH_UAM}"
+ENVIRONMENT="platform=${AKIRA_PLATFORM} shell=${AKIRA_SHELL} arisa=${AKIRA_ARISA_PREFIX} arisa_gpu=${AKIRA_ARISA_GPU} image=${AKIRA_IMAGE} source=${SOURCE_DIR} borealis=${BOREALIS_DIR} nx_deps=${WITH_NX_DEPS} curl=${WITH_CURL} ffmpeg=${WITH_FFMPEG} nghttp2=${WITH_NGHTTP2} simdutf=${WITH_SIMDUTF}"
 if [ "$(cat "${ENVIRONMENT_FILE}" 2>/dev/null)" != "${ENVIRONMENT}" ]; then
     echo "=== Build environment changed, starting a clean build ==="
     rm -rf "${BUILD_DIR}"

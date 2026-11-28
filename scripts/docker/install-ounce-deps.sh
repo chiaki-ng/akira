@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [ $# -ne 1 ]; then
-    echo "Usage: $0 <native-deps-ounce pool>" >&2
+    echo "Usage: $0 <ounce-deps pool>" >&2
     exit 1
 fi
 

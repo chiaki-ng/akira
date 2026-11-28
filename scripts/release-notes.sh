@@ -1,18 +1,21 @@
 #!/bin/bash
 set -euo pipefail
 
-DEVKIT="$1"
+PLATFORM="$1"
 IMAGE="$2"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DOCKERFILE="${ROOT}/docker/${PLATFORM}/Dockerfile"
+DEPS_RELEASE_ARG="$(echo "${PLATFORM}" | tr '[:lower:]' '[:upper:]')_DEPS_RELEASE"
+
+pinned() { sed -n "s/^ARG $1=//p" "${DOCKERFILE}"; }
 
 echo "## Built from"
 echo
 echo "| Component | Version |"
 echo "| --- | --- |"
-echo "| akira-ounce | \`$(git -C "$ROOT" rev-parse HEAD)\` |"
-while read -r name rest; do
-    [ -n "$name" ] && echo "| ${name} | \`${rest}\` |"
-done < "${DEVKIT}/ounce-devkit-version.txt"
+echo "| akira | \`$(git -C "$ROOT" rev-parse HEAD)\` |"
+echo "| Builder base | \`$(pinned BASE)\` |"
+echo "| Native libraries | [\`$(pinned "${DEPS_RELEASE_ARG}")\`](https://github.com/chiaki-ng/native-deps/releases/tag/$(pinned "${DEPS_RELEASE_ARG}")) |"
 echo
 
 echo "## Submodules"
@@ -29,25 +32,6 @@ git -C "$ROOT" config -f .gitmodules --get-regexp '^submodule\..*\.path$' | whil
 done
 echo
 
-echo "## Native libraries"
-echo
-echo "| Library | Version | Source |"
-echo "| --- | --- | --- |"
-for toml in "${ROOT}"/library/native-deps/deps/*/ounce.toml; do
-    lib="$(basename "$(dirname "$toml")")"
-    grep -q "\"${lib}\"" "${ROOT}/library/native-deps/config/ounce.toml" || continue
-    version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$toml")"
-    repo="$(sed -n 's/^repo = "\(.*\)"/\1/p' "$toml")"
-    if [ -n "$repo" ]; then
-        source="${repo} \`$(sed -n 's/^commit = "\(.*\)"/\1/p' "$toml")\`"
-    else
-        url="$(sed -n 's/^url = "\(.*\)"/\1/p' "$toml")"
-        source="${url//\{version\}/$version} sha256 \`$(sed -n 's/^sha256 = "\(.*\)"/\1/p' "$toml")\`"
-    fi
-    echo "| ${lib} | ${version} | ${source} |"
-done
-
-echo
 echo "## devkitPro packages"
 echo
 echo '```'

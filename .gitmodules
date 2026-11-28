@@ -21,14 +21,6 @@
 [submodule "library/libchiaki-core"]
 	path = library/libchiaki-core
 	url = git@github.com:chiaki-ng/chiaki-ng-core.git
-[submodule "library/native-deps"]
-	path = library/native-deps
-	url = https://github.com/xlanor/native-deps-ounce.git
-	branch = main
-[submodule "library/uam"]
-	path = library/uam
-	url = https://github.com/RSDuck/uam.git
-	branch = library-target
 [submodule "library/arisa"]
 	path = library/arisa
 	url = https://github.com/xlanor/arisa.git

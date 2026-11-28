@@ -12,11 +12,8 @@ CORE_VERSION=$(tr -d '[:space:]' < "${CORE_SOURCE_DIR}/VERSION.txt" 2>/dev/null 
 AKIRA_PLATFORM="${AKIRA_PLATFORM:-nx}"
 if [ "${AKIRA_PLATFORM}" = "ounce" ]; then
     OUNCE_DEPS="${DEVKITPRO:-/opt/devkitpro}/portlibs/switch2/share/ounce-deps"
-    OUNCE_SDK_VERSION=$(sed -n 's/^ounce-devkit //p' "${DEVKITPRO:-/opt/devkitpro}/ounce-devkit-version.txt" 2>/dev/null || echo "unknown")
-else
-    CURL_VERSION=$(jq -r '.version' ${NX_DEPS}/curl/BUILD-INFO 2>/dev/null || echo "unknown")
-    FFMPEG_VERSION=$(jq -r '.version' ${NX_DEPS}/ffmpeg/BUILD-INFO 2>/dev/null || echo "unknown")
-    NGHTTP2_VERSION=$(jq -r '.version' ${NX_DEPS}/nghttp2/BUILD-INFO 2>/dev/null || echo "unknown")
+    OUNCE_SDK_VERSION=$(dkp-pacman -Q libounce 2>/dev/null | cut -d' ' -f2)
+    OUNCE_SDK_VERSION="${OUNCE_SDK_VERSION:-unknown}"
 fi
 
 # Extract Akira version from cmake/version.cmake (channel/prerelease/commit composed below)
@@ -44,16 +41,15 @@ echo "" >> ${BUILD_DIR}/resources/build_info.txt
 echo "=== Custom Libraries ===" >> ${BUILD_DIR}/resources/build_info.txt
 echo "libchiaking ${CORE_VERSION} (${CORE_COMMIT})" >> ${BUILD_DIR}/resources/build_info.txt
 if [ "${AKIRA_PLATFORM}" = "ounce" ]; then
-    echo "ounce-devkit ${OUNCE_SDK_VERSION}" >> ${BUILD_DIR}/resources/build_info.txt
-    for info in "${OUNCE_DEPS}"/*/BUILD-INFO; do
-        [ -f "${info}" ] || continue
-        echo "$(basename "$(dirname "${info}")") $(jq -r '.version' "${info}" 2>/dev/null || echo unknown)" >> ${BUILD_DIR}/resources/build_info.txt
-    done
+    echo "libounce ${OUNCE_SDK_VERSION}" >> ${BUILD_DIR}/resources/build_info.txt
+    DEPS_INFO="${OUNCE_DEPS}"
 else
-    echo "curl ${CURL_VERSION} (libnx TLS)" >> ${BUILD_DIR}/resources/build_info.txt
-    echo "nghttp2 ${NGHTTP2_VERSION}" >> ${BUILD_DIR}/resources/build_info.txt
-    echo "ffmpeg ${FFMPEG_VERSION}" >> ${BUILD_DIR}/resources/build_info.txt
+    DEPS_INFO="${NX_DEPS}"
 fi
+for info in "${DEPS_INFO}"/*/BUILD-INFO; do
+    [ -f "${info}" ] || continue
+    echo "$(basename "$(dirname "${info}")") $(jq -r '.version' "${info}" 2>/dev/null || echo unknown)" >> ${BUILD_DIR}/resources/build_info.txt
+done
 echo "" >> ${BUILD_DIR}/resources/build_info.txt
 echo "=== DevkitPro Packages ===" >> ${BUILD_DIR}/resources/build_info.txt
 dkp-pacman -Q >> ${BUILD_DIR}/resources/build_info.txt
