@@ -605,6 +605,7 @@ void DiscoveryManager::processMainPs4Remote()
             // Remove keys written by older Akira builds. The PS4 PSN flow
             // obtains fresh session-only keys from chiaki-ng instead.
             remote->legacyRegistrations.clear();
+            remote->releaseConsole();
             settingsStore.save();
             if (onHostsChanged)
                 onHostsChanged();
@@ -625,6 +626,11 @@ void DiscoveryManager::processMainPs4Remote()
     // PS4-over-PSN always transiently registers during session startup.
     // Never copy or persist a local console's Remote Play keys here.
     remote->legacyRegistrations.clear();
+    const auto paired = std::ranges::find_if(registeredPs4s, [](const Host* host) { return host->getConsole() != nullptr; });
+    if (paired != registeredPs4s.end())
+        remote->linkConsole((*paired)->getConsole());
+    else
+        log::warning("No registered PS4 has a console record; the main PS4 remote host cannot start");
 
     settingsStore.save();
 
