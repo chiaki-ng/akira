@@ -30,10 +30,8 @@ public:
     }
 
     auto pads() const -> std::vector<Pad> override { return listed; }
-    auto padsSettled() const -> bool override { return settled; }
     void choosePrimary(akira::play::PadId chosen) override { primary = chosen; }
     auto picking(akira::play::PadId held) -> bool override { return picked.contains(static_cast<std::uint32_t>(held)); }
-    auto degradedOnce() -> bool override { return std::exchange(degraded, false); }
 
     auto ps5() const -> bool override { return console5; }
     auto seat(std::uint8_t slot) const -> akira::play::CouchSeat override
@@ -89,8 +87,6 @@ public:
     std::vector<akira::play::PadId> released;
     std::vector<std::pair<std::uint8_t, std::string>> passcodes;
     bool console5 = true;
-    bool settled = true;
-    bool degraded = false;
     bool accept = true;
     float progress = 0.0F;
     int claims = 0;

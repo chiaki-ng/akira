@@ -28,8 +28,7 @@ DOCKER_BUILD  = docker build -f "$(CURDIR)/docker/nx/Dockerfile"
 IMAGE_DEPS   :=
 OVERRIDES    := CORE WIREGUARD LWIP NX_DEPS CURL FFMPEG NGHTTP2 SIMDUTF
 SUBMODULE_FLAGS := --recursive
-TEST_PLATFORM_SRC := $(CURDIR)/source/platform/pads/extended/rumble_keys.cpp \
-                     $(CURDIR)/source/platform/pads/extended/pad_output_state.cpp
+TEST_PLATFORM_SRC :=
 endif
 DOCKER_IMAGE ?= akira-builder:$(IMAGE_HASH)
 ARISA_VERSION      := 0.0.1

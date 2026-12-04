@@ -49,10 +49,8 @@ public:
     void unwatch();
 
     auto pads() const -> std::vector<Pad> override;
-    auto padsSettled() const -> bool override;
     void choosePrimary(play::PadId pad) override;
     auto picking(play::PadId pad) -> bool override;
-    auto degradedOnce() -> bool override;
 
     auto ps5() const -> bool override { return console5; }
     auto seat(std::uint8_t slot) const -> play::CouchSeat override;
@@ -75,9 +73,7 @@ public:
 private:
     static auto npadOf(play::PadId pad) -> HidNpadIdType { return static_cast<HidNpadIdType>(pad); }
     static auto idOf(HidNpadIdType npad) -> play::PadId { return static_cast<play::PadId>(npad); }
-    static auto slotOf(play::PadId pad) -> std::optional<std::size_t>;
     static auto kindOf(const platform::PadDescription& pad) -> PadKind;
-    static auto batteries(const platform::PadDescription& pad) -> std::vector<int>;
     auto describe(const platform::PadDescription& pad, const std::map<HidNpadIdType, std::uint8_t>& roster) const -> Pad;
     auto connection() const -> std::shared_ptr<play::Connection>;
 

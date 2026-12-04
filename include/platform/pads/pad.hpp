@@ -12,8 +12,6 @@ namespace akira::platform {
 enum class PadPathKind {
     JoyCon,
     SwitchPro,
-    McPsNative,
-    McGeneric,
 };
 
 struct PadCapabilities {

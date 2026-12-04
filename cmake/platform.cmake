@@ -17,10 +17,10 @@ if (AKIRA_PLATFORM_NX)
         display/fixed
         updates/github
         stats/nxext
-        pads/extended
-        haptics/extended
-        feedback/extended
-        pad_settings/extended)
+        pads/couch
+        haptics/couch
+        feedback/hid
+        pad_settings/hid)
 else()
     set(AKIRA_PLATFORM_DIR ounce)
     if (AKIRA_VULKAN)

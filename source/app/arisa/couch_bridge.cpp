@@ -1,9 +1,5 @@
 #include "app/arisa/couch_bridge.hpp"
 
-#include <arisa/provider/input/buttons.hpp>
-#include <arisa/provider/input/provider.hpp>
-
-#include <algorithm>
 #include <utility>
 
 #include "accounts/account_settings.hpp"
@@ -77,30 +73,7 @@ auto CouchBridge::connection() const -> std::shared_ptr<play::Connection>
 
 auto CouchBridge::kindOf(const platform::PadDescription& pad) -> PadKind
 {
-    switch (pad.kind)
-    {
-        case platform::PadPathKind::JoyCon: return PadKind::JoyCon;
-        case platform::PadPathKind::SwitchPro: return PadKind::SwitchPro;
-        case platform::PadPathKind::McPsNative: return PadKind::PlayStation;
-        case platform::PadPathKind::McGeneric: break;
-    }
-    return PadKind::Generic;
-}
-
-auto CouchBridge::batteries(const platform::PadDescription& pad) -> std::vector<int>
-{
-    if (!pad.caps.battery)
-        return {};
-    if (platform::PadArt::twoBatteries(pad))
-    {
-        HidPowerInfo left{};
-        HidPowerInfo right{};
-        hidGetNpadPowerInfoSplit(pad.npad, &left, &right);
-        return { static_cast<int>(left.battery_level), static_cast<int>(right.battery_level) };
-    }
-    HidPowerInfo info{};
-    hidGetNpadPowerInfoSingle(pad.npad, &info);
-    return { static_cast<int>(info.battery_level) };
+    return pad.kind == platform::PadPathKind::JoyCon ? PadKind::JoyCon : PadKind::SwitchPro;
 }
 
 auto CouchBridge::describe(const platform::PadDescription& pad, const std::map<HidNpadIdType, std::uint8_t>& roster) const
@@ -116,7 +89,7 @@ auto CouchBridge::describe(const platform::PadDescription& pad, const std::map<H
         .touchpad = pad.caps.touchpad,
         .triggers = pad.caps.analog_triggers,
         .motion = pad.caps.gyro,
-        .batteries = batteries(pad),
+        .batteries = seats.batteryLevels(pad),
         .vendor = pad.vendor_id,
         .product = pad.product_id,
         .claimable = seats.isClaimableNpad(pad.npad),
@@ -136,15 +109,6 @@ auto CouchBridge::pads() const -> std::vector<Pad>
     return listed;
 }
 
-auto CouchBridge::padsSettled() const -> bool
-{
-    if (!seats.backendAvailable())
-        return true;
-    return std::ranges::any_of(seats.describePads(), [](const platform::PadDescription& pad) {
-        return pad.kind == platform::PadPathKind::McPsNative || pad.kind == platform::PadPathKind::McGeneric;
-    });
-}
-
 void CouchBridge::choosePrimary(play::PadId pad)
 {
     log::info("[COUCH] primary pad is npad {}", static_cast<std::uint32_t>(pad));
@@ -161,31 +125,9 @@ void CouchBridge::unwatch()
     capture.reset();
 }
 
-auto CouchBridge::slotOf(play::PadId pad) -> std::optional<std::size_t>
-{
-    const HidNpadIdType npad = npadOf(pad);
-    if (npad == HidNpadIdType_Handheld)
-        return 0;
-    const auto slot = static_cast<std::size_t>(npad) - static_cast<std::size_t>(HidNpadIdType_No1);
-    if (slot >= ::arisa::provider::max_pads)
-        return std::nullopt;
-    return slot;
-}
-
 auto CouchBridge::picking(play::PadId pad) -> bool
 {
-    using ::arisa::provider::Button;
-    const std::optional<std::size_t> slot = slotOf(pad);
-    if (!capture || !slot || !capture->connected(*slot))
-        return false;
-    const ::arisa::provider::Buttons held = capture->pad(*slot).buttons;
-    return (held.contains(Button::l) && held.contains(Button::r)) || (held.contains(Button::zl) && held.contains(Button::zr))
-        || (held.contains(Button::sl) && held.contains(Button::sr));
-}
-
-auto CouchBridge::degradedOnce() -> bool
-{
-    return seats.consumeDegradedNotice();
+    return capture && seats.holdsPickCombo(npadOf(pad));
 }
 
 auto CouchBridge::seat(std::uint8_t slot) const -> play::CouchSeat
@@ -265,15 +207,7 @@ void CouchBridge::removePlayer(std::uint8_t slot)
 
 void CouchBridge::release(play::PadId pad)
 {
-    const HidNpadIdType npad = npadOf(pad);
-    const std::uint8_t slot = seats.CouchPadIndexForController(npad);
-    if (slot != play::CouchSeats::kNoCouchSlot && slot != 0)
-    {
-        std::uint8_t address[6]{};
-        if (seats.couchSlotOutputTarget(slot, address, nullptr, nullptr))
-            seats.unregisterCouchOutput(address);
-    }
-    seats.couchLeave(npad);
+    seats.couchLeave(npadOf(pad));
 }
 
 void CouchBridge::sendPasscode(std::uint8_t slot, const std::string& passcode)

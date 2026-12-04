@@ -1,12 +1,12 @@
 #include "platform/factories/nx/factory.hpp"
 
-#include "platform/feedback/extended/provider.hpp"
-#include "platform/haptics/extended/provider.hpp"
+#include "platform/feedback/hid/provider.hpp"
+#include "platform/haptics/couch/provider.hpp"
+#include "platform/pad_settings/hid/provider.hpp"
 #include "platform/video/deko3d/provider.hpp"
 #include "platform/video/gpu_access.hpp"
 #include "platform/video/nvtegra/decoder.hpp"
 #include "platform/video/uam/shader_source.hpp"
-#include "platform/pad_settings/extended/provider.hpp"
 
 namespace akira::platform
 {
@@ -25,7 +25,7 @@ NxPlatformFactory::NxPlatformFactory(PlatformServices services)
     : m_services(services)
     , m_updates(services.app, "chiaki-ng/akira")
     , m_stats(services.developer, services.wireGuard)
-    , m_pads(services.controllers, services.threading, services.rumble)
+    , m_pads(services.controllers, services.rumble)
 {
 }
 
@@ -56,17 +56,17 @@ std::unique_ptr<VideoProvider> NxPlatformFactory::createVideo()
 
 std::unique_ptr<HapticsProvider> NxPlatformFactory::createHaptics()
 {
-    return std::make_unique<extended::ExtendedHapticsProvider>(m_pads, m_services.controllers, m_services.developer);
+    return std::make_unique<couch::CouchHapticsProvider>(m_pads, m_services.controllers);
 }
 
 std::unique_ptr<FeedbackProvider> NxPlatformFactory::createFeedback(play::HapticManager& haptics)
 {
-    return std::make_unique<extended::ExtendedFeedbackProvider>(m_pads, haptics);
+    return std::make_unique<hid::HidFeedbackProvider>(haptics);
 }
 
 std::unique_ptr<PadSettingsProvider> NxPlatformFactory::createPadSettings(const platform::PadDescription& pad)
 {
-    return std::make_unique<extended::ExtendedPadSettingsProvider>(pad, m_services.controllers);
+    return std::make_unique<hid::HidPadSettingsProvider>(pad);
 }
 
 }

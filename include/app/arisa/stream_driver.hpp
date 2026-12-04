@@ -124,7 +124,6 @@ private:
     auto connectingProgress() const -> play::ui::ConnectingScreen::Progress;
     void open(consoles::Host& host, libchiaking::play::ConsoleHandover handover);
     [[nodiscard]] auto prepareController() -> bool;
-    void waitForPads();
     void finishPadChoice();
     void padChosen(play::ui::Couch::Pick pick, std::optional<play::PadId> pad);
     void showPicker(play::ui::Couch::Picked picked);
@@ -197,9 +196,6 @@ private:
     bool sessionStarted = false;
     bool intentionalDisconnect = false;
     bool controllerReady = false;
-    bool waitingForPads = false;
-    int padAttempt = 0;
-    Clock::time_point nextPadPoll{};
     consoles::Host* pending = nullptr;
     consoles::Host* asking = nullptr;
     bool loginPinEntered = false;

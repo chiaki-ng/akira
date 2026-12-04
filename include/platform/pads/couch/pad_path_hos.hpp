@@ -1,10 +1,10 @@
 #ifndef AKIRA_INPUT_PAD_PATH_HOS_HPP
 #define AKIRA_INPUT_PAD_PATH_HOS_HPP
 
-#include "platform/pads/extended/pad_path.hpp"
+#include "platform/pads/couch/pad_path.hpp"
 #include "platform/pads/rumble.hpp"
 
-namespace akira::platform::extended {
+namespace akira::platform::couch {
 
 void StartSixAxisSensorShared(HidSixAxisSensorHandle handle);
 void StopSixAxisSensorShared(HidSixAxisSensorHandle handle);
@@ -44,6 +44,25 @@ protected:
     int                    m_sixaxis_count = 0;
 };
 
-} // namespace akira::platform::extended
+class JoyConPath : public HosPadPath {
+public:
+    using HosPadPath::HosPadPath;
+
+    platform::PadPathKind kind() const override { return platform::PadPathKind::JoyCon; }
+    const char* label() const override { return m_style == HidNpadStyleTag_NpadHandheld ? "Handheld" : "Joy-Con (L/R)"; }
+};
+
+class SwitchProPath : public HosPadPath {
+public:
+    SwitchProPath(HidNpadIdType npad, const play::ControllerSettings& controllers, platform::PadRumble& rumble)
+        : HosPadPath(npad, HidNpadStyleTag_NpadFullKey, controllers, rumble)
+    {
+    }
+
+    platform::PadPathKind kind() const override { return platform::PadPathKind::SwitchPro; }
+    const char* label() const override { return "Pro Controller"; }
+};
+
+} // namespace akira::platform::couch
 
 #endif // AKIRA_INPUT_PAD_PATH_HOS_HPP

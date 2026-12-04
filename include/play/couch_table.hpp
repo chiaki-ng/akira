@@ -40,10 +40,8 @@ public:
     virtual ~CouchTable() = default;
 
     virtual auto pads() const -> std::vector<Pad> = 0;
-    virtual auto padsSettled() const -> bool = 0;
     virtual void choosePrimary(PadId pad) = 0;
     virtual auto picking(PadId pad) -> bool = 0;
-    virtual auto degradedOnce() -> bool = 0;
 
     virtual auto ps5() const -> bool = 0;
     virtual auto seat(std::uint8_t slot) const -> CouchSeat = 0;

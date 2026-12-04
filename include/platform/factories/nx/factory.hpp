@@ -2,7 +2,7 @@
 
 #include "platform/display/fixed/provider.hpp"
 #include "platform/factory.hpp"
-#include "platform/pads/extended/provider.hpp"
+#include "platform/pads/couch/provider.hpp"
 #include "platform/stats/nxext/provider.hpp"
 #include "platform/updates/github/provider.hpp"
 
@@ -23,7 +23,7 @@ public:
     fixed::FixedDisplayProvider& display() override { return m_display; }
     github::GithubUpdateProvider& updates() override { return m_updates; }
     nxext::NxextStatsProvider& stats() override { return m_stats; }
-    extended::ExtendedPadProvider& pads() override { return m_pads; }
+    couch::CouchPadProvider& pads() override { return m_pads; }
     play::CouchSeats* couchSeats() override { return &m_pads; }
 
     void prepareVideo() override;
@@ -38,7 +38,7 @@ private:
     fixed::FixedDisplayProvider m_display;
     github::GithubUpdateProvider m_updates;
     nxext::NxextStatsProvider m_stats;
-    extended::ExtendedPadProvider m_pads;
+    couch::CouchPadProvider m_pads;
 };
 
 }

@@ -1,4 +1,4 @@
-#include "platform/pads/extended/pad_path_hos.hpp"
+#include "platform/pads/couch/pad_path_hos.hpp"
 #include "log/log.hpp"
 
 #include "play/controller_settings.hpp"
@@ -7,7 +7,7 @@
 #include <cstring>
 #include <map>
 
-namespace akira::platform::extended {
+namespace akira::platform::couch {
 
 namespace {
 
@@ -184,4 +184,4 @@ void HosPadPath::sendRumble(float left, float right, float freqLow, float freqHi
     m_rumble.npad(static_cast<unsigned>(m_npad), { .freqLow = freqLow, .freqHigh = freqHigh, .ampLow = amp, .ampHigh = amp });
 }
 
-} // namespace akira::platform::extended
+} // namespace akira::platform::couch

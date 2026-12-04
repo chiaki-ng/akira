@@ -125,7 +125,7 @@ void StreamDriver::watchFocus()
 
 void StreamDriver::prepare(const consoles::Host& target, std::string activity)
 {
-    if (connection || waitingForPads || picker || fileLogQuestion)
+    if (connection || picker || fileLogQuestion)
         return;
     preparing = target.getHostName();
     model.connecting(target.getHostName());
@@ -141,7 +141,7 @@ bool StreamDriver::prepared(const consoles::Host& target) const
 void StreamDriver::start(consoles::Host& target)
 {
     preparing.reset();
-    if (connection || waitingForPads || picker || fileLogQuestion)
+    if (connection || picker || fileLogQuestion)
         return;
     if (services.developer.fileLogging())
     {
@@ -195,7 +195,7 @@ void StreamDriver::fileLoggingAnswered(bool turnOff)
 
 void StreamDriver::begin(consoles::Host& target)
 {
-    if (connection || waitingForPads || picker)
+    if (connection || picker)
         return;
     if (!couch.table || !couch.model)
     {
@@ -208,26 +208,7 @@ void StreamDriver::begin(consoles::Host& target)
         return;
     }
     pending = &target;
-    padAttempt = 0;
-    nextPadPoll = Clock::now();
-    waitingForPads = true;
-    log::info("[COUCH] waiting for the pad backend before {}", target.getHostName());
-}
-
-void StreamDriver::waitForPads()
-{
-    const Clock::time_point now = Clock::now();
-    if (now < nextPadPoll)
-        return;
-    nextPadPoll = now + play::PadChoice::waitInterval;
-    if (couch.table->padsSettled() || padAttempt >= play::PadChoice::waitAttempts)
-    {
-        log::info("[COUCH] pad choice after {}ms", padAttempt * play::PadChoice::waitInterval.count());
-        waitingForPads = false;
-        finishPadChoice();
-        return;
-    }
-    ++padAttempt;
+    finishPadChoice();
 }
 
 void StreamDriver::showPicker(play::ui::Couch::Picked picked)
@@ -442,8 +423,6 @@ void StreamDriver::open(consoles::Host& target, libchiaking::play::ConsoleHandov
 
 void StreamDriver::tick()
 {
-    if (waitingForPads)
-        waitForPads();
     if (couchVisible())
         couch.model->tick(Clock::now());
     if (!connection)
@@ -463,8 +442,6 @@ void StreamDriver::tick()
         followMenu();
     sampleDiagnostics();
     followHud();
-    if (couch.table && couch.table->degradedOnce())
-        notifier.notify(services.strings.text("akira/settings/analog_triggers_degraded"));
 
     if (!services.session.get().MainLoop())
     {
@@ -970,11 +947,11 @@ void StreamDriver::onConnectProgress(const libchiaking::play::ConnectProgress& p
 
 void StreamDriver::startCloud(std::shared_ptr<consoles::Host> target)
 {
-    if (!target || connection || waitingForPads || picker || fileLogQuestion)
+    if (!target || connection || picker || fileLogQuestion)
         return;
     owned = std::move(target);
     start(*owned);
-    if (!connection && !waitingForPads && !fileLogQuestion)
+    if (!connection && !fileLogQuestion)
         owned.reset();
 }
 

@@ -16,8 +16,6 @@ public:
 
     using Clock = std::chrono::steady_clock;
 
-    static constexpr int waitAttempts = 20;
-    static constexpr std::chrono::milliseconds waitInterval{ 100 };
     static constexpr std::chrono::seconds idleLimit{ 30 };
     static constexpr std::chrono::milliseconds refreshInterval{ 500 };
 
