@@ -46,7 +46,8 @@ public:
     void refresh(std::function<void(bool)> done) override;
     void clearPsn() override;
 
-    [[nodiscard]] auto createLegacy(const std::string& accountId, const std::string& name) -> bool override;
+    [[nodiscard]] auto createLegacy(const std::string& accountId, const std::string& name)
+        -> libchiaking::Expected<void, LegacyRefusal> override;
     void signInWithQr(bool createProfile, Qr progress) override;
     void cancelSignIn() override;
     auto openPairing(bool createProfile, Paired step) -> Pairing override;

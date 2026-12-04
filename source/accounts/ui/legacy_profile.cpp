@@ -61,8 +61,8 @@ auto LegacyProfile::body(composition::Context& context) const -> composition::El
                 .id(composition::ElementKey{ "legacy.name" }))))
                        .form_style(structure::FormStyle::cards())
                        .scroll_content_background(composition::Visibility::hidden));
-    if (view.legacyRejected)
-        rows.push_back(components::Text(strings->text("akira/pair/status_bad_payload"))
+    if (view.legacyRefusal)
+        rows.push_back(components::Text(strings->text(refusalKey(*view.legacyRefusal)))
                            .font(theme::Font::callout)
                            .foreground_style(theme::ColourRole::red)
                            .id(composition::ElementKey{ "legacy.error" }));
@@ -83,6 +83,17 @@ auto LegacyProfile::body(composition::Context& context) const -> composition::El
         .glass_panel(components::PanelRadius::large)
         .on_exit_command(strings->text("akira/common/back"), [held] { held->back(); })
         .id(composition::ElementKey{ "legacy" });
+}
+
+auto LegacyProfile::refusalKey(AccountDesk::LegacyRefusal refusal) -> std::string_view
+{
+    switch (refusal) {
+        case AccountDesk::LegacyRefusal::InvalidAccount: return "akira/pair/status_bad_payload";
+        case AccountDesk::LegacyRefusal::MissingName: return "akira/profile_setup/name_required";
+        case AccountDesk::LegacyRefusal::AccountInUse: return "akira/profile_setup/account_in_use";
+        case AccountDesk::LegacyRefusal::NameInUse: return "akira/profile_setup/name_in_use";
+    }
+    return "akira/pair/status_bad_payload";
 }
 
 }

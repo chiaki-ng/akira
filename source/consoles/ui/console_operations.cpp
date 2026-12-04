@@ -517,6 +517,12 @@ void ConsoleOperations::pinEnded(const std::string& catalogName, Host::PairingOu
         case RegisterFlow::Notice::Canceled:
             notifier.notify(services.strings.text("akira/hosts/registration_canceled"));
             break;
+        case RegisterFlow::Notice::WrongPin:
+            notifier.notify(services.strings.text("akira/hosts/registration_wrong_pin"));
+            break;
+        case RegisterFlow::Notice::UnknownAccount:
+            notifier.notify(services.strings.text("akira/hosts/registration_unknown_account"));
+            break;
         case RegisterFlow::Notice::Failed:
             notifier.notify(services.strings.text("akira/hosts/registration_failed"));
             break;

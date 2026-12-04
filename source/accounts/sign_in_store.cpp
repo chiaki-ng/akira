@@ -84,6 +84,8 @@ void SignInStore::read(const toml::table& config)
 {
     std::vector<SavedSignIn> loaded;
     ProfileTables::each(config, [&loaded](libchiaking::AccountId account, const toml::table& profile) {
+        if (profile["legacy"].value_or(false))
+            return;
         const auto* row = profile["sign_in"].as_table();
         if (!row)
             return;
@@ -98,6 +100,10 @@ void SignInStore::write(toml::table& config) const
 {
     std::lock_guard lock(mutex);
     ProfileTables::each(config, [this](libchiaking::AccountId account, toml::table& profile) {
+        if (profile["legacy"].value_or(false)) {
+            profile.erase("sign_in");
+            return;
+        }
         const auto owned = std::ranges::find(rows, account, &SavedSignIn::account);
         if (owned != rows.end())
             profile.insert_or_assign("sign_in", rowOf(*owned));

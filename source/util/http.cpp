@@ -14,19 +14,18 @@
 #include <cstring>
 #include <mutex>
 
+#include "network/sony_gate.hpp"
 #include "util/curl_wrappers.hpp"
 
 static std::atomic<unsigned long long> g_httpEpoch{0};
-static std::atomic<bool> g_sonyBlocked{false};
-
 void httpSetSonyBlocked(bool blocked)
 {
-    g_sonyBlocked.store(blocked, std::memory_order_relaxed);
+    akira::network::SonyGate::close(blocked);
 }
 
 bool httpSonyBlocked()
 {
-    return g_sonyBlocked.load(std::memory_order_relaxed);
+    return akira::network::SonyGate::isClosed();
 }
 
 static std::string urlHost(const std::string& url)
@@ -46,30 +45,6 @@ static std::string urlHost(const std::string& url)
     std::transform(host.begin(), host.end(), host.begin(),
         [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     return host;
-}
-
-static bool isSonyHost(const std::string& url)
-{
-    static constexpr const char* SONY_DOMAINS[] = {
-        "playstation.com",
-        "playstation.net",
-        "sony.com",
-        "sonyentertainmentnetwork.com",
-    };
-
-    const std::string host = urlHost(url);
-    for (const char* domain : SONY_DOMAINS)
-    {
-        const std::size_t len = std::char_traits<char>::length(domain);
-        if (host.size() < len)
-            continue;
-        if (host.compare(host.size() - len, len, domain) != 0)
-            continue;
-        /* Suffix match only on a label boundary, so "notplaystation.com" does not hit. */
-        if (host.size() == len || host[host.size() - len - 1] == '.')
-            return true;
-    }
-    return false;
 }
 
 static std::string ipv4String(uint32_t value)
@@ -295,7 +270,7 @@ HttpResponse httpPerform(const HttpRequest& request)
 {
     HttpResponse response;
 
-    if (httpSonyBlocked() && isSonyHost(request.url))
+    if (akira::network::SonyGate::refusesUrl(request.url))
     {
         response.error = "blocked: legacy profile makes no PSN requests";
         return response;

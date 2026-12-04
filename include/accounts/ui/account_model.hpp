@@ -52,7 +52,7 @@ public:
         bool firstRun = false;
         Qr qr;
         Companion companion;
-        bool legacyRejected = false;
+        std::optional<AccountDesk::LegacyRefusal> legacyRefusal;
         std::optional<std::int64_t> removing;
         bool clearing = false;
 

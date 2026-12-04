@@ -2,6 +2,7 @@
 #include "settings/settings_store.hpp"
 #include "log/log.hpp"
 
+#include <algorithm>
 #include <utility>
 
 namespace akira::accounts {
@@ -172,6 +173,23 @@ int64_t AccountSettings::addProfile(const Profile& profile)
     copy.id = nextId++;
     entries.push_back(copy);
     return copy.id;
+}
+
+std::optional<int64_t> AccountSettings::profileHolding(const std::string& accountId, int64_t except) const
+{
+    std::lock_guard<std::recursive_mutex> lock(mutex);
+    const auto found = std::ranges::find_if(entries,
+        [&](const Profile& profile) { return profile.id != except && profile.accountId == accountId; });
+    if (found == entries.end())
+        return std::nullopt;
+    return found->id;
+}
+
+bool AccountSettings::nameTaken(const std::string& name, int64_t except) const
+{
+    std::lock_guard<std::recursive_mutex> lock(mutex);
+    return std::ranges::any_of(entries,
+        [&](const Profile& profile) { return profile.id != except && profile.onlineId == name; });
 }
 
 void AccountSettings::removeProfile(int64_t id)

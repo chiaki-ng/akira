@@ -28,6 +28,10 @@ TEST(register_flow_pin_outcomes_clear_the_busy_flag)
     flow.beginPin();
     CHECK(flow.pinEnded(Host::PairingOutcome::Refused) == RegisterFlow::Notice::Failed);
     flow.beginPin();
+    CHECK(flow.pinEnded(Host::PairingOutcome::WrongPin) == RegisterFlow::Notice::WrongPin);
+    flow.beginPin();
+    CHECK(flow.pinEnded(Host::PairingOutcome::UnknownAccount) == RegisterFlow::Notice::UnknownAccount);
+    flow.beginPin();
     CHECK(flow.pinEnded(Host::PairingOutcome::Failed) == RegisterFlow::Notice::Failed);
     CHECK(!flow.registering());
 }

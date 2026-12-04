@@ -10,7 +10,7 @@ namespace akira::consoles {
 class RegisterFlow {
 public:
     enum class Stage { Account, Console, Connect, Finish };
-    enum class Notice { Success, Canceled, Failed };
+    enum class Notice { Success, Canceled, WrongPin, UnknownAccount, Failed };
     enum class Refusal { AccountId, OnlineId, ConsoleType, Failed };
     enum class InternetEnd { Success, Quiet, FallBackToPin };
 

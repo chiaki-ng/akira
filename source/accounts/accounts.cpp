@@ -103,8 +103,12 @@ auto Accounts::activeUser() -> User
     if (!account)
         return nullptr;
 
-    if (auto user = chiaki.users().find(*account))
-        return user;
+    if (auto user = chiaki.users().find(*account)) {
+        if (!legacy || !user->has_psn_account())
+            return user;
+        log::warning("PSN: legacy profile {} shares its account with a sign-in; refusing it", name);
+        return nullptr;
+    }
     if (!legacy || name.empty())
         return nullptr;
 

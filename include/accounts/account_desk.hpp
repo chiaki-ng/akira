@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+#include <libchiaking/users.hpp>
+
 namespace akira::accounts {
 
 class AccountDesk {
@@ -22,6 +24,8 @@ public:
 
         friend bool operator==(const Entry&, const Entry&) = default;
     };
+
+    enum class LegacyRefusal { InvalidAccount, MissingName, AccountInUse, NameInUse };
 
     struct Identity {
         std::string accountId;
@@ -120,7 +124,8 @@ public:
     virtual void refresh(std::function<void(bool)> done) = 0;
     virtual void clearPsn() = 0;
 
-    [[nodiscard]] virtual auto createLegacy(const std::string& accountId, const std::string& name) -> bool = 0;
+    [[nodiscard]] virtual auto createLegacy(const std::string& accountId, const std::string& name)
+        -> libchiaking::Expected<void, LegacyRefusal> = 0;
     virtual void signInWithQr(bool createProfile, Qr progress) = 0;
     virtual void cancelSignIn() = 0;
     virtual auto openPairing(bool createProfile, Paired step) -> Pairing = 0;

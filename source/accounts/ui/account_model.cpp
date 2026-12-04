@@ -245,7 +245,7 @@ void AccountModel::startLegacy()
     stopFlowWork();
     state.update([](View& view) {
         view.flow = Flow::Legacy;
-        view.legacyRejected = false;
+        view.legacyRefusal.reset();
     });
 }
 
@@ -396,9 +396,9 @@ void AccountModel::confirmClear()
 
 void AccountModel::createLegacy(const std::string& accountId, const std::string& name)
 {
-    if (!held.desk.createLegacy(accountId, name))
+    if (const auto created = held.desk.createLegacy(accountId, name); !created)
     {
-        state.write(&View::legacyRejected, true);
+        state.write(&View::legacyRefusal, std::optional<AccountDesk::LegacyRefusal>(created.error()));
         return;
     }
     held.notifier.notify(held.strings.text("akira/profile_setup/created"));

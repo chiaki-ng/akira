@@ -26,6 +26,8 @@ public:
         -> std::function<::arisa::composition::Element()>;
 
 private:
+    static auto legacyBadge(const app::Strings& strings) -> ::arisa::composition::Element;
+
     AccountModel* model;
     const app::Strings* strings;
 };

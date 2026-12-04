@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <string_view>
 
 #include <arisa/composition/component.hpp>
 #include <arisa/composition/context.hpp>
@@ -25,6 +26,8 @@ public:
     auto body(::arisa::composition::Context& context) const -> ::arisa::composition::Element override;
 
 private:
+    static auto refusalKey(AccountDesk::LegacyRefusal refusal) -> std::string_view;
+
     AccountModel* model;
     const app::Strings* strings;
 };

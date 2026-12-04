@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <functional>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -45,6 +46,8 @@ public:
     void setActiveProfileTrophiesEnabled(bool enabled);
     int64_t addProfile(const Profile& profile);
     void removeProfile(int64_t id);
+    std::optional<int64_t> profileHolding(const std::string& accountId, int64_t except) const;
+    bool nameTaken(const std::string& name, int64_t except) const;
 
     /*
      * Legacy is a property of the active profile, not of the install: a household can

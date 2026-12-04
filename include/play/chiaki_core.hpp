@@ -8,6 +8,8 @@
 #include <libchiaking/platform/stock_providers.hpp>
 #include <libchiaking/platform/defaults.hpp>
 
+#include "network/gated_http_provider.hpp"
+#include "network/gated_web_socket_provider.hpp"
 #include "cloud/cloud_datacenter_store.hpp"
 #include "log/core_log.hpp"
 #include "accounts/accounts.hpp"
@@ -78,6 +80,8 @@ private:
     log::CoreLog coreLog;
     libchiaking::platform::SelectedCurlHttpProvider httpProvider;
     libchiaking::platform::CurlWebSocketProvider webSocketProvider;
+    network::GatedHttpProvider gatedHttp{httpProvider};
+    network::GatedWebSocketProvider gatedWebSocket{webSocketProvider};
     libchiaking::platform::SystemSecureRandom secureRandom;
     libchiaking::platform::libnx::LibnxCryptoProvider cryptoProvider{secureRandom};
     libchiaking::platform::DefaultPlatformFactory factory;

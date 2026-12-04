@@ -61,6 +61,8 @@ public:
     enum class PairingOutcome : uint8_t {
         Paired,
         Refused,
+        WrongPin,
+        UnknownAccount,
         Failed,
         Canceled
     };
@@ -131,6 +133,9 @@ private:
 
     void finishPairing(PairingOutcome outcome, std::shared_ptr<libchiaking::consoles::Console> paired,
                        const PairingCallback& done);
+    static PairingOutcome outcomeOf(const libchiaking::consoles::PairingFailure& failure);
+    static constexpr uint32_t unknownAccountReason = 0x80108b02U;
+    static constexpr uint32_t wrongPinReason = 0x80108b09U;
     static void postStage(app::UiDispatcher& dispatcher, const std::weak_ptr<std::atomic<uint64_t>>& alive,
                           uint64_t generation, const PairingStageCallback& stage, int index);
 

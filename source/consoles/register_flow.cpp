@@ -28,6 +28,8 @@ RegisterFlow::Notice RegisterFlow::pinEnded(Host::PairingOutcome outcome)
     switch (outcome) {
         case Host::PairingOutcome::Paired: return Notice::Success;
         case Host::PairingOutcome::Canceled: return Notice::Canceled;
+        case Host::PairingOutcome::WrongPin: return Notice::WrongPin;
+        case Host::PairingOutcome::UnknownAccount: return Notice::UnknownAccount;
         case Host::PairingOutcome::Refused:
         case Host::PairingOutcome::Failed: break;
     }

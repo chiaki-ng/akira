@@ -296,11 +296,8 @@ HostRegisterError Host::registerHost(int pin, PairingCallback done)
         }
         else
         {
-            const auto reason = paired.error().reason;
-            log::error("Registration with {} failed (reason {})", name, static_cast<int>(reason));
-            outcome = reason == consoles::PairingFailure::Reason::cancelled ? PairingOutcome::Canceled
-                : reason == consoles::PairingFailure::Reason::refused       ? PairingOutcome::Refused
-                                                                            : PairingOutcome::Failed;
+            log::error("Registration with {} failed (reason {})", name, static_cast<int>(paired.error().reason));
+            outcome = outcomeOf(paired.error());
         }
 
         dispatcher.post([this, alive = std::weak_ptr<std::atomic<uint64_t>>(pairingGeneration), generation, outcome,
@@ -391,12 +388,8 @@ HostRegisterError Host::registerOverInternet(PairingStageCallback stage, Pairing
         auto paired = known.pair_over_the_internet(*user, *match, &watcher, stop);
         if (!paired)
         {
-            const auto reason = paired.error().reason;
-            log::error("Internet pairing with {} failed (reason {})", name, static_cast<int>(reason));
-            finish(reason == consoles::PairingFailure::Reason::cancelled ? PairingOutcome::Canceled
-                : reason == consoles::PairingFailure::Reason::refused    ? PairingOutcome::Refused
-                                                                         : PairingOutcome::Failed,
-                nullptr);
+            log::error("Internet pairing with {} failed (reason {})", name, static_cast<int>(paired.error().reason));
+            finish(outcomeOf(paired.error()), nullptr);
             return;
         }
         finish(PairingOutcome::Paired, std::move(paired).value());
@@ -459,6 +452,21 @@ void Host::abandonRegistration()
 void Host::releaseConsole()
 {
     console.reset();
+}
+
+Host::PairingOutcome Host::outcomeOf(const libchiaking::consoles::PairingFailure& failure)
+{
+    switch (failure.reason)
+    {
+        case libchiaking::consoles::PairingFailure::Reason::cancelled: return PairingOutcome::Canceled;
+        case libchiaking::consoles::PairingFailure::Reason::refused:
+            if (failure.ps_reason == unknownAccountReason)
+                return PairingOutcome::UnknownAccount;
+            if (failure.ps_reason == wrongPinReason)
+                return PairingOutcome::WrongPin;
+            return PairingOutcome::Refused;
+        default: return PairingOutcome::Failed;
+    }
 }
 
 void Host::finishPairing(PairingOutcome outcome, std::shared_ptr<libchiaking::consoles::Console> paired,

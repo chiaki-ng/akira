@@ -48,7 +48,7 @@
     "wake_sent": "已向 {} 发送唤醒信号",
     "wake_failed": "唤醒 {} 失败",
     "registration_success": "注册成功！",
-    "registration_failed": "注册失败，请检查 PIN 码后重试。",
+    "registration_failed": "注册失败，请重试。",
     "registration_canceled": "注册已取消",
     "host_deleted": "主机已删除",
     "no_psn_token": "未设置 PSN 令牌",
@@ -142,7 +142,9 @@
     "rest_mode": "Rest mode",
     "route_local": "Home network",
     "route_manual": "Manual address",
-    "route_remote": "Internet"
+    "route_remote": "Internet",
+    "registration_unknown_account": "This console doesn't know your PSN account. Use a legacy profile with the console owner's account ID, or add your account to the console and turn on Remote Play.",
+    "registration_wrong_pin": "主机拒绝了该 PIN 码。请检查，或在主机上生成新的 PIN 码后重试。"
   },
   "cloud": {
     "title": "云游戏库",
@@ -1256,7 +1258,10 @@
     "legacy_hint": "Local play only. Enter a base64 account ID yourself; akira never contacts Sony with this profile.",
     "legacy_tile": "Base64 PSN ID",
     "qr_hint": "Recommended. Scan a code with your phone and approve the sign-in. Cloud, internet play and trophies work. No computer needed.",
-    "qr_tile": "QR code"
+    "qr_tile": "QR code",
+    "name_required": "Enter a name for this profile.",
+    "account_in_use": "Another profile already uses this account ID.",
+    "name_in_use": "Another profile already has this name."
   },
   "qr_sign_in": {
     "title": "扫描二维码登录",

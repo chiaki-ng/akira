@@ -274,6 +274,8 @@ TEST_SRC     := $(wildcard $(CURDIR)/tests/*.cpp) \
                 $(CURDIR)/source/cloud/saved_datacenters.cpp \
                 $(CURDIR)/source/network/network_settings.cpp \
                 $(CURDIR)/source/network/custom_dns.cpp \
+                $(CURDIR)/source/network/sony_gate.cpp \
+                $(CURDIR)/source/network/resolver_hook.cpp \
                 $(CURDIR)/source/network/nat_report.cpp \
                 $(CURDIR)/source/network/sony_dns_failure.cpp \
                 $(CURDIR)/source/accounts/account_settings.cpp \

@@ -239,6 +239,8 @@ auto ProfileDesk::validAccountId(const std::string& text) -> bool
 
 auto ProfileDesk::setAccountId(const std::string& text) -> bool
 {
+    if (!services.accounts.isLegacyProfileActive())
+        return false;
     if (!text.empty() && !validAccountId(text))
         return false;
     services.accounts.setPsnAccountId(text);
@@ -302,10 +304,17 @@ void ProfileDesk::clearPsn()
         psn->forget(services.accounts.psnAccountId());
 }
 
-auto ProfileDesk::createLegacy(const std::string& accountId, const std::string& name) -> bool
+auto ProfileDesk::createLegacy(const std::string& accountId, const std::string& name)
+    -> libchiaking::Expected<void, LegacyRefusal>
 {
-    if (!validAccountId(accountId) || name.empty())
-        return false;
+    if (!validAccountId(accountId))
+        return libchiaking::unexpected(LegacyRefusal::InvalidAccount);
+    if (name.empty())
+        return libchiaking::unexpected(LegacyRefusal::MissingName);
+    if (services.accounts.profileHolding(accountId, 0))
+        return libchiaking::unexpected(LegacyRefusal::AccountInUse);
+    if (services.accounts.nameTaken(name, 0))
+        return libchiaking::unexpected(LegacyRefusal::NameInUse);
     accounts::Profile profile;
     profile.legacy = true;
     profile.accountId = accountId;
@@ -315,7 +324,7 @@ auto ProfileDesk::createLegacy(const std::string& accountId, const std::string& 
     services.store.save();
     if (profileChanged)
         profileChanged();
-    return true;
+    return {};
 }
 
 auto ProfileDesk::failureKey(libchiaking::users::SignInErrorKind kind) -> std::string

@@ -57,7 +57,7 @@
     "wake_sent": "Wake-up signal sent to {}",
     "wake_failed": "Failed to wake {}",
     "registration_success": "Registration successful!",
-    "registration_failed": "Registration failed. Check PIN and try again.",
+    "registration_failed": "Registration failed. Try again.",
     "registration_canceled": "Registration canceled",
     "host_deleted": "Host deleted",
     "no_psn_token": "No PSN token set",
@@ -134,7 +134,9 @@
     "edit_delete": "Delete console",
     "edit_save": "Save changes",
     "edit_saved": "Changes saved",
-    "continue": "Continue"
+    "continue": "Continue",
+    "registration_unknown_account": "This console doesn't know your PSN account. Use a legacy profile with the console owner's account ID, or add your account to the console and turn on Remote Play.",
+    "registration_wrong_pin": "The console refused the PIN. Check it, or show a new PIN on the console, and try again."
   },
   "cloud": {
     "title": "Cloud Library",
@@ -1244,7 +1246,10 @@
     "qr_hint": "Recommended. Scan a code with your phone and approve the sign-in. Cloud, internet play and trophies work. No computer needed.",
     "companion_hint": "Full functionality. Gets your account from the akira companion app on your computer. Only needed once.",
     "legacy_hint": "Local play only. Enter a base64 account ID yourself; akira never contacts Sony with this profile.",
-    "back_hint": "Return to the accounts you already added."
+    "back_hint": "Return to the accounts you already added.",
+    "name_required": "Enter a name for this profile.",
+    "account_in_use": "Another profile already uses this account ID.",
+    "name_in_use": "Another profile already has this name."
   },
   "qr_sign_in": {
     "title": "Sign in with a QR code",

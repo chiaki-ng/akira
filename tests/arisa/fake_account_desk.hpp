@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -84,12 +85,19 @@ public:
     }
     void clearPsn() override { ++cleared; }
 
-    auto createLegacy(const std::string& accountId, const std::string& name) -> bool override
+    auto createLegacy(const std::string& accountId, const std::string& name)
+        -> libchiaking::Expected<void, LegacyRefusal> override
     {
         if (accountId.size() != 12)
-            return false;
+            return libchiaking::unexpected(LegacyRefusal::InvalidAccount);
+        if (name.empty())
+            return libchiaking::unexpected(LegacyRefusal::MissingName);
+        if (accountId == heldAccount)
+            return libchiaking::unexpected(LegacyRefusal::AccountInUse);
+        if (std::ranges::any_of(listed, [&name](const Entry& entry) { return entry.name == name; }))
+            return libchiaking::unexpected(LegacyRefusal::NameInUse);
         listed.push_back(Entry{ .id = 3, .name = name, .kind = Kind::Legacy, .active = true });
-        return true;
+        return {};
     }
     void signInWithQr(bool createProfile, Qr progress) override
     {
@@ -113,6 +121,7 @@ public:
 
     std::vector<Entry> listed;
     Identity shown;
+    std::string heldAccount = "aGVsZGhlbGQx";
     Summary card;
     Refresh refreshing{ .state = RefreshState::Ready };
     Qr qr;
