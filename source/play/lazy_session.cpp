@@ -22,11 +22,4 @@ Session& LazySession::get()
     return *session;
 }
 
-void LazySession::abandon()
-{
-    if (session)
-        session->FreeVideo();
-    static_cast<void>(session.release());
-}
-
 }

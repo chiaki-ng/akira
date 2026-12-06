@@ -36,7 +36,6 @@ public:
     LazySession& operator=(const LazySession&) = delete;
 
     Session& get();
-    void abandon();
 
 private:
     platform::PlatformFactory& platform;

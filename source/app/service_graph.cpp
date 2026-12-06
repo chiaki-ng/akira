@@ -236,8 +236,6 @@ void ServiceGraph::shutDown()
 
     wireGuard->disconnect();
 
-    session->abandon();
-
     services_.reset();
     session.reset();
     preferences.reset();
