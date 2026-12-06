@@ -469,6 +469,7 @@ int App::run()
     settingsModel.reset();
     tunnelControl.reset();
     nat.reset();
+    upkeep.reset();
     graph->shutDown();
     return ran ? EXIT_SUCCESS : EXIT_FAILURE;
 }
