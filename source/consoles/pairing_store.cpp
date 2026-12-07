@@ -96,30 +96,28 @@ auto PairingStore::knows(HardwareId console) const -> bool
 
 void PairingStore::read(const toml::table& config)
 {
-    std::vector<SavedConsole> loadedConsoles;
-    std::vector<SavedPairing> loadedPairings;
+    std::lock_guard lock(mutex);
+    consoles.clear();
+    pairings.clear();
     if (const auto* array = config["paired_consoles"].as_array()) {
         for (const auto& node : *array) {
             if (const auto* row = node.as_table()) {
                 if (auto console = consoleOf(*row))
-                    loadedConsoles.push_back(std::move(*console));
+                    upsert(*console);
             }
         }
     }
-    accounts::ProfileTables::each(config, [&loadedPairings](libchiaking::AccountId account, const toml::table& profile) {
+    accounts::ProfileTables::each(config, [this](libchiaking::AccountId account, const toml::table& profile) {
         const auto* array = profile["pairings"].as_array();
         if (!array)
             return;
         for (const auto& node : *array) {
             if (const auto* row = node.as_table()) {
                 if (auto pairing = pairingOf(*row, account))
-                    loadedPairings.push_back(std::move(*pairing));
+                    upsert(*pairing);
             }
         }
     });
-    std::lock_guard lock(mutex);
-    consoles = std::move(loadedConsoles);
-    pairings = std::move(loadedPairings);
 }
 
 void PairingStore::write(toml::table& config) const

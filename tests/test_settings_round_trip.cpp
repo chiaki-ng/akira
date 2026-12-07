@@ -778,3 +778,43 @@ TEST(sign_in_store_never_loads_or_keeps_a_sign_in_on_a_legacy_profile)
     CHECK(!(*profiles->get_as<toml::table>(0)).contains("sign_in"));
 }
 
+
+TEST(pairing_store_keeps_one_pairing_when_two_profiles_share_an_account)
+{
+    const std::string pairing =
+        "[[profiles.pairings]]\n"
+        "hardware_id = \"a0b1c2d3e4f5\"\n"
+        "rp_regist_key = \"ERITFBUWFxgZGhscHR4fIA==\"\n"
+        "rp_key = \"ISIjJCUmJygpKissLS4vMA==\"\n"
+        "rp_key_type = 1\n";
+    ScratchDirectory directory;
+    directory.write("akira.toml",
+        "[[profiles]]\n"
+        "profile_id = 4\n"
+        "online_id = \"Twin\"\n"
+        "account_id = \"CQoLDA0ODxA=\"\n"
+        + pairing + pairing +
+        "[[profiles]]\n"
+        "profile_id = 5\n"
+        "online_id = \"Twin\"\n"
+        "account_id = \"CQoLDA0ODxA=\"\n"
+        + pairing + pairing);
+    for (int launch = 0; launch < 3; ++launch)
+    {
+        LoadedSettings settings(directory.path());
+        const auto saved = settings.consoles.pairings().load_saved_consoles();
+        REQUIRE(saved.has_value());
+        CHECK_EQ(saved->pairings.size(), size_t{1});
+        settings.store.save();
+    }
+    const toml::table written = toml::parse_file((directory.path() / "akira.toml").string()).table();
+    const auto* profiles = written["profiles"].as_array();
+    REQUIRE(profiles != nullptr);
+    REQUIRE(profiles->size() == 2);
+    for (std::size_t index = 0; index < profiles->size(); ++index)
+    {
+        const auto* pairings = (*profiles->get_as<toml::table>(index))["pairings"].as_array();
+        REQUIRE(pairings != nullptr);
+        CHECK_EQ(pairings->size(), size_t{1});
+    }
+}
