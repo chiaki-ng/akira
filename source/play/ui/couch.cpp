@@ -51,7 +51,11 @@ void Couch::tick(PadChoice::Clock::time_point now)
                 log::info("[COUCH] the pads changed under the picker, {} listed", choice->pads().size());
         }
         if (choice->sample([this](PadId pad) { return seats->picking(pad); }))
+        {
             log::info("[COUCH] picker selected pad {}", static_cast<std::uint32_t>(*choice->choice()));
+            acceptPad();
+            return;
+        }
         if (choice->idle(now))
         {
             log::warning("[COUCH] no pad choice in {}s, continuing", PadChoice::idleLimit.count());

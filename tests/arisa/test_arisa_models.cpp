@@ -163,7 +163,7 @@ TEST(arisa_couch_leave_releases_the_pad_and_the_seat)
     CHECK(table.removed.front() == 1);
 }
 
-TEST(arisa_couch_picker_selects_on_a_fresh_shoulder_press)
+TEST(arisa_couch_picker_uses_the_pad_on_a_fresh_shoulder_press)
 {
     FakeCouchTable table = livingRoom();
     const tests::FakeStrings text = couchStrings();
@@ -181,10 +181,9 @@ TEST(arisa_couch_picker_selects_on_a_fresh_shoulder_press)
     CHECK(!couch.view().get().picker->selected.has_value());
     table.picked.clear();
     couch.tick(start);
+    CHECK(!picked.has_value());
     table.picked = { 1 };
     couch.tick(start);
-    CHECK(couch.view().get().picker->selected == std::optional<std::size_t>(1));
-    couch.acceptPad();
     CHECK(picked == std::optional<Couch::Pick>(Couch::Pick::Chosen));
     CHECK(chosen == std::optional<PadId>(static_cast<PadId>(1)));
     CHECK(!couch.view().get().picker.has_value());
