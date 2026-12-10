@@ -139,9 +139,10 @@ auto SettingsModel::addSubnet(const std::string& text) -> bool
 {
     if (text.empty())
         return true;
-    if (!consoles::isValidSweepCidr(text))
+    const std::string cidr = text.contains('/') ? text : text + "/24";
+    if (!consoles::isValidSweepCidr(cidr))
         return false;
-    const std::string normalized = consoles::normalizeSweepCidr(text);
+    const std::string normalized = consoles::normalizeSweepCidr(cidr);
     std::vector<std::string> listed = subnets();
     if (std::ranges::contains(listed, normalized))
         return true;

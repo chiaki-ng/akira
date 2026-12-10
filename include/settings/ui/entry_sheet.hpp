@@ -6,6 +6,7 @@
 #include <arisa/composition/context.hpp>
 #include <arisa/composition/element.hpp>
 #include <arisa/composition/state_key.hpp>
+#include <arisa/provider/text_input/text_input_traits.hpp>
 
 #include "app/strings.hpp"
 #include "settings/ui/settings_model.hpp"
@@ -27,6 +28,7 @@ public:
 
 private:
     static auto placeholderKey(SettingsModel::Entry entry) -> std::string;
+    static auto keyboardOf(SettingsModel::Entry entry) -> ::arisa::provider::KeyboardType;
 
     SettingsModel::Entry entry;
     SettingsModel* model;

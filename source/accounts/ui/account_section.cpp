@@ -172,11 +172,14 @@ auto AccountSection::identity(const AccountModel::View& view) const -> compositi
                                          [held](std::string text) { held->setAccountId(text); }),
                                      controls::TextFieldOptions{ .prompt = strings->text("akira/settings/psn_account_id_placeholder") })
                                      .labels_hidden()
+                                     .font(theme::Font::body.monospaced())
+                                     .keyboard_type(provider::KeyboardType::ascii_capable)
+                                     .autocorrection_disabled()
                                      .id(composition::ElementKey{ "account.account-id" })),
             "settings/psnAccountId"));
     else
         rows.push_back(described(components::LabeledContent(strings->text("akira/settings/psn_account_id"),
-                                     components::Text(view.identity.accountId).id(composition::ElementKey{ "account.account-id" })),
+                                     components::Text(view.identity.accountId).font(theme::Font::body.monospaced()).id(composition::ElementKey{ "account.account-id" })),
             "settings/psnAccountId"));
     if (!view.identity.legacy)
         rows.push_back(described(controls::Toggle(strings->text("akira/settings/trophies_enabled"),

@@ -53,6 +53,18 @@ auto EntrySheet::placeholderKey(SettingsModel::Entry entry) -> std::string
     return "akira/settings/discovery_subnets_placeholder";
 }
 
+auto EntrySheet::keyboardOf(SettingsModel::Entry entry) -> provider::KeyboardType
+{
+    switch (entry)
+    {
+        case SettingsModel::Entry::Dns: return provider::KeyboardType::numbers_and_punctuation;
+        case SettingsModel::Entry::UpdateServer:
+        case SettingsModel::Entry::Subnet:
+        case SettingsModel::Entry::None: break;
+    }
+    return provider::KeyboardType::url;
+}
+
 auto EntrySheet::rejectionKey(SettingsModel::Entry entry) -> std::string
 {
     return entry == SettingsModel::Entry::Dns ? "akira/settings/custom_dns_invalid" : "akira/settings/subnet_invalid";
@@ -67,8 +79,7 @@ auto EntrySheet::body(composition::Context& context) const -> composition::Eleme
         components::VStackOptions{ .alignment = components::HorizontalAlignment::leading, .spacing = theme::space::lg },
         components::Text(title).font(theme::Font::headline),
         controls::TextField(title, entered, options)
-            .keyboard_type(entry == SettingsModel::Entry::UpdateServer ? provider::KeyboardType::url
-                                                                        : provider::KeyboardType::numbers_and_punctuation)
+            .keyboard_type(keyboardOf(entry))
             .id(composition::ElementKey{ "settings-entry.input" }),
         components::HStack(components::HStackOptions{ .spacing = theme::space::md }, components::Spacer(),
             components::Button(strings->text("akira/common/cancel"), components::ButtonRole::cancel,
