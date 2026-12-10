@@ -188,10 +188,10 @@ auto GeneralSection::language(const SettingRows& rows) const -> composition::Ele
     std::vector<composition::Element> shown;
     shown.push_back(rows.picker<std::string>(rows.text("akira/settings/language"), "settings/language",
         { { std::string(), rows.text("akira/settings/lang_system") }, { "en-US", rows.text("akira/settings/lang_en") },
-            { "zh-Hans", rows.text("akira/settings/lang_zh_hans") } },
+            { "pt-BR", rows.text("akira/settings/lang_pt_br") }, { "zh-Hans", rows.text("akira/settings/lang_zh_hans") } },
         [&app] {
             const std::string& locale = app.debugLocale();
-            return locale == "en-US" || locale == "zh-Hans" ? locale : std::string();
+            return locale == "en-US" || locale == "pt-BR" || locale == "zh-Hans" ? locale : std::string();
         },
         [&app](std::string chosen) { app.setDebugLocale(chosen); }));
     shown.push_back(rows.toggle(rows.text("akira/settings/connection_stages"), "settings/connectionShowStages",

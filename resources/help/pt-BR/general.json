@@ -1,0 +1,42 @@
+{
+  "settings/language": {
+    "title": "Idioma",
+    "body": "Escolha o idioma da interface. Sistema segue a configuração do console. Reinicie o Akira para aplicar a mudança.",
+    "image": ""
+  },
+  "settings/connectionShowStages": {
+    "title": "Progresso da conexão",
+    "body": "Mostra as etapas detalhadas da conexão em vez de só a tela de carregamento padrão enquanto a sessão começa.",
+    "image": ""
+  },
+  "settings/theme": {
+    "title": "Tema",
+    "body": "Escolha o tema de cores da interface. O Akira fecha após a mudança; abra de novo para aplicar o novo tema.",
+    "image": ""
+  },
+  "settings/version": {
+    "title": "Versão do app",
+    "body": "Versão atual. Toque sete vezes para desbloquear o menu de Usuário avançado.",
+    "image": ""
+  },
+  "settings/holepunchRetry": {
+    "title": "Nova tentativa de holepunch",
+    "body": "Tenta atravessar o NAT até quatro vezes em vez de parar após a primeira falha.",
+    "image": ""
+  },
+  "settings/requestIdrOnFecFailure": {
+    "title": "Pedir IDR em falha de FEC",
+    "body": "Pede um novo quadro-chave quando a correção de erros (FEC) não consegue reconstruir um quadro de vídeo. A recuperação pode pausar o vídeo por um instante.",
+    "image": ""
+  },
+  "settings/packetLossMax": {
+    "title": "Limite da perda de pacotes informada",
+    "body": "Limita a porcentagem de perda de pacotes informada ao console. Valores menores podem evitar quedas bruscas na taxa de bits, mas podem causar travadas ou quadros irrecuperáveis em redes ruins.",
+    "image": ""
+  },
+  "settings/natType": {
+    "title": "Tipo de NAT",
+    "body": "Descobre o quanto este dispositivo é acessível pela internet: tipo 1, 2 ou 3. O tipo 3 pode impedir o Jogo Remoto pela internet de conectar.",
+    "image": ""
+  }
+}

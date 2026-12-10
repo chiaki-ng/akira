@@ -29,6 +29,7 @@
 #include "settings/takion_target.hpp"
 
 #include <libchiaking/play_types.hpp>
+#include <libchiaking/trophies.hpp>
 
 #include <ranges>
 #include <vector>
@@ -311,6 +312,7 @@ void App::chooseLanguage()
     if (!system)
         log::warning("[STRINGS] the console language is unavailable: {}", system.error().explanation());
     strings->choose(StringCatalog::resolve(graph->appSettings().debugLocale(), system.value_or(std::vector<std::string>{})));
+    libchiaking::trophies::Trophies::prefer_language(strings->language());
 }
 
 void App::profileChanged()

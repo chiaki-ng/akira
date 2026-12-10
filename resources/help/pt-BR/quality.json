@@ -1,0 +1,107 @@
+{
+  "settings/localResolution": {
+    "title": "Resolução local",
+    "body": "Resolução pedida na rede local. As opções FSR pedem uma resolução de origem menor e ampliam para exibir.",
+    "image": ""
+  },
+  "settings/localFps": {
+    "title": "Taxa de quadros local",
+    "body": "Taxa de quadros máxima pedida no jogo pela rede local. O console pode enviar menos quadros.",
+    "image": ""
+  },
+  "settings/localBitrate": {
+    "title": "Taxa de bits local",
+    "body": "Taxa de bits de vídeo pedida na rede local, em passos de 500 kbps. O console pode entregar menos.",
+    "image": ""
+  },
+  "settings/remoteResolution": {
+    "title": "Resolução remota",
+    "body": "Resolução pedida no Jogo Remoto direto pela internet. As opções FSR pedem uma resolução de origem menor e ampliam para exibir.",
+    "image": ""
+  },
+  "settings/remoteFps": {
+    "title": "Taxa de quadros remota",
+    "body": "Taxa de quadros máxima pedida no Jogo Remoto direto pela internet. O console pode enviar menos quadros.",
+    "image": ""
+  },
+  "settings/remoteBitrate": {
+    "title": "Taxa de bits remota",
+    "body": "Taxa de bits de vídeo pedida no Jogo Remoto direto pela internet, em passos de 500 kbps. O console pode entregar menos.",
+    "image": ""
+  },
+  "settings/vpnResolution": {
+    "title": "Resolução na VPN",
+    "body": "Resolução pedida pelo túnel WireGuard do Akira. As opções FSR pedem uma resolução de origem menor e ampliam para exibir.",
+    "image": ""
+  },
+  "settings/vpnFps": {
+    "title": "Taxa de quadros na VPN",
+    "body": "Taxa de quadros máxima pedida pelo túnel WireGuard do Akira. O console pode enviar menos quadros.",
+    "image": ""
+  },
+  "settings/vpnBitrate": {
+    "title": "Taxa de bits na VPN",
+    "body": "Taxa de bits de vídeo pedida pelo túnel WireGuard do Akira, em passos de 500 kbps. O console pode entregar menos.",
+    "image": ""
+  },
+  "settings/pscloudResolution": {
+    "title": "Resolução da nuvem PS5",
+    "body": "Resolução pedida ao streaming na nuvem do PS5. A opção 1080p FSR pede 720p e amplia para exibir.",
+    "image": ""
+  },
+  "settings/pscloudBitrate": {
+    "title": "Taxa de bits da nuvem PS5",
+    "body": "Taxa de bits de vídeo pedida ao streaming na nuvem do PS5, em passos de 500 kbps. O serviço pode entregar menos.",
+    "image": ""
+  },
+  "settings/psnowResolution": {
+    "title": "Resolução do PS Now",
+    "body": "Resolução pedida ao streaming do PS Now. A opção 1080p FSR pede 720p e amplia para exibir.",
+    "image": ""
+  },
+  "settings/psnowBitrate": {
+    "title": "Taxa de bits do PS Now",
+    "body": "Taxa de bits de vídeo pedida ao streaming do PS Now, em passos de 500 kbps. O serviço pode entregar menos.",
+    "image": ""
+  },
+  "settings/enableDithering": {
+    "title": "Dithering",
+    "body": "Adiciona um ruído sutil para reduzir as faixas de cor visíveis em gradientes.",
+    "image": ""
+  },
+  "settings/ditheringStrength": {
+    "title": "Intensidade do dithering",
+    "body": "Define a quantidade de ruído do dithering, do nível 1 ao 10.",
+    "image": ""
+  },
+  "settings/rcasEnabled": {
+    "title": "Nitidez RCAS",
+    "body": "Aplica nitidez adaptativa ao contraste na imagem decodificada.",
+    "image": ""
+  },
+  "settings/rcasSharpness": {
+    "title": "Intensidade do RCAS",
+    "body": "Ajusta a nitidez em passos de 5 pontos percentuais. Valores altos podem realçar artefatos de compressão.",
+    "image": ""
+  },
+  "settings/zeroCopy": {
+    "title": "Vídeo zero-copy",
+    "body": "O decodificador de hardware grava cada quadro direto na memória que a GPU usa, em vez de copiar cada quadro. Desligado por padrão: em alguns consoles isso causou tela preta durante o streaming, e a causa ainda não é conhecida.",
+    "image": ""
+  },
+  "settings/rendererChoice": {
+    "title": "Renderizador",
+    "body": "Escolha a API gráfica do app e do streaming. A mudança vale depois que o akira reiniciar. Se o drako3d não iniciar, o akira volta para o Vulkan.",
+    "image": ""
+  },
+  "settings/streamProfile": {
+    "title": "Configurações de streaming para",
+    "body": "Escolha a qual conexão estas configurações de imagem se aplicam: sua rede doméstica ou o Jogo Remoto pela internet.",
+    "image": ""
+  },
+  "settings/upscaleTarget": {
+    "title": "Ampliar para",
+    "body": "O tamanho para o qual o FSR amplia. O akira pede ao console uma resolução menor e completa o resto. No Switch 2, 1440p e 2160p ficam disponíveis para TV 4K.",
+    "image": ""
+  }
+}

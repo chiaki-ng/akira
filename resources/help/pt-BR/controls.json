@@ -1,0 +1,37 @@
+{
+  "settings/sleepOnExit": {
+    "title": "Repouso ao sair",
+    "body": "Põe o console PlayStation em modo de descanso quando você sai de uma sessão de Jogo Remoto.",
+    "image": ""
+  },
+  "settings/connectedControllers": {
+    "title": "Controles conectados",
+    "body": "Abre as configurações de saída, barra de luz, háptica e vibração de cada controle. Ligue o controle antes para o Akira detectá-lo.",
+    "image": ""
+  },
+  "settings/buttonMapping": {
+    "title": "Mapeamento de botões",
+    "body": "Abre a tela de remapeamento dos botões do Jogo Remoto.",
+    "image": ""
+  },
+  "settings/touchpad": {
+    "title": "Touchpad",
+    "body": "Usa a tela de toque do Switch como o touchpad do DualSense durante o streaming.",
+    "image": ""
+  },
+  "settings/swipeGestures": {
+    "title": "Gestos de deslizar",
+    "body": "Liga ou desliga cada direção de deslizar na tela de toque. Um deslize envia o gesto correspondente do touchpad ao console.",
+    "image": ""
+  },
+  "settings/rumbleSource": {
+    "title": "Origem da vibração",
+    "body": "Desligada desativa a vibração. Trilha háptica gera a vibração a partir do sinal háptico do console. Vibração do jogo reproduz a vibração que o jogo pediu.",
+    "image": ""
+  },
+  "settings/hapticIntensity": {
+    "title": "Intensidade da háptica",
+    "body": "Ajusta a força da háptica nos controles do Switch.",
+    "image": ""
+  }
+}
