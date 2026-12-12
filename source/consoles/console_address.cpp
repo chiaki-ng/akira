@@ -3,9 +3,10 @@
 #include <algorithm>
 #include <cctype>
 #include <charconv>
-#include <regex>
+#include <ranges>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 namespace akira::consoles {
 
@@ -16,44 +17,50 @@ ConsoleAddress::ConsoleAddress(std::string text)
 
 std::optional<ConsoleAddress> ConsoleAddress::parse(std::string text)
 {
-    if (!isIpv4(text) && !isFqdn(text))
+    if (!isIpv4(text) && !isHostname(text))
         return std::nullopt;
     return ConsoleAddress(std::move(text));
 }
 
-bool ConsoleAddress::isIpv4(const std::string& text)
+std::vector<std::string_view> ConsoleAddress::labelsOf(std::string_view text)
 {
-    static const std::regex ipv4Regex(R"(^(\d+)\.(\d+)\.(\d+)\.(\d+)$)");
-    std::smatch match;
-    if (!std::regex_match(text, match, ipv4Regex))
-        return false;
-    for (int i = 1; i <= 4; i++) {
-        if (!isOctet(std::string_view(match[i].first, match[i].second)))
-            return false;
-    }
-    return true;
+    std::vector<std::string_view> labels;
+    for (const auto label : std::views::split(text, '.'))
+        labels.emplace_back(label.begin(), label.end());
+    return labels;
+}
+
+bool ConsoleAddress::isIpv4(std::string_view text)
+{
+    const auto octets = labelsOf(text);
+    return octets.size() == 4 && std::ranges::all_of(octets, isOctet);
 }
 
 bool ConsoleAddress::isOctet(std::string_view digits)
 {
+    if (digits.empty() || digits.size() > 3 || (digits.size() > 1 && digits.front() == '0'))
+        return false;
     unsigned int value = 0;
     const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), value);
     return error == std::errc{} && end == digits.data() + digits.size() && value <= 255;
 }
 
-bool ConsoleAddress::isFqdn(const std::string& text)
+bool ConsoleAddress::isHostname(std::string_view text)
 {
-    if (text.empty() || text.length() > 253)
+    if (text.empty() || text.size() > hostnameLimit)
         return false;
-    if (text.front() == '.' || text.back() == '.')
-        return false;
-    if (text.front() == '-' || text.back() == '-')
+    const auto labels = labelsOf(text);
+    if (labels.size() < 2 || !std::ranges::all_of(labels, isLabel))
         return false;
     // TLDs must contain at least one letter - reject pure numeric strings like "192.168.50.266"
-    if (!std::ranges::any_of(text, [](unsigned char c) { return std::isalpha(c); }))
+    return std::ranges::any_of(labels.back(), [](unsigned char c) { return std::isalpha(c) != 0; });
+}
+
+bool ConsoleAddress::isLabel(std::string_view label)
+{
+    if (label.empty() || label.size() > labelLimit || label.front() == '-' || label.back() == '-')
         return false;
-    static const std::regex fqdnRegex(R"(^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$)");
-    return std::regex_match(text, fqdnRegex);
+    return std::ranges::all_of(label, [](unsigned char c) { return std::isalnum(c) != 0 || c == '-'; });
 }
 
 }
