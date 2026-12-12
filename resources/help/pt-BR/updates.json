@@ -1,0 +1,17 @@
+{
+  "settings/updateChannel": {
+    "title": "Canal de atualização",
+    "body": "Estável recebe as versões finais. Versão candidata inclui versões de pré-lançamento e só está disponível para usuários avançados. Versões de desenvolvimento pulam a verificação automática ao iniciar.",
+    "image": ""
+  },
+  "settings/autoCheckUpdates": {
+    "title": "Verificar ao iniciar",
+    "body": "Quando ativado, o Akira procura uma versão mais nova no GitHub ao iniciar (no máximo uma vez por dia) e avisa se houver. Desative para só verificar manualmente.",
+    "image": ""
+  },
+  "settings/checkForUpdates": {
+    "title": "Verificar atualizações",
+    "body": "Consulta agora o GitHub pela versão mais recente do canal escolhido e informa se há atualização.",
+    "image": ""
+  }
+}
