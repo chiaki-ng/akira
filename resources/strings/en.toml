@@ -917,6 +917,7 @@
 "akira/settings/ipc_stats_desc" = "Expose stats over IPC for consumption by a sysmodule. Do not use, developer only"
 "akira/settings/kbps" = "{0} kbps"
 "akira/settings/lang_en" = "English"
+"akira/settings/lang_pt_br" = "Português (Brasil)"
 "akira/settings/lang_system" = "System Default"
 "akira/settings/lang_zh_hans" = "简体中文"
 "akira/settings/language" = "Language"

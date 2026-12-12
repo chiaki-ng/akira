@@ -1,0 +1,47 @@
+{
+  "settings/unlockBitrateMax": {
+    "title": "Liberar taxa de bits máxima",
+    "body": "Aumenta os limites de taxa de bits que podem ser escolhidos em cada resolução. Isso não obriga o console a entregar a taxa escolhida.",
+    "image": ""
+  },
+  "settings/ipcStats": {
+    "title": "Estatísticas IPC",
+    "body": "Expõe as estatísticas do streaming ao vivo pelo serviço IPC do Akira, para o overlay externo e ferramentas de depuração.",
+    "image": ""
+  },
+  "settings/portGuessing": {
+    "title": "Adivinhação de portas",
+    "body": "Sonda portas extras para melhorar a travessia do NAT em redes restritivas.",
+    "image": ""
+  },
+  "settings/portGuessingCount": {
+    "title": "Quantidade de portas adivinhadas",
+    "body": "Quantas portas candidatas sondar.",
+    "image": ""
+  },
+  "settings/portGuessingSocks": {
+    "title": "Quantidade de sockets de sondagem",
+    "body": "Quantos sockets abrir durante a sondagem.",
+    "image": ""
+  },
+  "settings/autoReconnect": {
+    "title": "Reconexão automática",
+    "body": "Oferece reconectar uma sessão direta de Jogo Remoto que caiu quando o Akira volta ao foco. Sessões na nuvem ficam de fora.",
+    "image": ""
+  },
+  "settings/hideAccountName": {
+    "title": "Ocultar nome da conta",
+    "body": "Esconde nomes e identificadores da conta PSN em todo o Akira, para compartilhar capturas de tela com mais segurança.",
+    "image": ""
+  },
+  "settings/runBenchmark": {
+    "title": "Executar benchmark",
+    "body": "Mede a velocidade criptográfica GHASH neste Switch.",
+    "image": ""
+  },
+  "settings/flushTrophyCache": {
+    "title": "Limpar cache de troféus",
+    "body": "Apaga resumos, listas e detalhes de troféus em cache. O Akira busca de novo quando precisar.",
+    "image": ""
+  }
+}

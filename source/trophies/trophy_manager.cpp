@@ -117,6 +117,11 @@ void TrophyManager::deliverNotLinked(const ErrorCallback& onError) const
     });
 }
 
+void TrophyManager::preferLanguage(std::string_view language)
+{
+    trophies().prefer_language(language);
+}
+
 auto TrophyManager::trophies() -> trophies::Trophies&
 {
     return core.chiaki().trophies();

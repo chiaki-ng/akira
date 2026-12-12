@@ -1,0 +1,22 @@
+{
+  "settings/devFakeHosts": {
+    "title": "Hosts falsos",
+    "body": "Adiciona de forma permanente 20 cartões de PS5 fictícios à grade de hosts, para testar o layout. Eles não são consoles reais.",
+    "image": ""
+  },
+  "settings/devTakionVersion": {
+    "title": "Versão do protocolo Takion",
+    "body": "Substitui a versão do protocolo de streaming do Jogo Remoto. Deixe em Automático, a não ser que esteja testando compatibilidade; uma versão incompatível pode impedir o streaming.",
+    "image": ""
+  },
+  "settings/simulateUpdate": {
+    "title": "Simular atualização",
+    "body": "Informe um servidor de atualização de desenvolvimento e abra uma atualização simulada 9.9.9. Escolher Atualizar baixa, verifica e instala a partir desse servidor.",
+    "image": ""
+  },
+  "settings/tlsVerifyProbe": {
+    "title": "Teste de verificação TLS",
+    "body": "Testa se o serviço HTTP rejeita certificados TLS expirados, com nome errado, autoassinados e não confiáveis. Os resultados vão para o log.",
+    "image": ""
+  }
+}

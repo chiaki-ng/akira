@@ -19,6 +19,7 @@ public:
     static constexpr std::string_view directory = "strings";
     static constexpr std::string_view fallbackLocale = "en";
     static constexpr std::string_view simplifiedChinese = "zh-Hans";
+    static constexpr std::string_view brazilianPortuguese = "pt-BR";
 
     StringCatalog(const ::arisa::provider::AssetProvider& assets, std::string_view locale);
 
@@ -38,6 +39,7 @@ private:
     static auto shipped(std::string_view system) -> std::string;
 
     static constexpr std::array<std::string_view, 4> simplifiedTags{ "zh-Hans", "zh-CN", "zh-SG", "zh" };
+    static constexpr std::array<std::string_view, 2> brazilianTags{ "pt-BR", "pt" };
 
     ::arisa::text::StringCatalog catalog;
     std::string tag;

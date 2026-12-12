@@ -1,0 +1,42 @@
+{
+  "settings/enableFileLogging": {
+    "title": "Log em arquivo",
+    "body": "Grava logs em /switch/akira/logs no cartão SD. As escolhas de detalhe do log são mantidas quando isto é desativado.",
+    "image": ""
+  },
+  "settings/debugLwipLog": {
+    "title": "Log do lwIP",
+    "body": "Inclui no log mensagens detalhadas da pilha de rede do relay da VPN.",
+    "image": ""
+  },
+  "settings/debugWireguardLog": {
+    "title": "Log do WireGuard",
+    "body": "Inclui no log mensagens detalhadas do túnel WireGuard.",
+    "image": ""
+  },
+  "settings/debugRenderLog": {
+    "title": "Log de renderização",
+    "body": "Registra periodicamente informações da tela de streaming e do estado de renderização.",
+    "image": ""
+  },
+  "settings/debugChiakiLog": {
+    "title": "Detalhe do log do Chiaki",
+    "body": "Normal registra as informações de conexão e, durante o jogo, avisos e erros. Info mantém o tráfego informativo; Debug adiciona diagnósticos; Trace inclui também detalhes de pacotes em volume muito alto.",
+    "image": ""
+  },
+  "settings/debugDiscoveryLog": {
+    "title": "Log de descoberta",
+    "body": "Registra a descoberta de consoles, varreduras de sub-rede, respostas e sinais para ligar.",
+    "image": ""
+  },
+  "settings/debugFfmpegLog": {
+    "title": "Log do FFmpeg",
+    "body": "Inclui no log as mensagens do decodificador FFmpeg.",
+    "image": ""
+  },
+  "settings/openDiscoveryLog": {
+    "title": "Ver log de descoberta",
+    "body": "Mostra a atividade de descoberta registrada, incluindo varreduras /24 de outras sub-redes e respostas dos consoles. Ative o Log de descoberta acima para registrar.",
+    "image": ""
+  }
+}

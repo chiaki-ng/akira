@@ -1,0 +1,42 @@
+{
+  "settings/companionPort": {
+    "title": "Porta de pareamento",
+    "body": "Porta em que este Switch escuta os envios de pareamento do app Companion.",
+    "image": ""
+  },
+  "settings/pairBtn": {
+    "title": "Parear com o Companion",
+    "body": "Mostra um código de 4 dígitos e aguarda o Companion do computador enviar suas credenciais da PSN pela rede.",
+    "image": ""
+  },
+  "settings/revealCredentials": {
+    "title": "Mostrar dados sensíveis",
+    "body": "Revela os identificadores da conta e os tokens de autenticação salvos nesta página.",
+    "image": ""
+  },
+  "settings/psnAccountId": {
+    "title": "ID da conta PSN",
+    "body": "O identificador da sua conta da PlayStation Network.",
+    "image": ""
+  },
+  "settings/psnOnlineId": {
+    "title": "ID online",
+    "body": "O ID online da PSN vinculado às suas credenciais.",
+    "image": ""
+  },
+  "settings/clearPsnBtn": {
+    "title": "Apagar credenciais",
+    "body": "Remove os tokens de acesso, de atualização, SSO e NPSSO do perfil atual. Os identificadores da conta e os registros de console continuam.",
+    "image": ""
+  },
+  "settings/refreshTokenBtn": {
+    "title": "Atualizar token",
+    "body": "Renova as credenciais de acesso da PSN usando o token de atualização ou os dados NPSSO salvos.",
+    "image": ""
+  },
+  "settings/trophiesEnabled": {
+    "title": "Mostrar página de troféus",
+    "body": "Quando ativado, aperte L para ver os troféus desta conta. Desative para esconder a página de troféus por completo.",
+    "image": ""
+  }
+}
