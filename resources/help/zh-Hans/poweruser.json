@@ -5,7 +5,7 @@
     "image": ""
   },
   "settings/ipcStats": {
-    "title": "IPC 统计",
+    "title": "IPC 统计服务",
     "body": "通过 Akira 的 IPC 服务提供实时串流统计，供外部叠加层和调试工具使用。",
     "image": ""
   },
@@ -20,8 +20,8 @@
     "image": ""
   },
   "settings/portGuessingSocks": {
-    "title": "探测套接字数",
-    "body": "探测时打开的套接字数量。",
+    "title": "探测 socket 数量",
+    "body": "探测时要打开的 socket 数量。",
     "image": ""
   },
   "settings/autoReconnect": {

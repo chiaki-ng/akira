@@ -1,7 +1,7 @@
 {
   "settings/sleepOnExit": {
-    "title": "退出时休眠",
-    "body": "离开远程游玩会话时让 PlayStation 主机进入休眠模式。",
+    "title": "退出时让主机待机",
+    "body": "离开远程游玩会话时，让 PlayStation 主机进入待机模式。",
     "image": ""
   },
   "settings/connectedControllers": {
@@ -11,7 +11,27 @@
   },
   "settings/buttonMapping": {
     "title": "按键映射",
-    "body": "打开远程游玩控制的按键映射界面。",
+    "body": "打开远程游玩的按键映射界面。",
+    "image": ""
+  },
+  "settings/touchpad": {
+    "title": "触摸板",
+    "body": "串流时，将 Switch 触摸屏用作 DualSense 手柄的触摸板。",
+    "image": ""
+  },
+  "settings/swipeGestures": {
+    "title": "滑动手势",
+    "body": "逐个开启或关闭触摸屏的各个滑动方向。滑动会向主机发送对应的触摸板手势。",
+    "image": ""
+  },
+  "settings/rumbleSource": {
+    "title": "震动来源",
+    "body": "“关闭”表示不震动。“触觉信号”根据主机的触觉信号生成震动。“游戏震动”则播放游戏本身要求的震动。",
+    "image": ""
+  },
+  "settings/hapticIntensity": {
+    "title": "触觉反馈强度",
+    "body": "调整 Switch 手柄播放触觉反馈的强弱。",
     "image": ""
   }
 }
