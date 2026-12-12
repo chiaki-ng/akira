@@ -1,6 +1,6 @@
 {
   "settings/companionPort": {
-    "title": "配对端口",
+    "title": "伴侣应用端口",
     "body": "本机监听伴侣应用配对推送所用的端口。",
     "image": ""
   },
@@ -10,8 +10,8 @@
     "image": ""
   },
   "settings/revealCredentials": {
-    "title": "显示密钥",
-    "body": "取消遮盖此页面上存储的账号标识符和身份验证令牌。",
+    "title": "显示敏感信息",
+    "body": "显示此页面中存储的账号 ID 和登录令牌，不再遮盖。",
     "image": ""
   },
   "settings/psnAccountId": {
@@ -25,8 +25,8 @@
     "image": ""
   },
   "settings/clearPsnBtn": {
-    "title": "清除凭据",
-    "body": "移除当前配置的访问令牌、刷新令牌、SSO 和 NPSSO 数据。账号标识符和主机注册信息会保留。",
+    "title": "清除所有 PSN 数据",
+    "body": "移除当前存储的访问令牌、刷新令牌、SSO 和 NPSSO 数据。账号 ID 和主机注册信息会保留。",
     "image": ""
   },
   "settings/refreshTokenBtn": {

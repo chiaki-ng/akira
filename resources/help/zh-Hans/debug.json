@@ -30,8 +30,8 @@
     "image": ""
   },
   "settings/debugFfmpegLog": {
-    "title": "ffmpeg 日志",
-    "body": "在日志中包含 FFmpeg 解码器信息。",
+    "title": "FFmpeg 日志",
+    "body": "在日志中包含 FFmpeg 解码器的信息。",
     "image": ""
   },
   "settings/openDiscoveryLog": {

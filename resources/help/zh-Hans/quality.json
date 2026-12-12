@@ -86,12 +86,22 @@
   },
   "settings/zeroCopy": {
     "title": "零拷贝视频",
-    "body": "硬件解码器把每一帧直接写入 GPU 读取的内存，不再逐帧复制。默认关闭：在部分主机上开启后串流会黑屏，原因尚不清楚。",
+    "body": "硬件解码器把每一帧直接写入 GPU 读取的内存，不再逐帧复制。默认关闭：在部分 Switch 上开启后串流会黑屏，原因尚不清楚。",
     "image": ""
   },
   "settings/rendererChoice": {
     "title": "渲染器",
     "body": "选择应用和串流使用的图形接口。重启 akira 后生效。如果 drako3d 无法启动，akira 会改用 Vulkan。",
+    "image": ""
+  },
+  "settings/streamProfile": {
+    "title": "串流设置适用于",
+    "body": "选择这些画面设置所适用的连接方式：本地网络，或通过互联网的远程游玩。",
+    "image": ""
+  },
+  "settings/upscaleTarget": {
+    "title": "放大到",
+    "body": "FSR 放大后的目标尺寸。akira 会向主机请求较低的分辨率，其余部分由 FSR 补足。在 Switch 2 上连接 4K 电视时，可选择 1440p 和 2160p。",
     "image": ""
   }
 }

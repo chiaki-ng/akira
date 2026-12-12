@@ -1,7 +1,7 @@
 {
   "settings/language": {
     "title": "语言",
-    "body": "选择界面语言。“系统”将跟随主机设置。更改后需重启 Akira 才能生效。",
+    "body": "选择界面语言。“跟随系统”将使用 Switch 的系统语言。更改后需重启 Akira 才能生效。",
     "image": ""
   },
   "settings/connectionShowStages": {
@@ -20,18 +20,23 @@
     "image": ""
   },
   "settings/holepunchRetry": {
-    "title": "打洞重试",
-    "body": "NAT 穿透失败时最多尝试四次，而不是首次失败后立即停止。",
+    "title": "NAT 打洞重试",
+    "body": "NAT 打洞失败时最多尝试四次，而不是首次失败后立即停止。",
     "image": ""
   },
   "settings/requestIdrOnFecFailure": {
-    "title": "FEC 失败时请求 IDR",
-    "body": "前向纠错（FEC）无法重建视频帧时，向主机请求新的关键帧。恢复过程可能会使视频短暂停顿。",
+    "title": "异常时请求关键帧",
+    "body": "前向纠错（FEC）无法重建视频帧时，向主机请求新的关键帧。恢复过程可能会使画面短暂停顿。",
     "image": ""
   },
   "settings/packetLossMax": {
     "title": "上报丢包率上限",
     "body": "限制上报给主机的丢包率百分比。较低数值可防止码率被大幅降低，但在网络状况不佳时可能导致卡顿或帧无法恢复。",
+    "image": ""
+  },
+  "settings/natType": {
+    "title": "NAT 类型",
+    "body": "检测此设备在互联网上的可达程度，结果分为类型 1、2 或 3。类型 3 可能导致无法通过互联网进行远程游玩。",
     "image": ""
   }
 }
