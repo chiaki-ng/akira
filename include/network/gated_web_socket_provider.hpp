@@ -12,7 +12,7 @@ public:
 
     auto connect(const libchiaking::platform::WebSocketRequest& request, const libchiaking::platform::StopToken& stop)
         -> libchiaking::Expected<std::unique_ptr<libchiaking::platform::WebSocketConnection>,
-            libchiaking::platform::WebSocketError> override;
+            libchiaking::platform::WebSocketFailure> override;
 
 private:
     libchiaking::platform::WebSocketProvider& inner;

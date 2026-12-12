@@ -13,7 +13,7 @@ GatedWebSocketProvider::GatedWebSocketProvider(platform::WebSocketProvider& inne
 }
 
 auto GatedWebSocketProvider::connect(const platform::WebSocketRequest& request, const platform::StopToken& stop)
-    -> libchiaking::Expected<std::unique_ptr<platform::WebSocketConnection>, platform::WebSocketError>
+    -> libchiaking::Expected<std::unique_ptr<platform::WebSocketConnection>, platform::WebSocketFailure>
 {
     if (SonyGate::refusesUrl(request.url.view()))
     {
