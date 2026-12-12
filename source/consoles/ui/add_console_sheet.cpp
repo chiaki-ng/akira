@@ -264,7 +264,7 @@ auto AddConsoleSheet::manualEntry(composition::StateHandle<std::string> typed, c
         components::HStack(components::HStackOptions{ .spacing = theme::Space{ 10.0F } },
             controls::TextField(strings->text("akira/add_host/address_prompt"), composition::Binding<std::string>(typed),
                 controls::TextFieldOptions{ .prompt = strings->text("akira/add_host/address_prompt") })
-                .keyboard_type(provider::KeyboardType::numbers_and_punctuation)
+                .keyboard_type(provider::KeyboardType::url)
                 .labels_hidden()
                 .on_submit(submit)
                 .id(composition::ElementKey{ "add-console.address" }),
