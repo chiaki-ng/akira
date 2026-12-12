@@ -1,0 +1,107 @@
+{
+  "settings/localResolution": {
+    "title": "本地解像度",
+    "body": "本地網絡下請求的解像度。FSR 選項會請求較低的源解像度，再放大後顯示。",
+    "image": ""
+  },
+  "settings/localFps": {
+    "title": "本地幀率",
+    "body": "本地網絡遊玩請求的最高幀率。主機實際傳送的幀數可能更低。",
+    "image": ""
+  },
+  "settings/localBitrate": {
+    "title": "本地位元率",
+    "body": "本地網絡下請求的影片位元率，以 500 kbps 為步進。主機實際提供的位元率可能更低。",
+    "image": ""
+  },
+  "settings/remoteResolution": {
+    "title": "遠端解像度",
+    "body": "通過互聯網直接遙控遊玩時請求的解像度。FSR 選項會請求較低的源解像度，再放大後顯示。",
+    "image": ""
+  },
+  "settings/remoteFps": {
+    "title": "遠端幀率",
+    "body": "通過互聯網直接遙控遊玩時請求的最高幀率。主機實際傳送的幀數可能更低。",
+    "image": ""
+  },
+  "settings/remoteBitrate": {
+    "title": "遠端位元率",
+    "body": "通過互聯網直接遙控遊玩時請求的影片位元率，以 500 kbps 為步進。主機實際提供的位元率可能更低。",
+    "image": ""
+  },
+  "settings/vpnResolution": {
+    "title": "VPN 解像度",
+    "body": "通過 Akira WireGuard 隧道請求的解像度。FSR 選項會請求較低的源解像度，再放大後顯示。",
+    "image": ""
+  },
+  "settings/vpnFps": {
+    "title": "VPN 幀率",
+    "body": "通過 Akira WireGuard 隧道請求的最高幀率。主機實際傳送的幀數可能更低。",
+    "image": ""
+  },
+  "settings/vpnBitrate": {
+    "title": "VPN 位元率",
+    "body": "通過 Akira WireGuard 隧道請求的影片位元率，以 500 kbps 為步進。主機實際提供的位元率可能更低。",
+    "image": ""
+  },
+  "settings/pscloudResolution": {
+    "title": "PS5 雲端串流解像度",
+    "body": "向 PS5 雲端串流請求的解像度。1080p FSR 選項會請求 720p，再放大後顯示。",
+    "image": ""
+  },
+  "settings/pscloudBitrate": {
+    "title": "PS5 雲端串流位元率",
+    "body": "向 PS5 雲端串流請求的影片位元率，以 500 kbps 為步進。服務實際提供的位元率可能更低。",
+    "image": ""
+  },
+  "settings/psnowResolution": {
+    "title": "PS Now 解像度",
+    "body": "向 PS Now 雲端串流請求的解像度。1080p FSR 選項會請求 720p，再放大後顯示。",
+    "image": ""
+  },
+  "settings/psnowBitrate": {
+    "title": "PS Now 位元率",
+    "body": "向 PS Now 雲端串流請求的影片位元率，以 500 kbps 為步進。服務實際提供的位元率可能更低。",
+    "image": ""
+  },
+  "settings/enableDithering": {
+    "title": "抖動",
+    "body": "新增細微噪點，減少漸變中可見的色帶。",
+    "image": ""
+  },
+  "settings/ditheringStrength": {
+    "title": "抖動強度",
+    "body": "設定 1 至 10 級的抖動噪點強度。",
+    "image": ""
+  },
+  "settings/rcasEnabled": {
+    "title": "RCAS 銳化",
+    "body": "對解碼後的圖像套用對比度自適應銳化。",
+    "image": ""
+  },
+  "settings/rcasSharpness": {
+    "title": "RCAS 強度",
+    "body": "以 5 個百分點為步進設定銳化強度。高強度可能會突顯壓縮瑕疵。",
+    "image": ""
+  },
+  "settings/zeroCopy": {
+    "title": "零複製影片",
+    "body": "硬件解碼器把每一幀直接寫入 GPU 讀取的記憶體，不再逐幀複製。預設關閉：在部分 Switch 上開啟後串流會黑屏，原因尚不清楚。",
+    "image": ""
+  },
+  "settings/rendererChoice": {
+    "title": "渲染器",
+    "body": "選擇應用程式和串流使用的圖形 API。重啟 akira 後生效。如果 drako3d 無法啟動，akira 會改用 Vulkan。",
+    "image": ""
+  },
+  "settings/streamProfile": {
+    "title": "串流設定適用於",
+    "body": "選擇這些畫面設定所適用的連接方式：本地網絡，或通過互聯網的遙控遊玩。",
+    "image": ""
+  },
+  "settings/upscaleTarget": {
+    "title": "放大到",
+    "body": "FSR 放大後的目標尺寸。akira 會向主機請求較低的解像度，其餘部分由 FSR 補足。在 Switch 2 上連接 4K 電視時，可選擇 1440p 和 2160p。",
+    "image": ""
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "settings/unlockBitrateMax": {
+    "title": "解鎖最大位元率",
+    "body": "提高各解像度可選的位元率範圍。此設定不會強制主機提供所選位元率。",
+    "image": ""
+  },
+  "settings/ipcStats": {
+    "title": "IPC 統計服務",
+    "body": "通過 Akira 的 IPC 服務提供即時串流統計，供外部疊加層和偵錯工具使用。",
+    "image": ""
+  },
+  "settings/portGuessing": {
+    "title": "端口猜測",
+    "body": "探測額外端口以改善嚴格網絡下的 NAT 穿透。",
+    "image": ""
+  },
+  "settings/portGuessingCount": {
+    "title": "端口猜測數量",
+    "body": "要探測的候選端口數量。",
+    "image": ""
+  },
+  "settings/portGuessingSocks": {
+    "title": "探測 socket 數量",
+    "body": "探測時要開啟的 socket 數量。",
+    "image": ""
+  },
+  "settings/autoReconnect": {
+    "title": "自動重連",
+    "body": "Akira 重新獲得焦點時，詢問是否重連已斷開的直接遙控遊玩會話。雲端串流會話不適用。",
+    "image": ""
+  },
+  "settings/hideAccountName": {
+    "title": "隱藏帳戶名稱",
+    "body": "在 Akira 各處遮蓋 PSN 帳戶名稱和 ID，使截圖更適合分享。",
+    "image": ""
+  },
+  "settings/runBenchmark": {
+    "title": "運行基準測試",
+    "body": "測量此 Switch 的 GHASH 加密吞吐量。",
+    "image": ""
+  },
+  "settings/flushTrophyCache": {
+    "title": "清除獎盃快取",
+    "body": "刪除已快取的獎盃摘要、清單和詳情。Akira 會在需要時重新獲取。",
+    "image": ""
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "settings/enableFileLogging": {
+    "title": "檔案日誌",
+    "body": "將日誌寫入 SD 卡上的 /switch/akira/logs。關閉後仍會保留日誌詳細程度設定。",
+    "image": ""
+  },
+  "settings/debugLwipLog": {
+    "title": "lwIP 日誌",
+    "body": "在日誌中包含 VPN 中繼網絡堆疊的詳細資訊。",
+    "image": ""
+  },
+  "settings/debugWireguardLog": {
+    "title": "WireGuard 日誌",
+    "body": "在日誌中包含 WireGuard 隧道的詳細資訊。",
+    "image": ""
+  },
+  "settings/debugRenderLog": {
+    "title": "渲染日誌",
+    "body": "定期記錄串流視圖和渲染狀態資訊。",
+    "image": ""
+  },
+  "settings/debugChiakiLog": {
+    "title": "Chiaki 日誌詳細程度",
+    "body": "普通模式記錄連接資訊，遊玩期間僅記錄警告和錯誤；資訊模式保留常規訊息；偵錯模式增加診斷資訊；追蹤模式還包含輸出量很大的封包詳情。",
+    "image": ""
+  },
+  "settings/debugDiscoveryLog": {
+    "title": "探索日誌",
+    "body": "擷取主機探索、子網絡掃描、響應和喚醒活動。",
+    "image": ""
+  },
+  "settings/debugFfmpegLog": {
+    "title": "FFmpeg 日誌",
+    "body": "在日誌中包含 FFmpeg 解碼器的資訊。",
+    "image": ""
+  },
+  "settings/openDiscoveryLog": {
+    "title": "查看探索日誌",
+    "body": "查看已擷取的探索活動，包括其他子網絡的 /24 掃描和主機響應。請在上方啟用「探索日誌」以進行擷取。",
+    "image": ""
+  }
+}

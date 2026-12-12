@@ -1,0 +1,22 @@
+{
+  "settings/devFakeHosts": {
+    "title": "模擬主機",
+    "body": "在主機網格中持續顯示 20 張虛擬 PS5 卡片，用於測試佈局。它們並不代表真實主機。",
+    "image": ""
+  },
+  "settings/devTakionVersion": {
+    "title": "Takion 協議版本",
+    "body": "覆蓋遙控遊玩串流協議版本。除非測試協議相容性，否則請保持自動；不相容的版本可能導致無法串流。",
+    "image": ""
+  },
+  "settings/simulateUpdate": {
+    "title": "模擬更新",
+    "body": "輸入開發更新伺服器並開啟模擬的 9.9.9 更新。選擇更新後，將從該伺服器下載、校驗並安裝。",
+    "image": ""
+  },
+  "settings/tlsVerifyProbe": {
+    "title": "TLS 驗證探測",
+    "body": "測試 HTTP 服務是否拒絕過期、主機名稱不符、自簽名和不受信任的 TLS 證書。結果會寫入日誌。",
+    "image": ""
+  }
+}

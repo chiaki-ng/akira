@@ -1,0 +1,42 @@
+{
+  "settings/language": {
+    "title": "語言",
+    "body": "選擇介面語言。「跟隨系統」將使用 Switch 的系統語言。更改後需重啟 Akira 才能生效。",
+    "image": ""
+  },
+  "settings/connectionShowStages": {
+    "title": "連接進度",
+    "body": "會話啟動時顯示詳細的連接階段，而不只顯示標準載入介面。",
+    "image": ""
+  },
+  "settings/theme": {
+    "title": "主題",
+    "body": "選擇介面配色主題。更改後 Akira 會退出；重新啟動即可套用新主題。",
+    "image": ""
+  },
+  "settings/version": {
+    "title": "應用程式版本",
+    "body": "當前版本。連續點按七次可解鎖進階選項選單。",
+    "image": ""
+  },
+  "settings/holepunchRetry": {
+    "title": "NAT 打洞重試",
+    "body": "NAT 打洞失敗時最多嘗試四次，而不是首次失敗後立即停止。",
+    "image": ""
+  },
+  "settings/requestIdrOnFecFailure": {
+    "title": "異常時請求關鍵幀",
+    "body": "前向糾錯（FEC）無法重建影像幀時，向主機請求新的關鍵幀。恢復過程可能會使畫面短暫停頓。",
+    "image": ""
+  },
+  "settings/packetLossMax": {
+    "title": "上報丟包率上限",
+    "body": "限制上報給主機的丟包率百分比。較低數值可防止位元率被大幅降低，但在網絡狀況不佳時可能導致卡頓或幀無法恢復。",
+    "image": ""
+  },
+  "settings/natType": {
+    "title": "NAT 類型",
+    "body": "偵測此裝置在互聯網上的可達程度，結果分為類型 1、2 或 3。類型 3 可能導致無法通過互聯網進行遙控遊玩。",
+    "image": ""
+  }
+}
