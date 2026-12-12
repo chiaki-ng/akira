@@ -1,0 +1,37 @@
+{
+  "settings/sleepOnExit": {
+    "title": "退出時讓主機待命",
+    "body": "離開遙控遊玩會話時，讓 PlayStation 主機進入待命模式。",
+    "image": ""
+  },
+  "settings/connectedControllers": {
+    "title": "已連接的控制器",
+    "body": "開啟每個控制器的輸出、燈條、觸覺回饋和震動設定。請先喚醒控制器，以便 Akira 偵測到它。",
+    "image": ""
+  },
+  "settings/buttonMapping": {
+    "title": "按鍵映射",
+    "body": "開啟遙控遊玩的按鍵映射介面。",
+    "image": ""
+  },
+  "settings/touchpad": {
+    "title": "觸控板",
+    "body": "串流時，將 Switch 觸控螢幕用作 DualSense 控制器的觸控板。",
+    "image": ""
+  },
+  "settings/swipeGestures": {
+    "title": "滑動手勢",
+    "body": "逐個開啟或關閉觸控螢幕的各個滑動方向。滑動會向主機傳送對應的觸控板手勢。",
+    "image": ""
+  },
+  "settings/rumbleSource": {
+    "title": "震動來源",
+    "body": "「關閉」表示不震動。「觸覺訊號」根據主機的觸覺訊號產生震動。「遊戲震動」則播放遊戲本身要求的震動。",
+    "image": ""
+  },
+  "settings/hapticIntensity": {
+    "title": "觸覺回饋強度",
+    "body": "調整 Switch 控制器播放觸覺回饋的強弱。",
+    "image": ""
+  }
+}

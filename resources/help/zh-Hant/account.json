@@ -1,0 +1,42 @@
+{
+  "settings/companionPort": {
+    "title": "伴侶應用程式端口",
+    "body": "本機監聽伴侶應用程式配對推送所用的端口。",
+    "image": ""
+  },
+  "settings/pairBtn": {
+    "title": "與伴侶應用程式配對",
+    "body": "顯示 4 位配對碼並等待桌面伴侶應用程式通過網絡推送你的 PSN 憑證。",
+    "image": ""
+  },
+  "settings/revealCredentials": {
+    "title": "顯示敏感資訊",
+    "body": "顯示此頁面中儲存的帳戶 ID 和登入令牌，不再遮蓋。",
+    "image": ""
+  },
+  "settings/psnAccountId": {
+    "title": "PSN 帳戶 ID",
+    "body": "你的 PlayStation Network 帳戶 ID。",
+    "image": ""
+  },
+  "settings/psnOnlineId": {
+    "title": "線上 ID",
+    "body": "與你的憑證關聯的 PSN 線上 ID。",
+    "image": ""
+  },
+  "settings/clearPsnBtn": {
+    "title": "清除所有 PSN 數據",
+    "body": "移除當前儲存的訪問令牌、刷新令牌、SSO 和 NPSSO 數據。帳戶 ID 和主機註冊資訊會保留。",
+    "image": ""
+  },
+  "settings/refreshTokenBtn": {
+    "title": "刷新令牌",
+    "body": "使用儲存的刷新令牌或 NPSSO 數據續期 PSN 訪問憑證。",
+    "image": ""
+  },
+  "settings/trophiesEnabled": {
+    "title": "顯示獎盃頁面",
+    "body": "開啟後可用 L 鍵查看該帳戶的獎盃。關閉則完全隱藏獎盃頁面。",
+    "image": ""
+  }
+}

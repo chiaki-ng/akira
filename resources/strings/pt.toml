@@ -920,6 +920,7 @@
 "akira/settings/lang_pt_br" = "Português (Brasil)"
 "akira/settings/lang_system" = "Padrão do sistema"
 "akira/settings/lang_zh_hans" = "简体中文"
+"akira/settings/lang_zh_hant" = "繁體中文（香港）"
 "akira/settings/language" = "Idioma"
 "akira/settings/language_desc" = "Muda o idioma da interface. Requer reiniciar o app."
 "akira/settings/lightbar_blue" = "Azul"
