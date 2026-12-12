@@ -11,6 +11,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -67,6 +68,7 @@ public:
 
     void onActiveProfileChanged();
     void flushCache();
+    void preferLanguage(std::string_view language);
 
     void startAutoRefresh();
 

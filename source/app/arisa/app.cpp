@@ -29,7 +29,6 @@
 #include "settings/takion_target.hpp"
 
 #include <libchiaking/play_types.hpp>
-#include <libchiaking/trophies.hpp>
 
 #include <ranges>
 #include <vector>
@@ -149,6 +148,7 @@ void App::buildScreens()
     Services& services = graph->services();
     CrashReport::stage("arisa settings screens");
     chooseLanguage();
+    services.trophies.preferLanguage(strings->language());
     if (application->appearance() && ThemePacks::migrate(*application->appearance(), services.appSettings))
         services.store.save();
     help.emplace(helpDirectory, strings->language());
@@ -312,7 +312,6 @@ void App::chooseLanguage()
     if (!system)
         log::warning("[STRINGS] the console language is unavailable: {}", system.error().explanation());
     strings->choose(StringCatalog::resolve(graph->appSettings().debugLocale(), system.value_or(std::vector<std::string>{})));
-    libchiaking::trophies::Trophies::prefer_language(strings->language());
 }
 
 void App::profileChanged()
