@@ -1,6 +1,7 @@
 #include "app/art_cache.hpp"
 
 #include <array>
+#include <string>
 #include <utility>
 
 namespace akira::app {
@@ -19,6 +20,15 @@ auto ArtCache::on(Shelf shelf) -> trophies::IconCache&
 auto ArtCache::itemLimit(Shelf shelf) -> std::size_t
 {
     return shelf == Shelf::trophies ? trophyItem : artItem;
+}
+
+auto ArtCache::fetchUrl(std::string url) -> std::string
+{
+    // The box bounds the art without cropping it, so a 320x176 icon arrives
+    // as 240x132. Art smaller than the box would be scaled up to it.
+    if (url.find('?') == std::string::npos && url.starts_with("https://image.api.playstation.com/trophy/"))
+        return url + "?w=240&h=240";
+    return url;
 }
 
 auto ArtCache::find(const std::string& url) -> std::optional<Bytes>

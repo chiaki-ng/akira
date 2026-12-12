@@ -41,6 +41,7 @@ private:
 
 const std::string trophyIcon = "https://image.api.playstation.com/trophy/np/NPWR00001_00/icon.png";
 const std::string cover = "https://image.api.playstation.com/vulcan/cover.png";
+const std::string ps5Icon = "https://psnobj.prod.dl.playstation.net/psnobj/trophy/icon.png";
 const ArtCache::Bytes trophyBytes{ 1, 2, 3 };
 const ArtCache::Bytes coverBytes{ 4, 5, 6, 7 };
 
@@ -97,4 +98,16 @@ TEST(art_cache_limits_each_shelf_like_before)
 {
     CHECK(ArtCache::itemLimit(ArtCache::Shelf::trophies) == 2u * 1024u * 1024u);
     CHECK(ArtCache::itemLimit(ArtCache::Shelf::art) == 4u * 1024u * 1024u);
+}
+
+TEST(art_cache_asks_sony_for_a_sized_ps4_trophy_icon)
+{
+    CHECK(ArtCache::fetchUrl(trophyIcon) == trophyIcon + "?w=240&h=240");
+}
+
+TEST(art_cache_leaves_every_other_address_alone)
+{
+    CHECK(ArtCache::fetchUrl(cover) == cover);
+    CHECK(ArtCache::fetchUrl(ps5Icon) == ps5Icon);
+    CHECK(ArtCache::fetchUrl(trophyIcon + "?w=240") == trophyIcon + "?w=240");
 }

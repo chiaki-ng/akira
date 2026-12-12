@@ -24,6 +24,7 @@ void GameArt::fetch(std::string url, Delivery done)
 
 void GameArt::fetch(std::string url, ArtCache::Shelf shelf, Delivery done)
 {
+    url = ArtCache::fetchUrl(std::move(url));
     if (url.empty())
     {
         dispatcher.runOnWorker([done = std::move(done)] { done(std::nullopt); });
@@ -41,7 +42,7 @@ void GameArt::fetch(std::string url, ArtCache::Shelf shelf, Delivery done)
 
 void GameArt::discard(const std::string& url)
 {
-    cache.discard(url);
+    cache.discard(ArtCache::fetchUrl(url));
 }
 
 void GameArt::clear(ArtCache::Shelf shelf)
