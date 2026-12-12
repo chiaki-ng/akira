@@ -23,6 +23,12 @@ public:
     ArtCache(const ArtCache&) = delete;
     ArtCache& operator=(const ArtCache&) = delete;
 
+    // The address a piece of art is fetched from, and so kept under. Sony's
+    // image host hands PS4 trophy art out as the WebP or AVIF its publisher
+    // uploaded, which the image decoder cannot read; asked for a size, it
+    // re-encodes the art to JPEG or PNG.
+    static auto fetchUrl(std::string url) -> std::string;
+
     auto find(const std::string& url) -> std::optional<Bytes>;
     void keep(Shelf shelf, const std::string& url, const Bytes& bytes);
     void discard(const std::string& url);
