@@ -76,7 +76,7 @@ auto ConsoleEditor::body(composition::Context& context) const -> composition::El
                     values.set(next);
                 }),
             controls::TextFieldOptions{ .prompt = strings->text("akira/add_host/ip_placeholder") })
-                                  .keyboard_type(provider::KeyboardType::numbers_and_punctuation)
+                                  .keyboard_type(provider::KeyboardType::url)
                                   .id(composition::ElementKey{ "console-editor.address" }));
     connections.push_back(components::LabeledContent(strings->text("akira/hosts/edit_play_over"),
         components::HStack(components::HStackOptions{ .spacing = theme::Space{ 8.0F } },
