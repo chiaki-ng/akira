@@ -14,9 +14,9 @@ namespace {
 
 using akira::art::Shelf;
 
-class IconDirectory {
+class ShelfDirectory {
 public:
-    IconDirectory()
+    ShelfDirectory()
         : root(std::filesystem::temp_directory_path()
                / std::format("akira-icons-{}-{}", std::chrono::steady_clock::now().time_since_epoch().count(),
                              counter++))
@@ -24,14 +24,14 @@ public:
         std::filesystem::create_directories(root);
     }
 
-    ~IconDirectory()
+    ~ShelfDirectory()
     {
         std::error_code error;
         std::filesystem::remove_all(root, error);
     }
 
-    IconDirectory(const IconDirectory&) = delete;
-    IconDirectory& operator=(const IconDirectory&) = delete;
+    ShelfDirectory(const ShelfDirectory&) = delete;
+    ShelfDirectory& operator=(const ShelfDirectory&) = delete;
 
     std::filesystem::path icons() const { return root / "cache" / "trophies" / "icons"; }
 
@@ -49,7 +49,7 @@ Shelf::Bytes bytes(std::size_t count, std::uint8_t value)
 
 TEST(art_shelf_evicts_the_oldest_icon_past_the_memory_limit)
 {
-    IconDirectory directory;
+    ShelfDirectory directory;
     Shelf cache(directory.icons(), 10, 64);
     cache.remember("a", bytes(4, 1));
     cache.remember("b", bytes(4, 2));
@@ -62,7 +62,7 @@ TEST(art_shelf_evicts_the_oldest_icon_past_the_memory_limit)
 
 TEST(art_shelf_keeps_the_icon_it_just_stored_even_over_the_limit)
 {
-    IconDirectory directory;
+    ShelfDirectory directory;
     Shelf cache(directory.icons(), 10, 64);
     cache.remember("small", bytes(4, 1));
     cache.remember("large", bytes(16, 2));
@@ -72,7 +72,7 @@ TEST(art_shelf_keeps_the_icon_it_just_stored_even_over_the_limit)
 
 TEST(art_shelf_does_not_count_an_icon_twice)
 {
-    IconDirectory directory;
+    ShelfDirectory directory;
     Shelf cache(directory.icons(), 100, 64);
     cache.remember("a", bytes(4, 1));
     cache.remember("a", bytes(4, 9));
@@ -82,7 +82,7 @@ TEST(art_shelf_does_not_count_an_icon_twice)
 
 TEST(art_shelf_reads_back_what_an_earlier_session_saved)
 {
-    IconDirectory directory;
+    ShelfDirectory directory;
     {
         Shelf first(directory.icons(), 100, 64);
         first.save("https://example.test/icon.png", bytes(12, 7));
@@ -94,7 +94,7 @@ TEST(art_shelf_reads_back_what_an_earlier_session_saved)
 
 TEST(art_shelf_names_files_by_url_inside_its_directory)
 {
-    IconDirectory directory;
+    ShelfDirectory directory;
     Shelf cache(directory.icons(), 100, 64);
     const auto path = cache.pathFor("https://example.test/icon.png");
     CHECK(path.parent_path() == directory.icons());
@@ -106,7 +106,7 @@ TEST(art_shelf_names_files_by_url_inside_its_directory)
 
 TEST(art_shelf_ignores_disk_icons_over_the_size_cap)
 {
-    IconDirectory directory;
+    ShelfDirectory directory;
     Shelf writer(directory.icons(), 100, 64);
     writer.save("big", bytes(32, 1));
     Shelf reader(directory.icons(), 100, 16);
@@ -115,7 +115,7 @@ TEST(art_shelf_ignores_disk_icons_over_the_size_cap)
 
 TEST(art_shelf_ignores_empty_disk_icons)
 {
-    IconDirectory directory;
+    ShelfDirectory directory;
     Shelf cache(directory.icons(), 100, 64);
     cache.save("seed", bytes(1, 1));
     std::ofstream(cache.pathFor("empty"), std::ios::trunc);
@@ -124,7 +124,7 @@ TEST(art_shelf_ignores_empty_disk_icons)
 
 TEST(art_shelf_clear_removes_every_icon_and_recreates_the_directory_on_use)
 {
-    IconDirectory directory;
+    ShelfDirectory directory;
     Shelf cache(directory.icons(), 100, 64);
     cache.remember("a", bytes(4, 1));
     cache.save("a", bytes(4, 1));
@@ -137,7 +137,7 @@ TEST(art_shelf_clear_removes_every_icon_and_recreates_the_directory_on_use)
 
 TEST(art_shelf_stops_disk_writes_when_the_directory_cannot_be_written)
 {
-    IconDirectory directory;
+    ShelfDirectory directory;
     std::filesystem::create_directories(directory.icons().parent_path());
     std::ofstream(directory.icons(), std::ios::trunc) << "not a directory";
     Shelf cache(directory.icons(), 100, 64);

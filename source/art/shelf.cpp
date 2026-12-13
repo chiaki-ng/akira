@@ -4,25 +4,22 @@
 #include "util/text_format.hpp"
 
 #include <algorithm>
-#include <cerrno>
-#include <cstdio>
-#include <cstring>
-#include <format>
+#include <fstream>
 #include <system_error>
 #include <utility>
 
-#include <sys/stat.h>
-
 namespace akira::art {
 
-Shelf::Shelf(std::filesystem::path directory, std::size_t memoryLimit, std::size_t iconLimit)
-    : directory(std::move(directory)), memoryLimit(memoryLimit), iconLimit(iconLimit)
+Shelf::Shelf(std::filesystem::path directory, std::size_t memoryLimit, std::size_t itemLimit)
+    : directory(std::move(directory))
+    , memoryLimit(memoryLimit)
+    , itemLimit(itemLimit)
 {
 }
 
 std::optional<Shelf::Bytes> Shelf::remembered(const std::string& url) const
 {
-    std::lock_guard<std::mutex> lock(mutex);
+    std::lock_guard<std::mutex> lock(memoryMutex);
     const auto entry = memory.find(url);
     if (entry == memory.end())
         return std::nullopt;
@@ -31,25 +28,19 @@ std::optional<Shelf::Bytes> Shelf::remembered(const std::string& url) const
 
 void Shelf::remember(const std::string& url, const Bytes& bytes)
 {
-    std::lock_guard<std::mutex> lock(mutex);
-
-    if (memory.find(url) == memory.end())
+    std::lock_guard<std::mutex> lock(memoryMutex);
+    if (memory.try_emplace(url, bytes).second)
     {
         memoryBytes += bytes.size();
-        memory[url] = bytes;
         order.push_back(url);
     }
-
     while (memoryBytes > memoryLimit && !order.empty())
     {
-        const std::string oldest = order.front();
+        const std::string oldest = std::move(order.front());
         order.pop_front();
-
         if (oldest == url)
             continue;
-
-        auto entry = memory.find(oldest);
-        if (entry != memory.end())
+        if (const auto entry = memory.find(oldest); entry != memory.end())
         {
             memoryBytes -= entry->second.size();
             memory.erase(entry);
@@ -59,114 +50,108 @@ void Shelf::remember(const std::string& url, const Bytes& bytes)
 
 std::size_t Shelf::rememberedBytes() const
 {
-    std::lock_guard<std::mutex> lock(mutex);
+    std::lock_guard<std::mutex> lock(memoryMutex);
     return memoryBytes;
 }
 
 std::filesystem::path Shelf::pathFor(const std::string& url) const
 {
-    uint64_t hash = 1469598103934665603ULL;
-    for (unsigned char c : url)
-    {
-        hash ^= c;
-        hash *= 1099511628211ULL;
-    }
-
-    return akira::text::format("{}/{:016x}.img", directory.string(), hash);
+    return directory / fileNameOf(url);
 }
 
-void Shelf::ensureDirectory()
+auto Shelf::fileNameOf(std::string_view url) -> std::string
 {
-    if (directoryReady.load())
-        return;
+    const std::uint64_t hash = std::ranges::fold_left(url, fnvOffset,
+        [](std::uint64_t running, char c) { return (running ^ static_cast<unsigned char>(c)) * fnvPrime; });
+    return akira::text::format("{:016x}.img", hash);
+}
 
-    const std::filesystem::path parent = directory.parent_path();
-    mkdir(parent.parent_path().c_str(), 0755);
-    mkdir(parent.c_str(), 0755);
-    mkdir(directory.c_str(), 0755);
+auto Shelf::prepared() -> bool
+{
+    std::lock_guard<std::mutex> lock(diskMutex);
+    if (disk == Disk::unprepared)
+    {
+        std::error_code error;
+        std::filesystem::create_directories(directory, error);
+        disk = Disk::ready;
+    }
+    return disk == Disk::ready;
+}
 
-    directoryReady.store(true);
+bool Shelf::savesToDisk() const
+{
+    std::lock_guard<std::mutex> lock(diskMutex);
+    return disk != Disk::off;
 }
 
 std::optional<Shelf::Bytes> Shelf::load(const std::string& url)
 {
-    ensureDirectory();
-
-    const std::string path = pathFor(url).string();
-    FILE* file = fopen(path.c_str(), "rb");
-    if (!file)
+    prepared();
+    const std::filesystem::path path = pathFor(url);
+    std::error_code error;
+    const std::uintmax_t size = std::filesystem::file_size(path, error);
+    if (error || size == 0 || size > itemLimit)
         return std::nullopt;
-
-    fseek(file, 0, SEEK_END);
-    long size = ftell(file);
-    fseek(file, 0, SEEK_SET);
-
-    if (size <= 0 || static_cast<size_t>(size) > iconLimit)
-    {
-        fclose(file);
+    std::ifstream stream(path, std::ios::binary);
+    Bytes bytes(static_cast<std::size_t>(size));
+    if (!stream.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size())))
         return std::nullopt;
-    }
-
-    Bytes bytes(static_cast<size_t>(size));
-    size_t read = fread(bytes.data(), 1, bytes.size(), file);
-    fclose(file);
-
-    if (read != bytes.size())
-        return std::nullopt;
-
     return bytes;
 }
 
 void Shelf::save(const std::string& url, const Bytes& bytes)
 {
-    if (!diskWritable.load())
+    if (!prepared())
         return;
-
-    ensureDirectory();
-
-    const std::string path = pathFor(url).string();
-    const std::string temp = path + ".tmp";
-
-    FILE* file = fopen(temp.c_str(), "wb");
-    if (!file)
+    const std::filesystem::path path = pathFor(url);
+    std::filesystem::path temporary = path;
+    temporary += ".tmp";
+    std::error_code error;
+    if (!written(temporary, bytes))
     {
-        stopDiskWrites(akira::text::format("could not open {}: {}", temp, strerror(errno)));
+        std::filesystem::remove(temporary, error);
+        turnOff(akira::text::format("could not write {}", temporary.string()));
         return;
     }
-
-    size_t written = fwrite(bytes.data(), 1, bytes.size(), file);
-    fclose(file);
-
-    if (written != bytes.size())
+    std::filesystem::remove(path, error);
+    std::filesystem::rename(temporary, path, error);
+    if (error)
     {
-        remove(temp.c_str());
-        stopDiskWrites(akira::text::format("short write to {} ({}/{} bytes)", temp, written, bytes.size()));
-        return;
-    }
-
-    remove(path.c_str());
-    if (rename(temp.c_str(), path.c_str()) != 0)
-    {
-        remove(temp.c_str());
-        stopDiskWrites(akira::text::format("could not replace {}", path));
+        std::filesystem::remove(temporary, error);
+        turnOff(akira::text::format("could not replace {}", path.string()));
     }
 }
 
-void Shelf::stopDiskWrites(const std::string& reason)
+auto Shelf::written(const std::filesystem::path& path, const Bytes& bytes) -> bool
 {
-    if (!diskWritable.exchange(false))
-        return;
+    std::ofstream stream(path, std::ios::binary | std::ios::trunc);
+    stream.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    stream.close();
+    return static_cast<bool>(stream);
+}
 
-    log::error("Art: disk cache in {} disabled for this session ({}); art will still load from memory", directory.string(), reason);
+void Shelf::turnOff(const std::string& reason)
+{
+    {
+        std::lock_guard<std::mutex> lock(diskMutex);
+        if (disk == Disk::off)
+            return;
+        disk = Disk::off;
+    }
+    log::error("Art: disk cache in {} disabled for this session ({}); art will still load from memory",
+        directory.string(), reason);
 }
 
 void Shelf::clear()
 {
-    std::error_code ignored;
-    std::filesystem::remove_all(directory, ignored);
-    directoryReady.store(false);
-
-    std::lock_guard<std::mutex> lock(mutex);
+    {
+        std::lock_guard<std::mutex> lock(diskMutex);
+        std::error_code ignored;
+        std::filesystem::remove_all(directory, ignored);
+        if (disk == Disk::ready)
+            disk = Disk::unprepared;
+    }
+    std::lock_guard<std::mutex> lock(memoryMutex);
     memory.clear();
     order.clear();
     memoryBytes = 0;
