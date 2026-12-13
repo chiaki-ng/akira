@@ -32,6 +32,7 @@
 #include <vector>
 
 #include "app/arisa/artwork.hpp"
+#include "art/address.hpp"
 #include "trophies/title_listing.hpp"
 #include "trophies/ui/grade_counts.hpp"
 #include "util/text_format.hpp"
@@ -211,7 +212,7 @@ auto TrophyList::row(const TrophyModel::Row& shown, TrophyModel* model) -> compo
                             .foreground_style(theme::ColourRole::accent)
                             .line_limit(1));
     composition::Element label = components::HStack(components::HStackOptions{ .spacing = theme::Space{ spacing } },
-        composition::Element(app::arisa::Artwork(title.icon_url, "trophy"))
+        composition::Element(app::arisa::Artwork(akira::art::Address(title.icon_url, akira::art::Kind::trophy_icon), "trophy"))
             .frame({ .width = iconSize, .height = iconSize })
             .clip_shape(theme::Shape::rounded(iconRadius)),
         components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,

@@ -722,40 +722,6 @@ void Service::detailsOf(const Game& game, const platform::StopToken& stop, Detai
     });
 }
 
-auto Service::sizedImage(const std::string& url, int width) -> std::optional<catalog::ImageRef>
-{
-    if (auto sized = catalog::ImageRef::at(Game::sizedArt(url, width)))
-        return sized;
-    return catalog::ImageRef::at(url);
-}
-
-void Service::imageOf(const std::string& url, int width, const platform::StopToken& stop, ImageCallback onDone)
-{
-    auto image = sizedImage(url, width);
-    if (!image || !core.opened())
-    {
-        dispatcher.post([onDone]() { onDone({}); });
-        return;
-    }
-    http.submit([this, image = *image, stop, onDone](HttpSession&) {
-        auto bytes = catalogOf().image_of(image, stop);
-        if (stop.stop_requested())
-            return;
-        std::vector<uint8_t> out;
-        if (bytes)
-        {
-            out.resize(bytes->size());
-            std::ranges::transform(*bytes, out.begin(), [](std::byte b) { return std::to_integer<uint8_t>(b); });
-        }
-        else
-            log::warning("Cloud: image {} unanswered", image.url());
-        dispatcher.post([onDone, stop, out = std::move(out)]() mutable {
-            if (!stop.stop_requested())
-                onDone(std::move(out));
-        });
-    });
-}
-
 void Service::checkStorefront(const Game& game, const platform::StopToken& stop, CardCheckCallback onDone)
 {
     User user = signedIn() ? activeUser() : nullptr;

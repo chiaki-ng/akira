@@ -15,7 +15,9 @@
 #include <arisa/components/url_request.hpp>
 #include <arisa/components/url_session.hpp>
 
-#include "app/art_source.hpp"
+#include "art/address.hpp"
+#include "art/kind.hpp"
+#include "art/source.hpp"
 
 namespace akira::app::arisa {
 
@@ -23,18 +25,18 @@ class ArtSession {
 public:
     using Bytes = ::arisa::components::UrlSession::Bytes;
 
-    explicit ArtSession(ArtSource& source);
+    explicit ArtSession(akira::art::Source& source);
 
     auto session() const -> const ::arisa::components::UrlSession& { return shared; }
 
-    static auto request(std::string_view url) -> std::optional<::arisa::components::UrlRequest>;
+    static auto request(const akira::art::Address& address) -> std::optional<::arisa::components::UrlRequest>;
 
 private:
     class Fetch {
     public:
-        using Slot = std::shared_ptr<std::optional<ArtSource::Bytes>>;
+        using Slot = std::shared_ptr<std::optional<akira::art::Source::Bytes>>;
 
-        Fetch(ArtSource& source, std::string url);
+        Fetch(akira::art::Source& source, akira::art::Address address);
 
         auto await_ready() const noexcept -> bool { return false; }
 
@@ -46,18 +48,21 @@ private:
                 job);
         }
 
-        auto await_resume() const -> std::optional<ArtSource::Bytes> { return std::move(*slot); }
+        auto await_resume() const -> std::optional<akira::art::Source::Bytes> { return std::move(*slot); }
 
     private:
         auto begin(::arisa::async::Work work) -> ::arisa::async::Job;
 
-        std::reference_wrapper<ArtSource> source;
-        std::string url;
-        Slot slot = std::make_shared<std::optional<ArtSource::Bytes>>();
+        std::reference_wrapper<akira::art::Source> source;
+        akira::art::Address address;
+        Slot slot = std::make_shared<std::optional<akira::art::Source::Bytes>>();
         std::optional<::arisa::async::Job> job;
     };
 
-    static auto load(std::reference_wrapper<ArtSource> source, ::arisa::components::UrlRequest request)
+    static constexpr std::string_view kindHeader = "X-Akira-Art-Kind";
+
+    static auto kindOf(const ::arisa::components::UrlRequest& request) -> std::optional<akira::art::Kind>;
+    static auto load(std::reference_wrapper<akira::art::Source> source, ::arisa::components::UrlRequest request)
         -> ::arisa::async::Task<Bytes>;
 
     ::arisa::components::UrlSession shared;

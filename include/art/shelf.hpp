@@ -2,7 +2,6 @@
 
 #include <atomic>
 #include <cstddef>
-#include <cstdint>
 #include <deque>
 #include <filesystem>
 #include <mutex>
@@ -11,16 +10,16 @@
 #include <unordered_map>
 #include <vector>
 
-namespace akira::trophies {
+namespace akira::art {
 
-class IconCache {
+class Shelf {
 public:
-    using Bytes = std::vector<std::uint8_t>;
+    using Bytes = std::vector<std::byte>;
 
-    IconCache(std::filesystem::path directory, std::size_t memoryLimit, std::size_t iconLimit);
+    Shelf(std::filesystem::path directory, std::size_t memoryLimit, std::size_t iconLimit);
 
-    IconCache(const IconCache&) = delete;
-    IconCache& operator=(const IconCache&) = delete;
+    Shelf(const Shelf&) = delete;
+    Shelf& operator=(const Shelf&) = delete;
 
     std::optional<Bytes> remembered(const std::string& url) const;
     void remember(const std::string& url, const Bytes& bytes);
@@ -30,7 +29,6 @@ public:
     void save(const std::string& url, const Bytes& bytes);
     bool savesToDisk() const { return diskWritable.load(); }
 
-    void discard(const std::string& url);
     void clear();
 
     std::filesystem::path pathFor(const std::string& url) const;

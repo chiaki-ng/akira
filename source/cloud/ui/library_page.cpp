@@ -35,6 +35,7 @@
 #include <vector>
 
 #include "app/arisa/artwork.hpp"
+#include "art/address.hpp"
 #include "cloud/game_actions.hpp"
 #include "cloud/game_badges.hpp"
 #include "cloud/library_listing.hpp"
@@ -284,10 +285,8 @@ auto LibraryPage::card(const Game& game, CloudModel* model, const app::Strings* 
 {
     const GameBadges badges(game);
     const std::string platform = platformBadge(game);
-    composition::Element cover = composition::Element(app::arisa::Artwork(Game::sizedArt(game.imageUrl.empty()
-                                                                                ? game.artworkUrl()
-                                                                                : game.imageUrl,
-                                                                              CloudModel::coverWidth),
+    composition::Element cover = composition::Element(app::arisa::Artwork(akira::art::Address(game.imageUrl.empty() ? game.artworkUrl() : game.imageUrl,
+                                                                              akira::art::Kind::cover),
                                                           "sports_esports"))
                                      .frame({ .width = coverSide, .height = coverSide })
                                      .clip_shape(theme::Shape::rounded(coverRadius));

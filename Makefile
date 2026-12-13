@@ -113,6 +113,10 @@ ARISA_TEST_MODELS   = $(CURDIR)/source/log/log.cpp \
                       $(CURDIR)/source/cloud/launch_report.cpp \
                       $(CORE_DIR)/src/core/trophies/model/ids.cpp \
                       $(CORE_DIR)/src/core/utils/text/ascii.cpp \
+                      $(CORE_DIR)/src/core/catalog/model/details/content_url.cpp \
+                      $(CORE_DIR)/src/core/net/transport/http/url.cpp \
+                      $(CORE_DIR)/src/core/net/transport/http/percent_encoding.cpp \
+                      $(CURDIR)/source/art/address.cpp \
                       $(CORE_DIR)/src/core/version.cpp \
                       $(CORE_DIR)/src/core/play/model/outcome.cpp \
                       $(CORE_DIR)/src/core/consoles/model/pairing/pairing.cpp \
@@ -286,8 +290,9 @@ TEST_SRC     := $(wildcard $(CURDIR)/tests/*.cpp) \
                 $(CURDIR)/source/consoles/pairing_store.cpp \
                 $(CURDIR)/source/app/app_settings.cpp \
                 $(CURDIR)/source/network/dns_client.cpp \
-                $(CURDIR)/source/trophies/icon_cache.cpp \
-                $(CURDIR)/source/app/art_cache.cpp \
+                $(CURDIR)/source/art/shelf.cpp \
+                $(CURDIR)/source/art/store.cpp \
+                $(CURDIR)/source/art/address.cpp \
                 $(CURDIR)/source/trophies/title_listing.cpp \
                 $(CURDIR)/source/trophies/trophy_listing.cpp \
                 $(CURDIR)/source/consoles/recent_play.cpp \
@@ -303,6 +308,9 @@ CORE_TEST_SRC := $(CORE_DIR)/src/platform/crypto/provider.cpp \
                  $(CORE_DIR)/src/platform/net/address.cpp \
                  $(CORE_DIR)/src/platform/net/posix.cpp \
                  $(CORE_DIR)/src/core/utils/text/ascii.cpp \
+                 $(CORE_DIR)/src/core/catalog/model/details/content_url.cpp \
+                 $(CORE_DIR)/src/core/net/transport/http/url.cpp \
+                 $(CORE_DIR)/src/core/net/transport/http/percent_encoding.cpp \
                  $(CORE_DIR)/src/core/users/model/account_id.cpp \
                  $(CORE_DIR)/src/core/users/model/account_context.cpp \
                  $(CORE_DIR)/src/core/users/model/device_id.cpp \

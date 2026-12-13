@@ -13,11 +13,11 @@
 #include <utility>
 #include <vector>
 
-#include "app/art_source.hpp"
+#include "art/source.hpp"
 
 namespace tests {
 
-class FixtureArt final : public akira::app::ArtSource {
+class FixtureArt final : public akira::art::Source {
 public:
     static constexpr std::string_view host = "https://art.test/";
 
@@ -37,9 +37,9 @@ public:
 
     static auto url(std::string_view name) -> std::string { return std::string(host) + std::string(name) + ".png"; }
 
-    void fetch(std::string url, Delivery done) override
+    void fetch(const akira::art::Address& address, Delivery done) override
     {
-        std::optional<Bytes> bytes = read(url);
+        std::optional<Bytes> bytes = read(address.url());
         std::lock_guard<std::mutex> lock(mutex);
         ++asked;
         workers.emplace_back([this, bytes = std::move(bytes), done = std::move(done)] {

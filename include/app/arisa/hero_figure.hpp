@@ -15,6 +15,8 @@
 #include <arisa/composition/size.hpp>
 #include <arisa/provider/gpu/image.hpp>
 
+#include "art/address.hpp"
+
 namespace akira::app::arisa {
 
 class HeroFigure final : public ::arisa::composition::Component {
@@ -43,7 +45,7 @@ public:
     static constexpr float thinnest = 0.05F;
     static constexpr std::size_t boundsKept = 24;
 
-    HeroFigure(std::string url, Placement placement);
+    HeroFigure(akira::art::Address address, Placement placement);
 
     bool operator==(const HeroFigure& other) const = default;
 
@@ -57,7 +59,7 @@ private:
     static auto bounds(const std::shared_ptr<const ::arisa::provider::Image>& image) -> Bounds;
     static auto bulk(const std::vector<std::uint64_t>& weights) -> std::optional<std::pair<std::size_t, std::size_t>>;
 
-    std::string url;
+    akira::art::Address address;
     Placement placement;
 };
 

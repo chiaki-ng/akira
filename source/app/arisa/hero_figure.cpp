@@ -16,17 +16,17 @@ namespace akira::app::arisa {
 namespace components = ::arisa::components;
 namespace composition = ::arisa::composition;
 
-HeroFigure::HeroFigure(std::string url, Placement placement)
-    : url(std::move(url))
+HeroFigure::HeroFigure(akira::art::Address address, Placement placement)
+    : address(std::move(address))
     , placement(placement)
 {
 }
 
 auto HeroFigure::body(composition::Context&) const -> composition::Element
 {
-    return components::GeometryReader([url = url, placement = placement](const composition::GeometryProxy& proxy) {
+    return components::GeometryReader([address = address, placement = placement](const composition::GeometryProxy& proxy) {
         const composition::Size area = proxy.size();
-        return composition::Element(components::AsyncImage(ArtSession::request(url), components::AsyncImageOptions{},
+        return composition::Element(components::AsyncImage(ArtSession::request(address), components::AsyncImageOptions{},
                                         [area, placement](const components::AsyncImagePhase& phase) { return placed(phase, area, placement); }))
             .frame({ .width = area.width, .height = area.height });
     });

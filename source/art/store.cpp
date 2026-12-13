@@ -1,56 +1,56 @@
-#include "app/art_cache.hpp"
+#include "art/store.hpp"
 
 #include <array>
 #include <utility>
 
-namespace akira::app {
+namespace akira::art {
 
-ArtCache::ArtCache(std::filesystem::path art, std::filesystem::path trophies)
+Store::Store(std::filesystem::path art, std::filesystem::path trophies)
     : artShelf(std::move(art), artMemory, artItem)
     , trophyShelf(std::move(trophies), trophyMemory, trophyItem)
 {
 }
 
-auto ArtCache::on(Shelf shelf) -> trophies::IconCache&
+auto Store::placeOf(Kind kind) -> Place
 {
-    return shelf == Shelf::trophies ? trophyShelf : artShelf;
+    return kind == Kind::trophy_icon ? Place::trophies : Place::art;
 }
 
-auto ArtCache::itemLimit(Shelf shelf) -> std::size_t
+auto Store::on(Place place) -> Shelf&
 {
-    return shelf == Shelf::trophies ? trophyItem : artItem;
+    return place == Place::trophies ? trophyShelf : artShelf;
 }
 
-auto ArtCache::find(const std::string& url) -> std::optional<Bytes>
+auto Store::itemLimit(Kind kind) -> std::size_t
 {
-    constexpr std::array shelves{ Shelf::trophies, Shelf::art };
-    for (const Shelf shelf : shelves)
-        if (auto remembered = on(shelf).remembered(url))
+    return placeOf(kind) == Place::trophies ? trophyItem : artItem;
+}
+
+auto Store::find(const std::string& url) -> std::optional<Bytes>
+{
+    constexpr std::array places{ Place::trophies, Place::art };
+    for (const Place place : places)
+        if (auto remembered = on(place).remembered(url))
             return remembered;
-    for (const Shelf shelf : shelves)
-        if (auto stored = on(shelf).load(url))
+    for (const Place place : places)
+        if (auto stored = on(place).load(url))
         {
-            on(shelf).remember(url, *stored);
+            on(place).remember(url, *stored);
             return stored;
         }
     return std::nullopt;
 }
 
-void ArtCache::keep(Shelf shelf, const std::string& url, const Bytes& bytes)
+void Store::keep(Kind kind, const std::string& url, const Bytes& bytes)
 {
-    on(shelf).remember(url, bytes);
-    on(shelf).save(url, bytes);
+    Shelf& shelf = on(placeOf(kind));
+    shelf.remember(url, bytes);
+    shelf.save(url, bytes);
 }
 
-void ArtCache::discard(const std::string& url)
+void Store::clear(Kind kind)
 {
-    artShelf.discard(url);
-    trophyShelf.discard(url);
-}
-
-void ArtCache::clear(Shelf shelf)
-{
-    on(shelf).clear();
+    on(placeOf(kind)).clear();
 }
 
 }

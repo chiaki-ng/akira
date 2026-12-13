@@ -99,7 +99,6 @@ struct Game {
     std::string artworkUrl() const;
 
     static std::string countdown(int64_t seconds);
-    static std::string sizedArt(const std::string& url, int width);
 
     friend bool operator==(const Game&, const Game&) = default;
 };

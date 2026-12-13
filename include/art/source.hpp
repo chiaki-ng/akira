@@ -3,19 +3,20 @@
 #include <cstddef>
 #include <functional>
 #include <optional>
-#include <string>
 #include <vector>
 
-namespace akira::app {
+#include "art/address.hpp"
 
-class ArtSource {
+namespace akira::art {
+
+class Source {
 public:
     using Bytes = std::vector<std::byte>;
     using Delivery = std::function<void(std::optional<Bytes>)>;
 
-    virtual ~ArtSource() = default;
+    virtual ~Source() = default;
 
-    virtual void fetch(std::string url, Delivery done) = 0;
+    virtual void fetch(const Address& address, Delivery done) = 0;
 };
 
 }

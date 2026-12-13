@@ -1,4 +1,5 @@
-#include "trophies/icon_cache.hpp"
+#include "art/shelf.hpp"
+
 #include "log/log.hpp"
 #include "util/text_format.hpp"
 
@@ -12,14 +13,14 @@
 
 #include <sys/stat.h>
 
-namespace akira::trophies {
+namespace akira::art {
 
-IconCache::IconCache(std::filesystem::path directory, std::size_t memoryLimit, std::size_t iconLimit)
+Shelf::Shelf(std::filesystem::path directory, std::size_t memoryLimit, std::size_t iconLimit)
     : directory(std::move(directory)), memoryLimit(memoryLimit), iconLimit(iconLimit)
 {
 }
 
-std::optional<IconCache::Bytes> IconCache::remembered(const std::string& url) const
+std::optional<Shelf::Bytes> Shelf::remembered(const std::string& url) const
 {
     std::lock_guard<std::mutex> lock(mutex);
     const auto entry = memory.find(url);
@@ -28,7 +29,7 @@ std::optional<IconCache::Bytes> IconCache::remembered(const std::string& url) co
     return entry->second;
 }
 
-void IconCache::remember(const std::string& url, const Bytes& bytes)
+void Shelf::remember(const std::string& url, const Bytes& bytes)
 {
     std::lock_guard<std::mutex> lock(mutex);
 
@@ -56,13 +57,13 @@ void IconCache::remember(const std::string& url, const Bytes& bytes)
     }
 }
 
-std::size_t IconCache::rememberedBytes() const
+std::size_t Shelf::rememberedBytes() const
 {
     std::lock_guard<std::mutex> lock(mutex);
     return memoryBytes;
 }
 
-std::filesystem::path IconCache::pathFor(const std::string& url) const
+std::filesystem::path Shelf::pathFor(const std::string& url) const
 {
     uint64_t hash = 1469598103934665603ULL;
     for (unsigned char c : url)
@@ -74,7 +75,7 @@ std::filesystem::path IconCache::pathFor(const std::string& url) const
     return akira::text::format("{}/{:016x}.img", directory.string(), hash);
 }
 
-void IconCache::ensureDirectory()
+void Shelf::ensureDirectory()
 {
     if (directoryReady.load())
         return;
@@ -87,7 +88,7 @@ void IconCache::ensureDirectory()
     directoryReady.store(true);
 }
 
-std::optional<IconCache::Bytes> IconCache::load(const std::string& url)
+std::optional<Shelf::Bytes> Shelf::load(const std::string& url)
 {
     ensureDirectory();
 
@@ -116,7 +117,7 @@ std::optional<IconCache::Bytes> IconCache::load(const std::string& url)
     return bytes;
 }
 
-void IconCache::save(const std::string& url, const Bytes& bytes)
+void Shelf::save(const std::string& url, const Bytes& bytes)
 {
     if (!diskWritable.load())
         return;
@@ -151,35 +152,15 @@ void IconCache::save(const std::string& url, const Bytes& bytes)
     }
 }
 
-void IconCache::stopDiskWrites(const std::string& reason)
+void Shelf::stopDiskWrites(const std::string& reason)
 {
     if (!diskWritable.exchange(false))
         return;
 
-    log::error("Trophy: icon disk cache disabled for this session ({}); icons will still load from memory", reason);
+    log::error("Art: disk cache in {} disabled for this session ({}); art will still load from memory", directory.string(), reason);
 }
 
-void IconCache::discard(const std::string& url)
-{
-    {
-        std::lock_guard<std::mutex> lock(mutex);
-
-        auto entry = memory.find(url);
-        if (entry != memory.end())
-        {
-            memoryBytes -= entry->second.size();
-            memory.erase(entry);
-        }
-
-        auto position = std::find(order.begin(), order.end(), url);
-        if (position != order.end())
-            order.erase(position);
-    }
-
-    remove(pathFor(url).string().c_str());
-}
-
-void IconCache::clear()
+void Shelf::clear()
 {
     std::error_code ignored;
     std::filesystem::remove_all(directory, ignored);

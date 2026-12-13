@@ -1,6 +1,6 @@
 #include "test_util.hpp"
 
-#include "app/art_cache.hpp"
+#include "art/store.hpp"
 
 #include <atomic>
 #include <chrono>
@@ -11,7 +11,8 @@
 
 namespace {
 
-using akira::app::ArtCache;
+using akira::art::Kind;
+using akira::art::Store;
 
 class CacheRoot {
 public:
@@ -41,60 +42,51 @@ private:
 
 const std::string trophyIcon = "https://image.api.playstation.com/trophy/np/NPWR00001_00/icon.png";
 const std::string cover = "https://image.api.playstation.com/vulcan/cover.png";
-const ArtCache::Bytes trophyBytes{ 1, 2, 3 };
-const ArtCache::Bytes coverBytes{ 4, 5, 6, 7 };
+const Store::Bytes trophyBytes{ std::byte{ 1 }, std::byte{ 2 }, std::byte{ 3 } };
+const Store::Bytes coverBytes{ std::byte{ 4 }, std::byte{ 5 }, std::byte{ 6 }, std::byte{ 7 } };
 
 }
 
-TEST(art_cache_finds_a_trophy_icon_for_an_art_lookup)
+TEST(art_store_finds_a_trophy_icon_for_an_art_lookup)
 {
     CacheRoot root;
-    ArtCache cache(root.art(), root.trophies());
-    cache.keep(ArtCache::Shelf::trophies, trophyIcon, trophyBytes);
+    Store cache(root.art(), root.trophies());
+    cache.keep(Kind::trophy_icon, trophyIcon, trophyBytes);
     const auto found = cache.find(trophyIcon);
     REQUIRE(found.has_value());
     CHECK(*found == trophyBytes);
 }
 
-TEST(art_cache_reads_either_shelf_from_disk_after_a_restart)
+TEST(art_store_reads_either_shelf_from_disk_after_a_restart)
 {
     CacheRoot root;
     {
-        ArtCache cache(root.art(), root.trophies());
-        cache.keep(ArtCache::Shelf::trophies, trophyIcon, trophyBytes);
-        cache.keep(ArtCache::Shelf::art, cover, coverBytes);
+        Store cache(root.art(), root.trophies());
+        cache.keep(Kind::trophy_icon, trophyIcon, trophyBytes);
+        cache.keep(Kind::cover, cover, coverBytes);
     }
-    ArtCache reopened(root.art(), root.trophies());
+    Store reopened(root.art(), root.trophies());
     CHECK(reopened.find(trophyIcon) == std::optional(trophyBytes));
     CHECK(reopened.find(cover) == std::optional(coverBytes));
 }
 
-TEST(art_cache_trophy_flush_keeps_cloud_covers)
+TEST(art_store_trophy_flush_keeps_cloud_covers)
 {
     CacheRoot root;
-    ArtCache cache(root.art(), root.trophies());
-    cache.keep(ArtCache::Shelf::trophies, trophyIcon, trophyBytes);
-    cache.keep(ArtCache::Shelf::art, cover, coverBytes);
-    cache.clear(ArtCache::Shelf::trophies);
+    Store cache(root.art(), root.trophies());
+    cache.keep(Kind::trophy_icon, trophyIcon, trophyBytes);
+    cache.keep(Kind::cover, cover, coverBytes);
+    cache.clear(Kind::trophy_icon);
     CHECK(!cache.find(trophyIcon).has_value());
     CHECK(cache.find(cover) == std::optional(coverBytes));
     CHECK(std::filesystem::exists(root.art()));
-    ArtCache reopened(root.art(), root.trophies());
+    Store reopened(root.art(), root.trophies());
     CHECK(reopened.find(cover) == std::optional(coverBytes));
 }
 
-TEST(art_cache_discard_drops_the_url_from_both_shelves)
+TEST(art_store_limits_each_shelf_like_before)
 {
-    CacheRoot root;
-    ArtCache cache(root.art(), root.trophies());
-    cache.keep(ArtCache::Shelf::trophies, trophyIcon, trophyBytes);
-    cache.keep(ArtCache::Shelf::art, trophyIcon, trophyBytes);
-    cache.discard(trophyIcon);
-    CHECK(!cache.find(trophyIcon).has_value());
-}
-
-TEST(art_cache_limits_each_shelf_like_before)
-{
-    CHECK(ArtCache::itemLimit(ArtCache::Shelf::trophies) == 2u * 1024u * 1024u);
-    CHECK(ArtCache::itemLimit(ArtCache::Shelf::art) == 4u * 1024u * 1024u);
+    CHECK(Store::itemLimit(Kind::trophy_icon) == 2u * 1024u * 1024u);
+    CHECK(Store::itemLimit(Kind::cover) == 4u * 1024u * 1024u);
+    CHECK(Store::itemLimit(Kind::banner_background) == 4u * 1024u * 1024u);
 }

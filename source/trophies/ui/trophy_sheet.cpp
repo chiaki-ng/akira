@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "app/arisa/artwork.hpp"
+#include "art/address.hpp"
 #include "trophies/trophy_listing.hpp"
 #include "util/text_format.hpp"
 
@@ -42,7 +43,7 @@ auto TrophySheet::body(composition::Context&) const -> composition::Element
 {
     const bool secret = TrophyListing::concealed(trophy);
     std::vector<composition::Element> shown;
-    shown.push_back(composition::Element(app::arisa::Artwork(trophy.icon_url, "trophy"))
+    shown.push_back(composition::Element(app::arisa::Artwork(akira::art::Address(trophy.icon_url, akira::art::Kind::trophy_icon), "trophy"))
                         .frame({ .width = iconSize, .height = iconSize })
                         .clip_shape(theme::Shape::rounded(iconRadius))
                         .opacity(trophy.earned ? 1.0F : 0.45F));

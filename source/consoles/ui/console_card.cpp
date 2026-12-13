@@ -38,6 +38,7 @@
 
 #include "app/arisa/artwork.hpp"
 #include "app/arisa/hero_figure.hpp"
+#include "art/address.hpp"
 
 namespace akira::consoles::ui {
 
@@ -110,10 +111,10 @@ auto ConsoleCard::layered(composition::Element content, const RecentShelf::Banne
     const graphics::Gradient fromLeading(std::vector<graphics::Gradient::Stop>{
         { black(leadingShade), 0.0F }, { black(leadingMidShade), 0.38F }, { black(0.0F), 0.62F } });
     std::vector<composition::Element> layers;
-    layers.push_back(composition::Element(app::arisa::Artwork(shown.background, ""))
+    layers.push_back(composition::Element(app::arisa::Artwork(akira::art::Address(shown.background, akira::art::Kind::banner_background), ""))
             .frame({ .max_width = composition::infinity, .max_height = composition::infinity }));
     if (!shown.hero.empty())
-        layers.push_back(composition::Element(app::arisa::HeroFigure(shown.hero,
+        layers.push_back(composition::Element(app::arisa::HeroFigure(akira::art::Address(shown.hero, akira::art::Kind::banner_hero),
             app::arisa::HeroFigure::Placement{ .centre = heroCentre, .roomyWidth = heroRoomyWidth, .spareShift = heroSpareShift,
                 .figureHeight = heroFigureHeight, .figureMiddle = heroFigureMiddle }))
                 .frame({ .max_width = composition::infinity, .max_height = composition::infinity }));
@@ -132,7 +133,7 @@ auto ConsoleCard::layered(composition::Element content, const RecentShelf::Banne
                                        .id(composition::ElementKey{ "card.stage" });
     std::vector<composition::Element> heading;
     if (!shown.logo.empty())
-        heading.push_back(composition::Element(app::arisa::Artwork(shown.logo, "", app::arisa::Artwork::Scaling::Fit))
+        heading.push_back(composition::Element(app::arisa::Artwork(akira::art::Address(shown.logo, akira::art::Kind::banner_logo), "", app::arisa::Artwork::Scaling::Fit))
                 .frame({ .width = compact ? compactLogoWidth : logoWidth, .height = compact ? compactLogoHeight : logoHeight,
                     .alignment = composition::Alignment::trailing })
                 .shadow(black(pillShadowOpacity), 10.0F, 0.0F, 4.0F)
@@ -180,7 +181,7 @@ auto ConsoleCard::continueButton(const RecentPlay::Title& title) const -> compos
     ConsoleCommands* held = commands;
     return components::Button([held, catalogName = card.catalogName, titleId = title.titleId] { held->launchTitle(catalogName, titleId); },
         components::HStack(components::HStackOptions{ .spacing = theme::Space{ 16.0F } },
-            composition::Element(app::arisa::Artwork(title.coverUrl, "sports_esports"))
+            composition::Element(app::arisa::Artwork(akira::art::Address(title.coverUrl, akira::art::Kind::cover), "sports_esports"))
                 .frame({ .width = continueCover, .height = continueCover })
                 .clip_shape(theme::Shape::rounded(continueCoverRadius)),
             components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,

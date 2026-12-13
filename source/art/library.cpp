@@ -1,7 +1,6 @@
-#include "app/game_art.hpp"
+#include "art/library.hpp"
 
-#include <algorithm>
-#include <cstdint>
+#include <span>
 #include <utility>
 
 #include "app/ui_dispatcher.hpp"
@@ -9,66 +8,58 @@
 #include "util/http.hpp"
 #include "util/http_pool.hpp"
 
-namespace akira::app {
+namespace akira::art {
 
-GameArt::GameArt(HttpPool& http, UiDispatcher& dispatcher)
+Library::Library(HttpPool& http, app::UiDispatcher& dispatcher)
     : http(http)
     , dispatcher(dispatcher)
 {
 }
 
-void GameArt::fetch(std::string url, Delivery done)
+void Library::fetch(const Address& address, Delivery done)
 {
-    fetch(std::move(url), ArtCache::Shelf::art, std::move(done));
-}
-
-void GameArt::fetch(std::string url, ArtCache::Shelf shelf, Delivery done)
-{
-    if (url.empty())
+    if (address.empty())
     {
-        dispatcher.runOnWorker([done = std::move(done)] { done(std::nullopt); });
+        dispatcher.runOnWorker([done = std::move(done)] {
+            if (done)
+                done(std::nullopt);
+        });
         return;
     }
+    const std::string& url = address.url();
+    const Kind kind = address.kind();
     {
         std::lock_guard<std::mutex> lock(mutex);
-        auto [entry, first] = waiting.try_emplace(url, Waiting{ .shelf = shelf, .deliveries = {} });
-        entry->second.deliveries.push_back(std::move(done));
+        auto [entry, first] = waiting.try_emplace(url, Waiting{ .kind = kind, .deliveries = {} });
+        if (done)
+            entry->second.deliveries.push_back(std::move(done));
         if (!first)
             return;
     }
-    http.submit([this, url, shelf](HttpSession& session) { download(session, url, shelf); });
+    http.submit([this, url, kind](HttpSession& session) { download(session, url, kind); });
 }
 
-void GameArt::discard(const std::string& url)
+void Library::clear(Kind kind)
 {
-    cache.discard(url);
+    store.clear(kind);
 }
 
-void GameArt::clear(ArtCache::Shelf shelf)
+void Library::download(HttpSession& session, const std::string& url, Kind kind)
 {
-    cache.clear(shelf);
-}
-
-void GameArt::download(HttpSession& session, const std::string& url, ArtCache::Shelf shelf)
-{
-    if (auto found = cache.find(url))
+    if (auto found = store.find(url))
     {
-        deliver(url, converted(*found));
+        deliver(url, std::move(found));
         return;
     }
-    std::optional<ArtCache::Bytes> fetched = downloaded(session, url, shelf);
-    if (!fetched)
-    {
-        deliver(url, std::nullopt);
-        return;
-    }
-    cache.keep(shelf, url, *fetched);
-    deliver(url, converted(*fetched));
+    std::optional<Bytes> fetched = downloaded(session, url, kind);
+    if (fetched)
+        store.keep(kind, url, *fetched);
+    deliver(url, std::move(fetched));
 }
 
-auto GameArt::downloaded(HttpSession& session, const std::string& url, ArtCache::Shelf shelf) -> std::optional<ArtCache::Bytes>
+auto Library::downloaded(HttpSession& session, const std::string& url, Kind kind) -> std::optional<Bytes>
 {
-    const std::size_t limit = ArtCache::itemLimit(shelf);
+    const std::size_t limit = Store::itemLimit(kind);
     const HttpResponse response = session.get(url, "", timeoutSeconds);
     if (response.transportFailed())
     {
@@ -85,10 +76,11 @@ auto GameArt::downloaded(HttpSession& session, const std::string& url, ArtCache:
         log::warning("[ART] {} is {} bytes, outside 1..{}", url, response.body.size(), limit);
         return std::nullopt;
     }
-    return ArtCache::Bytes(response.body.begin(), response.body.end());
+    const std::span<const std::byte> body = std::as_bytes(std::span(response.body));
+    return Bytes(body.begin(), body.end());
 }
 
-void GameArt::deliver(const std::string& url, std::optional<Bytes> bytes)
+void Library::deliver(const std::string& url, std::optional<Bytes> bytes)
 {
     std::vector<Delivery> waiters;
     {
@@ -99,17 +91,12 @@ void GameArt::deliver(const std::string& url, std::optional<Bytes> bytes)
         waiters = std::move(entry->second.deliveries);
         waiting.erase(entry);
     }
+    if (waiters.empty())
+        return;
     dispatcher.runOnWorker([waiters = std::move(waiters), bytes = std::move(bytes)] {
         for (const Delivery& waiter : waiters)
             waiter(bytes);
     });
-}
-
-auto GameArt::converted(const ArtCache::Bytes& raw) -> Bytes
-{
-    Bytes bytes(raw.size());
-    std::ranges::transform(raw, bytes.begin(), [](std::uint8_t value) { return std::byte{ value }; });
-    return bytes;
 }
 
 }

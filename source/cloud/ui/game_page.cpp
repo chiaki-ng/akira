@@ -37,6 +37,7 @@
 
 #include "app/arisa/art_session.hpp"
 #include "app/arisa/artwork.hpp"
+#include "art/address.hpp"
 #include "cloud/game_facts.hpp"
 #include "util/text_format.hpp"
 
@@ -79,9 +80,9 @@ auto GamePage::body(composition::Context& context) const -> composition::Element
     rows.push_back(hero(detail));
     rows.push_back(components::HStack(components::HStackOptions{ .alignment = components::VerticalAlignment::top,
                                           .spacing = theme::Space{ 22.0F } },
-        composition::Element(app::arisa::Artwork(Game::sizedArt(detail.game.imageUrl.empty() ? detail.game.artworkUrl()
-                                                                                              : detail.game.imageUrl,
-                                                     CloudModel::coverWidth),
+        composition::Element(app::arisa::Artwork(akira::art::Address(detail.game.imageUrl.empty() ? detail.game.artworkUrl()
+                                                                                                   : detail.game.imageUrl,
+                                                     akira::art::Kind::cover),
                                  "sports_esports"))
             .frame({ .width = coverSide, .height = coverSide })
             .clip_shape(theme::Shape::rounded(coverRadius)),
@@ -149,10 +150,10 @@ auto GamePage::hero(const CloudModel::Detail& detail) const -> composition::Elem
     const graphics::Gradient shade(std::vector<theme::ColourValue>{ theme::ColourValue(theme::Colour::hex(0x000000)).opacity(0.0F),
         theme::ColourValue(theme::Colour::hex(0x000000)).opacity(0.72F) });
     std::vector<composition::Element> layers;
-    layers.push_back(composition::Element(app::arisa::Artwork(Game::sizedArt(backdrop, CloudModel::backdropWidth), "image"))
+    layers.push_back(composition::Element(app::arisa::Artwork(akira::art::Address(backdrop, akira::art::Kind::backdrop), "image"))
                          .frame({ .height = heroHeight, .max_width = composition::infinity }));
     if (detail.facts && detail.facts->art == GameDetail::Art::Layered && !detail.facts->hero.empty())
-        layers.push_back(composition::Element(app::arisa::Artwork(Game::sizedArt(detail.facts->hero, CloudModel::backdropWidth), "image"))
+        layers.push_back(composition::Element(app::arisa::Artwork(akira::art::Address(detail.facts->hero, akira::art::Kind::backdrop), "image"))
                              .frame({ .height = heroHeight, .max_width = composition::infinity }));
     layers.push_back(composition::Element(components::Group())
                          .frame({ .height = heroHeight, .max_width = composition::infinity })
@@ -192,7 +193,7 @@ auto GamePage::heading(const CloudModel::Detail& detail) const -> composition::E
                                      .line_limit(2);
     if (detail.facts && !detail.facts->logo.empty())
         title = components::AsyncImage(
-            app::arisa::ArtSession::request(Game::sizedArt(detail.facts->logo, CloudModel::logoWidth)),
+            app::arisa::ArtSession::request(akira::art::Address(detail.facts->logo, akira::art::Kind::logo)),
             [](components::Image image) { return composition::Element(std::move(image).resizable().scaled_to_fit()); },
             [name = detail.game.name] {
                 return components::Text(name)
@@ -460,7 +461,7 @@ auto GamePage::age(const GameDetail::Age& rated) const -> composition::Element
         text.push_back(components::Text(rated.descriptors).font(theme::Font::footnote).foreground_style(theme::ColourRole::secondary_label));
     std::vector<composition::Element> row;
     if (!rated.icon.empty())
-        row.push_back(components::AsyncImage(app::arisa::ArtSession::request(rated.icon),
+        row.push_back(components::AsyncImage(app::arisa::ArtSession::request(akira::art::Address(rated.icon, akira::art::Kind::rating_icon)),
             [](components::Image image) { return composition::Element(std::move(image).resizable().scaled_to_fit()); },
             [] { return composition::Element(components::Group()); })
                           .frame({ .width = 52.0F, .height = 62.0F }));

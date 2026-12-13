@@ -6,44 +6,44 @@
 #include <string>
 #include <vector>
 
-#include "app/art_cache.hpp"
-#include "app/art_source.hpp"
+#include "art/kind.hpp"
+#include "art/source.hpp"
+#include "art/store.hpp"
 
 class HttpPool;
 class HttpSession;
 
 namespace akira::app {
-
 class UiDispatcher;
+}
 
-class GameArt final : public ArtSource {
+namespace akira::art {
+
+class Library final : public Source {
 public:
-    GameArt(HttpPool& http, UiDispatcher& dispatcher);
+    Library(HttpPool& http, app::UiDispatcher& dispatcher);
 
-    GameArt(const GameArt&) = delete;
-    GameArt& operator=(const GameArt&) = delete;
+    Library(const Library&) = delete;
+    Library& operator=(const Library&) = delete;
 
-    void fetch(std::string url, Delivery done) override;
-    void fetch(std::string url, ArtCache::Shelf shelf, Delivery done);
-    void discard(const std::string& url);
-    void clear(ArtCache::Shelf shelf);
+    void fetch(const Address& address, Delivery done) override;
+    void clear(Kind kind);
 
 private:
     static constexpr long timeoutSeconds = 20;
 
     struct Waiting {
-        ArtCache::Shelf shelf;
+        Kind kind;
         std::vector<Delivery> deliveries;
     };
 
-    void download(HttpSession& session, const std::string& url, ArtCache::Shelf shelf);
-    auto downloaded(HttpSession& session, const std::string& url, ArtCache::Shelf shelf) -> std::optional<ArtCache::Bytes>;
+    void download(HttpSession& session, const std::string& url, Kind kind);
+    auto downloaded(HttpSession& session, const std::string& url, Kind kind) -> std::optional<Bytes>;
     void deliver(const std::string& url, std::optional<Bytes> bytes);
-    static auto converted(const ArtCache::Bytes& raw) -> Bytes;
 
     HttpPool& http;
-    UiDispatcher& dispatcher;
-    ArtCache cache;
+    app::UiDispatcher& dispatcher;
+    Store store;
     std::mutex mutex;
     std::map<std::string, Waiting, std::less<>> waiting;
 };

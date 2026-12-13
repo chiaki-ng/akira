@@ -51,7 +51,6 @@ public:
     using ErrorCallback = std::function<void(const std::string&)>;
     using ProgressCallback = std::function<void(libchiaking::catalog::LaunchCheck check)>;
     using DetailCallback = std::function<void(std::optional<GameDetail>)>;
-    using ImageCallback = std::function<void(std::vector<uint8_t>)>;
     using CardCheckCallback = std::function<void(CardCheck)>;
     using TitleCallback = std::function<void(TitleRefresh)>;
     using FetchCallback = std::function<void(const FetchProgress&)>;
@@ -72,8 +71,6 @@ public:
                         ClearedCallback onCleared, ErrorCallback onError, ProgressCallback onProgress);
 
     void detailsOf(const Game& game, const libchiaking::platform::StopToken& stop, DetailCallback onDone);
-    void imageOf(const std::string& url, int width, const libchiaking::platform::StopToken& stop,
-                 ImageCallback onDone);
     void checkStorefront(const Game& game, const libchiaking::platform::StopToken& stop,
                          CardCheckCallback onDone);
     void refreshTitle(const Game& game, const libchiaking::platform::StopToken& stop, TitleCallback onDone);
@@ -129,7 +126,6 @@ private:
     auto recentlyPlayedOf(libchiaking::users::PsUser& user) const -> std::vector<RecentlyPlayed>;
     Status statusOf(const Catalog& catalog, PlusMembership plusMembership) const;
     static auto detailOf(const libchiaking::catalog::GameDetails& details) -> GameDetail;
-    static auto sizedImage(const std::string& url, int width) -> std::optional<libchiaking::catalog::ImageRef>;
     void replaceGame(int64_t profileId, const Game& game);
     auto catalogOf() const -> libchiaking::catalog::Catalog&;
 

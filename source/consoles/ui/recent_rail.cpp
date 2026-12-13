@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "app/arisa/artwork.hpp"
+#include "art/address.hpp"
 
 namespace akira::consoles::ui {
 
@@ -73,7 +74,7 @@ auto RecentRail::tile(const std::string& catalogName, const RecentPlay::Title& t
 {
     const bool focused = focus.get() == std::optional<std::string>{ title.titleId };
     composition::Element art =
-        composition::Element(app::arisa::Artwork(title.coverUrl, "sports_esports"))
+        composition::Element(app::arisa::Artwork(akira::art::Address(title.coverUrl, akira::art::Kind::cover), "sports_esports"))
             .frame({ .width = artSize, .height = artSize })
             .clip_shape(theme::Shape::rounded(artRadius))
             .overlay(composition::Alignment::center,

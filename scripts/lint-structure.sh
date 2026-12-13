@@ -34,6 +34,13 @@ is_arisa_screen() {
     esac
 }
 
+is_art() {
+    case "$1" in
+        source/art/* | include/art/*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
 is_listed() {
     local file="$1"
     shift
@@ -75,6 +82,10 @@ while IFS= read -r file; do
     if ! is_view_or_app "${file}" || is_arisa_screen "${file}"; then
         report "ViewServices outside views/ and the borealis app" "${file}" \
             "$(code_lines "${file}" '#[[:space:]]*include[[:space:]]*"app/view_services\.hpp"|\bViewServices\b')"
+    fi
+    if ! is_art "${file}"; then
+        report "image sizing outside art/" "${file}" \
+            "$(code_lines "${file}" '\bImageBox\b|\.sized\(|image\.api\.playstation\.com')"
     fi
     report "ChiakiCore::current locator" "${file}" \
         "$(code_lines "${file}" '\bChiakiCore::current\b')"

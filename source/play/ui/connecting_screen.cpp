@@ -31,6 +31,7 @@
 #include "app/arisa/ambient_background.hpp"
 #include "app/arisa/artwork.hpp"
 #include "app/arisa/brand_lockup.hpp"
+#include "art/address.hpp"
 #include "util/text_format.hpp"
 
 namespace akira::play::ui {
@@ -194,11 +195,11 @@ auto ConnectingScreen::strip(float scale) const -> composition::Element
 auto ConnectingScreen::backdrop(const Art& shown) -> composition::Element
 {
     std::vector<composition::Element> layers;
-    layers.push_back(composition::Element(app::arisa::Artwork(shown.background, ""))
+    layers.push_back(composition::Element(app::arisa::Artwork(akira::art::Address(shown.background, akira::art::Kind::banner_background), ""))
                          .frame({ .max_width = composition::infinity, .max_height = composition::infinity })
                          .clipped());
     if (!shown.hero.empty())
-        layers.push_back(composition::Element(app::arisa::Artwork(shown.hero, "", app::arisa::Artwork::Scaling::Fit))
+        layers.push_back(composition::Element(app::arisa::Artwork(akira::art::Address(shown.hero, akira::art::Kind::banner_hero), "", app::arisa::Artwork::Scaling::Fit))
                              .frame({ .max_width = composition::infinity, .max_height = composition::infinity }));
     return composition::Element(components::ZStack(components::ZStackOptions{}, std::move(layers)))
         .frame({ .max_width = composition::infinity, .max_height = composition::infinity });
@@ -211,7 +212,7 @@ auto ConnectingScreen::heading(const Art& shown, float scale) -> composition::El
                                    .font(theme::Font::system(artTitleSize * scale, theme::Font::Weight::semibold))
                                    .foreground_style(theme::ColourValue(theme::Colour::hex(0xFFFFFF)))
                                    .frame({ .max_width = artLogoWidth * scale, .alignment = composition::Alignment::leading }))
-        : composition::Element(app::arisa::Artwork(shown.logo, "", app::arisa::Artwork::Scaling::Trimmed))
+        : composition::Element(app::arisa::Artwork(akira::art::Address(shown.logo, akira::art::Kind::banner_logo), "", app::arisa::Artwork::Scaling::Trimmed))
               .frame({ .width = artLogoWidth * scale, .height = artLogoHeight * scale,
                   .alignment = composition::Alignment::bottom_leading });
     return composition::Element(components::ZStack(components::ZStackOptions{ .alignment = composition::Alignment::bottom_leading },

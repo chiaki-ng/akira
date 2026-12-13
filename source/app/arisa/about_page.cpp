@@ -34,6 +34,7 @@
 
 #include "app/arisa/artwork.hpp"
 #include "app/version.hpp"
+#include "art/address.hpp"
 
 namespace akira::app::arisa {
 
@@ -159,7 +160,7 @@ auto AboutPage::project(const Project& shown, const components::OpenURLAction& o
 {
     composition::Element logo = composition::Element(components::Group());
     if (shown.logo.starts_with("https://"))
-        logo = Artwork(std::string(shown.logo), std::string(shown.symbol), Artwork::Scaling::Fit);
+        logo = Artwork(akira::art::Address(std::string(shown.logo), akira::art::Kind::project_logo), std::string(shown.symbol), Artwork::Scaling::Fit);
     else if (!shown.logo.empty())
         logo = components::Image(std::string(shown.logo)).resizable().interpolation(components::Image::Interpolation::high);
     else

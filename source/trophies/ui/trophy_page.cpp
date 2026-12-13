@@ -34,6 +34,7 @@
 #include <vector>
 
 #include "app/arisa/artwork.hpp"
+#include "art/address.hpp"
 #include "trophies/trophy_listing.hpp"
 #include "trophies/ui/grade_counts.hpp"
 #include "util/text_format.hpp"
@@ -86,7 +87,7 @@ auto TrophyPage::heading(const TrophyModel::Page& page) const -> composition::El
             .button_style(components::ButtonStyle::glass(theme::Glass::clear()))
             .button_border_shape(components::ButtonBorderShape::circle())
             .id(composition::ElementKey{ "trophies.back" }),
-        composition::Element(app::arisa::Artwork(page.title.icon_url, "trophy"))
+        composition::Element(app::arisa::Artwork(akira::art::Address(page.title.icon_url, akira::art::Kind::trophy_icon), "trophy"))
             .frame({ .width = artSize, .height = artSize })
             .clip_shape(theme::Shape::rounded(artRadius)),
         components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
@@ -199,7 +200,7 @@ auto TrophyPage::icon(const TrophyModel::Trophy& trophy, bool secret) const -> c
                                       .foreground_style(theme::ColourRole::secondary_label))
             .frame({ .width = iconSize, .height = iconSize })
             .background(theme::ColourValue(theme::ColourRole::label).opacity(0.08F), theme::Shape::rounded(iconRadius));
-    return composition::Element(app::arisa::Artwork(trophy.icon_url, "trophy"))
+    return composition::Element(app::arisa::Artwork(akira::art::Address(trophy.icon_url, akira::art::Kind::trophy_icon), "trophy"))
         .frame({ .width = iconSize, .height = iconSize })
         .clip_shape(theme::Shape::rounded(iconRadius))
         .opacity(trophy.earned ? 1.0F : 0.45F);

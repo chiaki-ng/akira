@@ -72,9 +72,6 @@ private:
 
     static constexpr std::chrono::minutes recentFreshFor{ 10 };
     static constexpr std::size_t galleryLimit = 8;
-    static constexpr int backgroundWidth = 1920;
-    static constexpr int heroWidth = 1440;
-    static constexpr int logoWidth = 1024;
 
     void refreshRecent();
     void showRecent(const std::string& catalogName, Installed titles);

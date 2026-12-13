@@ -10,6 +10,8 @@
 #include <arisa/composition/element.hpp>
 #include <arisa/provider/gpu/image.hpp>
 
+#include "art/address.hpp"
+
 namespace akira::app::arisa {
 
 class Artwork final : public ::arisa::composition::Component {
@@ -19,7 +21,7 @@ public:
     static constexpr std::uint8_t visibleAlpha = 128;
     static constexpr std::size_t trimmedKept = 24;
 
-    Artwork(std::string url, std::string symbol, Scaling scaling = Scaling::Fill);
+    Artwork(akira::art::Address address, std::string symbol, Scaling scaling = Scaling::Fill);
 
     bool operator==(const Artwork& other) const = default;
 
@@ -33,7 +35,7 @@ private:
         -> std::shared_ptr<const ::arisa::provider::Image>;
     static auto trim(const ::arisa::provider::Image& source) -> std::shared_ptr<const ::arisa::provider::Image>;
 
-    std::string url;
+    akira::art::Address address;
     std::string symbol;
     Scaling scaling;
 };

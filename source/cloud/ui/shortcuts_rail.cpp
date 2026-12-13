@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "app/arisa/artwork.hpp"
+#include "art/address.hpp"
 
 namespace akira::cloud::ui {
 
@@ -52,7 +53,7 @@ auto ShortcutsRail::tile(const Game& game, CloudModel* model, const app::Strings
 {
     composition::Element label =
         components::HStack(components::HStackOptions{ .spacing = theme::space::sm },
-            composition::Element(app::arisa::Artwork(Game::sizedArt(game.imageUrl, CloudModel::coverWidth), "sports_esports"))
+            composition::Element(app::arisa::Artwork(akira::art::Address(game.imageUrl, akira::art::Kind::cover), "sports_esports"))
                 .frame({ .width = 44.0F, .height = 44.0F })
                 .clip_shape(theme::Shape::rounded(tileRadius)),
             components::Text(game.name).font(theme::Font::subheadline).line_limit(2))

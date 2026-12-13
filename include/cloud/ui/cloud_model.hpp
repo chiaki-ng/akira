@@ -28,9 +28,6 @@ public:
     using Clock = std::chrono::steady_clock;
 
     static constexpr std::chrono::seconds titleRefreshCooldown{ 15 };
-    static constexpr int coverWidth = 440;
-    static constexpr int backdropWidth = 1280;
-    static constexpr int logoWidth = 640;
 
     struct Code {
         std::string title;

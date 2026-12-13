@@ -1,5 +1,6 @@
 #include "trophies/trophy_manager.hpp"
-#include "app/game_art.hpp"
+#include "art/address.hpp"
+#include "art/library.hpp"
 #include "play/chiaki_core.hpp"
 #include "util/http.hpp"
 #include "util/http_pool.hpp"
@@ -29,7 +30,7 @@ namespace trophies = libchiaking::trophies;
 namespace catalog = libchiaking::catalog;
 using libchiaking::users::Unanswered;
 
-TrophyManager::TrophyManager(HttpPool& http, app::GameArt& art, app::UiDispatcher& dispatcher, play::ChiakiCore& core)
+TrophyManager::TrophyManager(HttpPool& http, akira::art::Library& art, app::UiDispatcher& dispatcher, play::ChiakiCore& core)
     : http(http), art(art), dispatcher(dispatcher), core(core)
 {
     dropLegacyCache();
@@ -193,7 +194,7 @@ void TrophyManager::flushCache()
 {
     if (auto request = begin())
         trophies().start_over(*request->user);
-    art.clear(app::ArtCache::Shelf::trophies);
+    art.clear(akira::art::Kind::trophy_icon);
     onActiveProfileChanged();
     log::info("Trophy: cache flushed");
 }
@@ -526,26 +527,6 @@ auto TrophyManager::playedGameFor(const trophies::NpCommunicationId& title) cons
     return entry->second;
 }
 
-void TrophyManager::fetchIcon(const std::string& url, IconCallback onSuccess)
-{
-    if (url.empty())
-        return;
-    art.fetch(url, app::ArtCache::Shelf::trophies,
-        [&dispatcher = dispatcher, url, onSuccess = std::move(onSuccess)](std::optional<app::ArtSource::Bytes> bytes) {
-            if (!bytes || !onSuccess)
-                return;
-            std::vector<uint8_t> raw(bytes->size());
-            std::ranges::transform(*bytes, raw.begin(), [](std::byte value) { return std::to_integer<uint8_t>(value); });
-            dispatcher.post([onSuccess, url, raw = std::move(raw)] { onSuccess(url, raw); });
-        });
-}
-
-void TrophyManager::discardIcon(const std::string& url)
-{
-    art.discard(url);
-    log::warning("Trophy: discarded the cached icon for {}", url);
-}
-
 void TrophyManager::setSummaryObserver(Callback<Summary> observer)
 {
     summaryObserver = std::move(observer);
@@ -617,7 +598,7 @@ void TrophyManager::prefetchIcons(const std::vector<Title>& titles)
         }
 
         queued++;
-        fetchIcon(title.icon_url, nullptr);
+        art.fetch(akira::art::Address(title.icon_url, akira::art::Kind::trophy_icon), {});
     }
 
     if (skipped > 0)

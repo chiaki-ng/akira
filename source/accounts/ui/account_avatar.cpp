@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "app/arisa/art_session.hpp"
+#include "art/address.hpp"
 
 namespace akira::accounts::ui {
 
@@ -45,7 +46,7 @@ auto AccountAvatar::monogram(const std::string& name, float side) -> composition
 
 auto AccountAvatar::body(composition::Context&) const -> composition::Element
 {
-    std::optional<components::UrlRequest> request = app::arisa::ArtSession::request(url);
+    std::optional<components::UrlRequest> request = app::arisa::ArtSession::request(akira::art::Address(url, akira::art::Kind::avatar));
     if (!request)
         return monogram(name, side);
     return composition::Element(components::AsyncImage(std::move(request), components::AsyncImageOptions{},

@@ -21,8 +21,8 @@ namespace components = ::arisa::components;
 namespace composition = ::arisa::composition;
 namespace theme = ::arisa::theme;
 
-Artwork::Artwork(std::string url, std::string symbol, Scaling scaling)
-    : url(std::move(url))
+Artwork::Artwork(akira::art::Address address, std::string symbol, Scaling scaling)
+    : address(std::move(address))
     , symbol(std::move(symbol))
     , scaling(scaling)
 {
@@ -30,7 +30,7 @@ Artwork::Artwork(std::string url, std::string symbol, Scaling scaling)
 
 auto Artwork::body(composition::Context&) const -> composition::Element
 {
-    return components::AsyncImage(ArtSession::request(url), components::AsyncImageOptions{},
+    return components::AsyncImage(ArtSession::request(address), components::AsyncImageOptions{},
         [symbol = symbol, scaling = scaling](const components::AsyncImagePhase& phase) { return shown(phase, symbol, scaling); })
         .frame({ .max_width = composition::infinity, .max_height = composition::infinity });
 }
