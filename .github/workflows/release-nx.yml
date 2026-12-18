@@ -233,7 +233,7 @@ jobs:
             echo ""
             echo "For issues, please reach out in [![chiaki-ng discord](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdiscord.com%2Fapi%2Fv10%2Finvites%2FtAMbRuwXDH%3Fwith_counts%3Dtrue&query=%24.approximate_member_count&label=chiaki-ng%20discord&logo=discord&color=5865F2)](https://discord.gg/tAMbRuwXDH) and prepare to submit logs when asked."
             echo ""
-            echo "For Switch 2 builds, please go to the [akira-ounce releases](https://github.com/chiaki-ng/akira-ounce/releases/latest)."
+            echo "For Switch 2 builds, please go to the [akira-ounce releases](https://github.com/chiaki-ng/akira-ounce/releases)."
             echo ""
             echo "---"
             echo ""
