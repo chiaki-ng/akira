@@ -142,13 +142,16 @@ TEST(arisa_pad_capture_offers_side_buttons_and_stick_directions)
     using akira::play::SwitchButton;
     using akira::play::bits;
     arisa::provider::PadState pad{ .connected = true,
-        .buttons = arisa::provider::Buttons{ arisa::provider::Button::sl, arisa::provider::Button::a },
+        .buttons = arisa::provider::Buttons{ arisa::provider::Button::left_sl, arisa::provider::Button::a },
         .left = arisa::provider::Stick{ .x = -0.9F, .y = 0.1F },
         .right = arisa::provider::Stick{ .x = 0.0F, .y = 0.8F } };
     const std::uint64_t held = akira::app::arisa::PadCapture::bitsOf(pad);
     CHECK(held == (bits(SwitchButton::LeftSL) | bits(SwitchButton::A) | bits(SwitchButton::StickLLeft) | bits(SwitchButton::StickRUp)));
     pad.left = arisa::provider::Stick{ .x = 0.3F, .y = -0.7F };
     pad.right = {};
-    pad.buttons = arisa::provider::Buttons{ arisa::provider::Button::sr };
+    pad.buttons = arisa::provider::Buttons{ arisa::provider::Button::left_sr };
     CHECK(akira::app::arisa::PadCapture::bitsOf(pad) == (bits(SwitchButton::LeftSR) | bits(SwitchButton::StickLDown)));
+    pad.left = {};
+    pad.buttons = arisa::provider::Buttons{ arisa::provider::Button::right_sl, arisa::provider::Button::right_sr };
+    CHECK(akira::app::arisa::PadCapture::bitsOf(pad) == (bits(SwitchButton::RightSL) | bits(SwitchButton::RightSR)));
 }

@@ -41,7 +41,7 @@ void PadCapture::end()
 auto PadCapture::bitsOf(provider::Buttons buttons) -> std::uint64_t
 {
     using play::SwitchButton;
-    static constexpr std::array<std::pair<provider::Button, SwitchButton>, 18> pairs{ {
+    static constexpr std::array<std::pair<provider::Button, SwitchButton>, 20> pairs{ {
         { provider::Button::a, SwitchButton::A },
         { provider::Button::b, SwitchButton::B },
         { provider::Button::x, SwitchButton::X },
@@ -58,8 +58,10 @@ auto PadCapture::bitsOf(provider::Buttons buttons) -> std::uint64_t
         { provider::Button::dpad_right, SwitchButton::Right },
         { provider::Button::left_stick, SwitchButton::StickL },
         { provider::Button::right_stick, SwitchButton::StickR },
-        { provider::Button::sl, SwitchButton::LeftSL },
-        { provider::Button::sr, SwitchButton::LeftSR },
+        { provider::Button::left_sl, SwitchButton::LeftSL },
+        { provider::Button::left_sr, SwitchButton::LeftSR },
+        { provider::Button::right_sl, SwitchButton::RightSL },
+        { provider::Button::right_sr, SwitchButton::RightSR },
     } };
     std::uint64_t mask = 0;
     for (const auto& [button, bit] : pairs)

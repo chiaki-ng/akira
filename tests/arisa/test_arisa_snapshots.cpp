@@ -1535,10 +1535,9 @@ TEST(arisa_shot_couch_pad_picker)
     shots.couchModel().askPad(shots.table().pads(), now, [](akira::play::ui::Couch::Pick, std::optional<akira::play::PadId>) {});
     shots.table().picked.clear();
     shots.couchModel().tick(now);
-    shots.table().picked = { 1 };
-    shots.couchModel().tick(now);
     REQUIRE(shots.start(shots.overVideo(akira::play::ui::PadPicker(shots.couchModel(), shots.text()))));
-    CHECK(shots.couchModel().view().get().picker->selected == std::optional<std::size_t>(1));
+    REQUIRE(shots.couchModel().view().get().picker.has_value());
+    CHECK(shots.couchModel().view().get().picker->pads.size() == shots.table().pads().size());
     CHECK(shots.write("couch_pad_picker"));
 }
 

@@ -290,7 +290,10 @@ auto ButtonBoardView::captureSheet(Mapping* held, const app::Strings* strings, c
         if (path.empty() || button == SwitchButton::RightSL || button == SwitchButton::RightSR
             || (bits(button) >= bits(SwitchButton::StickLLeft) && bits(button) <= bits(SwitchButton::StickRDown)))
             continue;
-        const bool lit = (status.peak & bits(button)) != 0;
+        const std::uint64_t shown = button == SwitchButton::LeftSL ? bits(SwitchButton::LeftSL) | bits(SwitchButton::RightSL)
+            : button == SwitchButton::LeftSR                       ? bits(SwitchButton::LeftSR) | bits(SwitchButton::RightSR)
+                                                                   : bits(button);
+        const bool lit = (status.peak & shown) != 0;
         row.push_back(components::Image(std::string(path)).resizable().frame({ .width = 30.0F, .height = 30.0F }).opacity(lit ? 1.0F : 0.2F));
     }
     std::vector<std::uint64_t> combo;

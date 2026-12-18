@@ -27,14 +27,28 @@ public:
         : model(desk, shots.collected, shots.text())
     {
         shots.model.offer(true);
-        shots.model.show(ShellModel::Page::Trophies);
     }
 
     auto start() -> bool
     {
         auto parts = shots.parts();
         parts.trophies = &model;
-        return shots.start(shots.shell(parts));
+        if (!shots.start(shots.shell(parts)))
+            return false;
+        model.appear();
+        shots.model.show(ShellModel::Page::Trophies);
+        return shots.settle() && shots.settleArt();
+    }
+
+    auto startFromRail() -> bool
+    {
+        auto parts = shots.parts();
+        parts.trophies = &model;
+        if (!shots.start(shots.shell(parts)))
+            return false;
+        shots.model.callRail();
+        return shots.settle() && shots.pad(arisa::provider::Buttons{ arisa::provider::Button::dpad_down })
+            && shots.settleArt();
     }
 
     tests::FakeTrophyDesk desk;
@@ -187,7 +201,7 @@ TEST(arisa_shot_trophies_not_linked)
 {
     TrophyShots trophies;
     trophies.desk.isLinked = false;
-    REQUIRE(trophies.start());
+    REQUIRE(trophies.startFromRail());
     CHECK(trophies.shots.has("trophies.not-linked"));
     CHECK(trophies.shots.write("trophies_not_linked"));
 }
