@@ -10,16 +10,12 @@
 #include "app/notifier.hpp"
 #include "app/strings.hpp"
 #include "app/ui_dispatcher.hpp"
-#include "cloud/cloud_settings.hpp"
 #include "consoles/host_catalog.hpp"
 #include "log/log.hpp"
 #include "network/network_settings.hpp"
 #include "play/chiaki_core.hpp"
 #include "settings/settings_store.hpp"
 #include "trophies/trophy_manager.hpp"
-#if AKIRA_CLOUD
-#include "cloud/service.hpp"
-#endif
 
 namespace akira::app::arisa {
 
@@ -122,7 +118,6 @@ auto ProfileDesk::credentials(bool revealed) const -> std::vector<Credential>
     tokenExpiry.secret = Secret::TokenExpires;
     Credential ssoExpiry = expiry(held, CredentialKind::app_token);
     ssoExpiry.secret = Secret::SsoExpires;
-    const std::string& duid = services.cloudSettings.duid();
     return {
         Credential{ .secret = Secret::AccessToken, .shown = secret(user, CredentialKind::remote_play_token, revealed) },
         Credential{ .secret = Secret::RefreshToken, .shown = secret(user, CredentialKind::remote_play_refresh_token, revealed) },
@@ -131,28 +126,7 @@ auto ProfileDesk::credentials(bool revealed) const -> std::vector<Credential>
         Credential{ .secret = Secret::SsoAccessToken, .shown = secret(user, CredentialKind::app_token, revealed) },
         Credential{ .secret = Secret::SsoRefreshToken, .shown = secret(user, CredentialKind::app_refresh_token, revealed) },
         ssoExpiry,
-        Credential{ .secret = Secret::Duid, .shown = duid.empty() ? std::nullopt : std::optional<std::string>(tail(duid)) },
     };
-}
-
-auto ProfileDesk::cloudKey() const -> std::string
-{
-#if AKIRA_CLOUD
-    switch (services.cloud.snapshotForActiveProfile().status.availability)
-    {
-        case cloud::Availability::Ready: return "akira/cloud/chip_ready";
-        case cloud::Availability::CatalogAvailable: return "akira/cloud/chip_catalog";
-        case cloud::Availability::SubscriptionRequired: return "akira/cloud/chip_unavailable";
-        case cloud::Availability::Warning: return "akira/cloud/chip_warning";
-        case cloud::Availability::Empty: return "akira/cloud/chip_empty";
-        case cloud::Availability::NeedsPairing: return "akira/cloud/chip_pair";
-        case cloud::Availability::Checking: return "akira/cloud/chip_checking";
-        case cloud::Availability::LaunchBlocked:
-        case cloud::Availability::Error: return "akira/cloud/chip_error";
-        case cloud::Availability::NoProfile: break;
-    }
-#endif
-    return {};
 }
 
 void ProfileDesk::summary(std::function<void(Summary)> shown)
@@ -166,7 +140,6 @@ void ProfileDesk::summary(std::function<void(Summary)> shown)
     auto made = std::make_shared<Summary>(Summary{
         .name = active->label().empty() ? std::string() : services.appSettings.maskAccountName(active->label()),
         .kind = kindOf(*active),
-        .cloudKey = active->legacy ? std::string() : cloudKey(),
         .avatarUrl = active->avatarUrl,
     });
     shown(*made);
@@ -202,9 +175,6 @@ void ProfileDesk::summary(std::function<void(Summary)> shown)
 void ProfileDesk::switchTo(std::int64_t id)
 {
     accounts::ProfileSwitch(services.accounts, services.store, [this] { services.trophies.onActiveProfileChanged(); }).to(id);
-#if AKIRA_CLOUD
-    services.cloud.refreshActiveProfile(false);
-#endif
     if (profileChanged)
         profileChanged();
 }
@@ -532,11 +502,6 @@ void ProfileDesk::adopt(std::int64_t profileId, const accounts::Accounts::User& 
     services.accounts.refreshLegacyGate();
     services.store.save();
     services.trophies.onActiveProfileChanged();
-#if AKIRA_CLOUD
-    services.cloud.clearCatalogCache();
-    services.cloud.markActiveProfileDirty();
-    services.cloud.refreshActiveProfile(true);
-#endif
     if (profileChanged)
         profileChanged();
 }

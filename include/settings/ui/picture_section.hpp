@@ -30,7 +30,6 @@ public:
 private:
     auto routePicker(::arisa::composition::StateHandle<play::StreamProfile> chosen, bool legacy) const
         -> ::arisa::composition::Element;
-    auto cloud(const SettingRows& rows, bool pscloud) const -> std::vector<::arisa::composition::Element>;
     auto adjustments(const SettingRows& rows) const -> ::arisa::composition::Element;
     auto renderer(const SettingRows& rows) const -> std::vector<::arisa::composition::Element>;
     auto stream(const play::PictureProfile& profile) const -> ::arisa::composition::Element;

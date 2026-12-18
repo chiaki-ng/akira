@@ -175,7 +175,6 @@ void App::buildScreens()
         .controllers = services.controllers,
         .network = services.networkSettings,
         .app = services.appSettings,
-        .cloud = services.cloudSettings,
         .maintenance = *upkeep,
         .pads = *padBench,
         .capture = *capture,
@@ -200,8 +199,7 @@ void App::buildScreens()
         [this] {
             if (consoleOperations)
                 consoleOperations->streamEnded();
-        },
-        [this](const cloud::CloudLaunch& launch) { retryCloud(launch); });
+        });
     driver->watchFocus();
     if (couchBridge && couch)
         couchBridge->follow(CouchBridge::Events{
@@ -237,9 +235,6 @@ void App::buildScreens()
         .art = &*artSession,
         .recent = &recent,
         .trophies = &*trophyModel,
-#if AKIRA_CLOUD
-        .cloud = &*cloudModel,
-#endif
     };
     offerPages();
     CrashReport::stage("arisa shell ready");
@@ -281,29 +276,6 @@ void App::buildPages()
     artSession.emplace(services.art);
     trophyDesk.emplace(services);
     trophyModel.emplace(*trophyDesk, notices, services.strings);
-#if AKIRA_CLOUD
-    cloudDesk.emplace(
-        services,
-        [this](std::shared_ptr<consoles::Host> host) {
-            if (driver)
-                driver->startCloud(std::move(host));
-        },
-        [this] {
-            if (accountModel)
-                accountModel->startQr();
-        });
-    cloudModel.emplace(*cloudDesk, notices, services.strings);
-#endif
-}
-
-void App::retryCloud(const cloud::CloudLaunch& launch)
-{
-#if AKIRA_CLOUD
-    if (cloudModel)
-        cloudModel->retry(launch.game());
-#else
-    log::warning("[ARISA] cloud retry for {} without cloud support", launch.name());
-#endif
 }
 
 void App::chooseLanguage()
@@ -328,12 +300,7 @@ void App::profileChanged()
 
 void App::offerPages()
 {
-#if AKIRA_CLOUD
-    constexpr bool cloud = true;
-#else
-    constexpr bool cloud = false;
-#endif
-    model.offer(cloud, graph->services().accounts.activeProfileTrophiesEnabled());
+    model.offer(graph->services().accounts.activeProfileTrophiesEnabled());
 }
 
 void App::buildCouch()
@@ -366,13 +333,6 @@ auto App::features() -> settings::DeviceFeatures
         .takionPs4 = DeveloperTuning::implemented_protocol_versions(libchiaking::consoles::Generation::ps4),
         .takionPs5 = DeveloperTuning::implemented_protocol_versions(libchiaking::consoles::Generation::ps5),
     };
-#if AKIRA_CLOUD
-    made.cloud = true;
-    made.takionPs5Cloud = DeveloperTuning::implemented_protocol_versions(libchiaking::catalog::ServiceGeneration::ps5_cloud)
-        | std::views::filter([](std::uint32_t version) { return version <= settings::highestCloudTakion; })
-        | std::ranges::to<std::vector>();
-    made.takionPsNow = DeveloperTuning::implemented_protocol_versions(libchiaking::catalog::ServiceGeneration::old_service);
-#endif
     for (const platform::RendererChoice& choice : platform.rendererChoices())
         made.renderers.push_back({ choice.label, choice.kind });
     const std::unique_ptr<platform::VideoProvider> video = platform.createVideo();
@@ -401,10 +361,6 @@ bool App::frame()
     const auto now = std::chrono::steady_clock::now();
     if (trophyModel)
         trophyModel->tick(now);
-#if AKIRA_CLOUD
-    if (cloudModel)
-        cloudModel->tick(now);
-#endif
     model.tick(now);
     return quitting || model.view().get().exitConfirmed || !appletMainLoop();
 }
@@ -451,10 +407,6 @@ int App::run()
     if (!ran)
         log::error("[ARISA] the frame loop stopped: {}", ran.error().explanation());
 
-#if AKIRA_CLOUD
-    cloudModel.reset();
-    cloudDesk.reset();
-#endif
     screenshotWatch.reset();
     screenshots.reset();
     trophyModel.reset();

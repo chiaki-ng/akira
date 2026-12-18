@@ -59,7 +59,6 @@ ConsoleFacts Host::facts() const
         .catalogName = hostName,
         .name = hostName,
         .type = hostType,
-        .cloud = isCloud(),
         .paired = hasRpKey(),
         .discovered = discovered,
         .needsLink = needsLinking,
@@ -225,7 +224,7 @@ libchiaking::Expected<void, Host::WakeRefusal> Host::wake(network::WireGuardMana
 
 libchiaking::consoles::HomeNetwork Host::homeNetwork(network::WireGuardManager& wireGuard) const
 {
-    if (isRemote() || isCloud())
+    if (isRemote())
         return {};
     return wireGuard.homeNetwork(getHostAddr());
 }

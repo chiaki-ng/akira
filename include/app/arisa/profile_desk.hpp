@@ -69,7 +69,6 @@ private:
     auto masked(const std::string& name, bool revealed) const -> std::string;
     auto secret(const accounts::Accounts::User& user, CredentialKind kind, bool revealed) const -> std::optional<std::string>;
     static auto expiry(const std::vector<libchiaking::users::HeldCredential>& held, CredentialKind kind) -> Credential;
-    auto cloudKey() const -> std::string;
     void listen();
     void applyCredentials(const consoles::PairedCredentials& credentials, bool createProfile);
     void adopt(std::int64_t profileId, const accounts::Accounts::User& user);

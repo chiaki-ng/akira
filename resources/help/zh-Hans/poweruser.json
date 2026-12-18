@@ -26,7 +26,7 @@
   },
   "settings/autoReconnect": {
     "title": "自动重连",
-    "body": "Akira 重新获得焦点时，询问是否重连已断开的直接远程游玩会话。云串流会话不适用。",
+    "body": "Akira 重新获得焦点时，询问是否重连已断开的直接远程游玩会话。",
     "image": ""
   },
   "settings/hideAccountName": {

@@ -90,9 +90,8 @@ std::vector<ConsoleEntry::Option> ConsoleEntry::options() const
     std::vector<Option> offered;
     if (known.paired && !remote())
         offered.push_back(Option::ConsolePin);
-    if (!known.cloud)
-        offered.push_back(known.hasAddress ? Option::SetAddress : Option::AddAddress);
-    if (known.paired && !known.cloud)
+    offered.push_back(known.hasAddress ? Option::SetAddress : Option::AddAddress);
+    if (known.paired)
         offered.push_back(Option::TakionVersion);
     if (known.paired || known.type == HostType::Manual)
         offered.push_back(Option::Delete);

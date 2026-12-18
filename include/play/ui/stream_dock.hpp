@@ -61,8 +61,6 @@ public:
         bool homeOffered = false;
         DiagnosticsAppearance diagnostics;
         bool players = false;
-        std::optional<std::string> datacenter;
-        std::optional<std::string> bandwidth;
         std::optional<StreamControls::Control> opening;
         std::optional<StreamProfile> profile;
 

@@ -18,10 +18,6 @@ class AppSettings;
 class Notifier;
 }
 
-namespace akira::cloud {
-class CloudSettings;
-}
-
 namespace akira::network {
 class NetworkSettings;
 }
@@ -51,7 +47,6 @@ public:
         play::ControllerSettings& controllers;
         network::NetworkSettings& network;
         app::AppSettings& app;
-        cloud::CloudSettings& cloud;
         Maintenance& maintenance;
         PadBench& pads;
         play::ButtonCapture& capture;

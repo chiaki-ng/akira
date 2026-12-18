@@ -26,7 +26,7 @@ public:
     TrophyShots()
         : model(desk, shots.collected, shots.text())
     {
-        shots.model.offer(false, true);
+        shots.model.offer(true);
         shots.model.show(ShellModel::Page::Trophies);
     }
 

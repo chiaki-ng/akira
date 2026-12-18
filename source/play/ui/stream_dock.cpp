@@ -80,7 +80,7 @@ StreamDock::StreamDock(Session session, StreamCommands& commands, settings::ui::
 auto StreamDock::panels() const -> std::vector<Panel>
 {
     std::vector<Panel> shown;
-    if (picture && session.profile && *session.profile != StreamProfile::Cloud)
+    if (picture && session.profile)
         shown.push_back(Panel::Stream);
     if (picture && AKIRA_PLATFORM_OUNCE)
         shown.push_back(Panel::Colour);
@@ -619,10 +619,6 @@ auto StreamDock::statsPanel(const DiagnosticsReport& report, composition::StateH
     rows.push_back(components::Text(strings->text("akira/diagnostics/title"))
                        .font(theme::Font::title2)
                        .font_weight(theme::Font::Weight::semibold));
-    if (session.datacenter)
-        rows.push_back(components::LabeledContent(strings->text("akira/diagnostics/datacenter"), *session.datacenter));
-    if (session.bandwidth)
-        rows.push_back(components::LabeledContent(strings->text("akira/diagnostics/bandwidth"), *session.bandwidth));
     rows.push_back(labelled("akira/diagnostics/level",
         choice(DiagnosticsAppearance::levels, &StreamDock::levelKey, look, &DiagnosticsAppearance::level,
             "akira/diagnostics/level")));

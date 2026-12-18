@@ -10,7 +10,6 @@ struct ConsoleFacts {
     std::string catalogName;
     std::string name;
     HostType type = HostType::Discovered;
-    bool cloud = false;
     bool paired = false;
     bool discovered = false;
     bool needsLink = false;

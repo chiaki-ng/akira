@@ -142,10 +142,6 @@ std::string_view DeveloperSettings::targetKey(TakionTarget target)
             return "ps4";
         case TakionTarget::PS5:
             return "ps5";
-        case TakionTarget::PS5Cloud:
-            return "ps5_cloud";
-        case TakionTarget::PSNow:
-            return "ps_now";
     }
     return "ps5";
 }

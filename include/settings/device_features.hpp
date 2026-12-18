@@ -21,7 +21,6 @@ struct DeviceFeatures {
     bool statsExport = false;
     bool fsr4k = false;
     bool hevc = false;
-    bool cloud = false;
     bool accounts = false;
     std::vector<Renderer> renderers;
     std::string videoName;
@@ -32,8 +31,6 @@ struct DeviceFeatures {
     std::filesystem::path logFolder;
     std::vector<std::uint32_t> takionPs4;
     std::vector<std::uint32_t> takionPs5;
-    std::vector<std::uint32_t> takionPs5Cloud;
-    std::vector<std::uint32_t> takionPsNow;
 
     friend bool operator==(const DeviceFeatures&, const DeviceFeatures&) = default;
 };

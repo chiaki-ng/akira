@@ -17,13 +17,12 @@ namespace akira::app::arisa {
 class ShellModel {
 public:
     enum class Phase { Starting, Restricted, Home, Connecting, Streaming };
-    enum class Page { Consoles, Cloud, Trophies };
+    enum class Page { Consoles, Trophies };
 
     struct Ending {
         std::string title;
         std::string message;
         bool reconnect = false;
-        bool retry = false;
 
         friend bool operator==(const Ending&, const Ending&) = default;
     };
@@ -42,7 +41,6 @@ public:
         std::optional<Ending> ending;
         bool settings = false;
         Page page = Page::Consoles;
-        bool cloudOffered = false;
         bool trophiesOffered = false;
         bool exiting = false;
         bool exitConfirmed = false;
@@ -65,7 +63,7 @@ public:
     void dismissEnding();
     void showSettings(bool shown);
     void show(Page page);
-    void offer(bool cloud, bool trophies);
+    void offer(bool trophies);
     void askExit();
     void callRail();
     void dismissExit();

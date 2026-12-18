@@ -37,7 +37,7 @@ public:
         friend bool operator==(const Identity&, const Identity&) = default;
     };
 
-    enum class Secret { AccessToken, RefreshToken, TokenExpires, Npsso, SsoAccessToken, SsoRefreshToken, SsoExpires, Duid };
+    enum class Secret { AccessToken, RefreshToken, TokenExpires, Npsso, SsoAccessToken, SsoRefreshToken, SsoExpires };
 
     struct Credential {
         Secret secret = Secret::AccessToken;
@@ -61,7 +61,6 @@ public:
     struct Summary {
         std::string name;
         Kind kind = Kind::Local;
-        std::string cloudKey;
         bool plus = false;
         std::optional<Trophies> trophies;
         std::string avatarUrl;

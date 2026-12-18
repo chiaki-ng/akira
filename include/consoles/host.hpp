@@ -15,7 +15,6 @@
 #include <libchiaking/consoles.hpp>
 
 #include "app/ui_dispatcher.hpp"
-#include "cloud/cloud_launch.hpp"
 #include "consoles/console_facts.hpp"
 #include "consoles/host_record.hpp"
 #include "consoles/host_type.hpp"
@@ -126,7 +125,6 @@ private:
     bool inConfig = false;
     HostType hostType = HostType::Discovered;
 
-    std::optional<cloud::CloudLaunch> cloudLaunchRequest;
 
     std::shared_ptr<std::atomic<uint64_t>> pairingGeneration = std::make_shared<std::atomic<uint64_t>>(0);
     libchiaking::platform::Thread pairingThread;
@@ -183,7 +181,6 @@ public:
     bool needsAccountId() const;
     bool isPsnRemotePlayDisabled() const { return psnRemotePlayDisabled; }
     void setPsnRemotePlayDisabled(bool v) { psnRemotePlayDisabled = v; }
-    bool isCloud() const { return cloudLaunchRequest.has_value(); }
     bool isRemote() const { return hostType == HostType::Remote; }
     bool usesInternetPairing() const { return isRemote() && !isPS5(); }
     bool isManual() const { return hostType == HostType::Manual; }
@@ -210,8 +207,6 @@ public:
     // Per-host haptic setting (-1=inherit, 0=disabled, 1=weak, 2=strong)
     int getHapticRaw() const { return haptic; }
     void setHapticRaw(int value) { haptic = value; }
-    void setCloudLaunch(cloud::CloudLaunch launch) { cloudLaunchRequest.emplace(std::move(launch)); }
-    const cloud::CloudLaunch* cloudLaunch() const { return cloudLaunchRequest ? &*cloudLaunchRequest : nullptr; }
 
     // Get display-friendly state string
     std::string getStateString() const;

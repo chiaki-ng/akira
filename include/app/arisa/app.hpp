@@ -24,10 +24,6 @@
 #include "app/arisa/pad_workbench.hpp"
 #include "app/arisa/profile_desk.hpp"
 #include "app/arisa/psn_trophy_desk.hpp"
-#if AKIRA_CLOUD
-#include "app/arisa/psn_cloud_desk.hpp"
-#include "cloud/ui/cloud_model.hpp"
-#endif
 #include "app/arisa/upkeep.hpp"
 #include "app/arisa/wireguard_tunnel.hpp"
 #include "app/arisa/overlay_palette.hpp"
@@ -85,7 +81,6 @@ private:
     void startServices();
     void buildScreens();
     void chooseLanguage();
-    void retryCloud(const cloud::CloudLaunch& launch);
     void buildCouch();
     void buildPages();
     void profileChanged();
@@ -141,10 +136,6 @@ private:
     std::optional<consoles::ui::ConsoleOperations> consoleOperations;
     std::optional<PsnTrophyDesk> trophyDesk;
     std::optional<trophies::ui::TrophyModel> trophyModel;
-#if AKIRA_CLOUD
-    std::optional<PsnCloudDesk> cloudDesk;
-    std::optional<cloud::ui::CloudModel> cloudModel;
-#endif
 };
 
 }

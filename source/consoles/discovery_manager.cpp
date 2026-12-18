@@ -585,7 +585,7 @@ void DiscoveryManager::processMainPs4Remote()
     for (auto& entry : *hostsMap)
     {
         Host* host = entry.second.get();
-        if (host && !host->isRemote() && !host->isCloud() &&
+        if (host && !host->isRemote() &&
             !host->isPS5() && host->hasRpKey())
         {
             registeredPs4s.push_back(host);

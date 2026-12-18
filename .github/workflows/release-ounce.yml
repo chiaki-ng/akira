@@ -42,7 +42,7 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Build akira
-        run: make build-arisa-ounce CLOUD=false
+        run: make build-arisa-ounce
 
       - name: Package for the SD card
         run: |

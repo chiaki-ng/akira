@@ -84,10 +84,6 @@ include(vendored_libs)
 # Source files
 ###########################################
 file(GLOB_RECURSE MAIN_SRC CONFIGURE_DEPENDS source/*.cpp)
-if (NOT AKIRA_CLOUD)
-    list(FILTER MAIN_SRC EXCLUDE REGEX "/source/cloud/(service|library_listing|library_status|catalog_rows|cloud_shortcuts|game_badges|game_actions|game_facts|release_notice|title_refresh_cooldown|launch_checks|fetch_progress|start_steps|cloud_connect_task)\\.cpp$")
-    list(FILTER MAIN_SRC EXCLUDE REGEX "/source/(cloud/ui/[a-z_]+|app/arisa/psn_cloud_desk)\\.cpp$")
-endif()
 include(platform)
 
 if (AKIRA_VULKAN)
@@ -144,10 +140,7 @@ option(MUTE_CHIAKI_LOGS "Drop every core log line" OFF)
 target_compile_definitions(${AKIRA_TARGET} PRIVATE AKIRA_WORKER_CORE_MASK=${AKIRA_WORKER_CORE_MASK}
     AKIRA_MAIN_CORE=${AKIRA_MAIN_CORE})
 target_compile_definitions(${AKIRA_TARGET} PRIVATE AKIRA_MUTE_CORE_LOGS=$<BOOL:${MUTE_CHIAKI_LOGS}>)
-target_compile_definitions(${AKIRA_TARGET} PRIVATE AKIRA_CLOUD=$<BOOL:${AKIRA_CLOUD}>)
 target_compile_definitions(${AKIRA_TARGET} PRIVATE AKIRA_PLATFORM_OUNCE=$<BOOL:${AKIRA_PLATFORM_OUNCE}>)
-target_compile_definitions(${AKIRA_TARGET} PRIVATE AKIRA_PS5_CLOUD_LAUNCH=$<BOOL:${AKIRA_PS5_CLOUD_LAUNCH}>)
-target_compile_definitions(${AKIRA_TARGET} PRIVATE AKIRA_PS4_CLOUD_LAUNCH=$<BOOL:${AKIRA_PS4_CLOUD_LAUNCH}>)
 
 
 set(AKIRA_SERVICE_LIBRARIES

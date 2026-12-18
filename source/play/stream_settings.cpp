@@ -138,7 +138,6 @@ const StreamSettings::Video& StreamSettings::video(StreamProfile profile) const
         case StreamProfile::Remote: return remote();
         case StreamProfile::Vpn: return vpn();
         case StreamProfile::Local:
-        case StreamProfile::Cloud:
         default: return local();
     }
 }
@@ -207,7 +206,6 @@ int StreamSettings::fsrTarget(StreamProfile profile) const
         case StreamProfile::Local: return local().fsrTarget;
         case StreamProfile::Remote: return remote().fsrTarget;
         case StreamProfile::Vpn: return vpn().fsrTarget;
-        case StreamProfile::Cloud:
         default: return 0;
     }
 }
@@ -218,7 +216,6 @@ void StreamSettings::setFsrTarget(StreamProfile profile, int height)
         case StreamProfile::Local: local().fsrTarget = height; break;
         case StreamProfile::Remote: remote().fsrTarget = height; break;
         case StreamProfile::Vpn: vpn().fsrTarget = height; break;
-        case StreamProfile::Cloud:
         default: break;
     }
 }

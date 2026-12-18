@@ -44,26 +44,6 @@
     "body": "Taxa de bits de vídeo pedida pelo túnel WireGuard do Akira, em passos de 500 kbps. O console pode entregar menos.",
     "image": ""
   },
-  "settings/pscloudResolution": {
-    "title": "Resolução da nuvem PS5",
-    "body": "Resolução pedida ao streaming na nuvem do PS5. A opção 1080p FSR pede 720p e amplia para exibir.",
-    "image": ""
-  },
-  "settings/pscloudBitrate": {
-    "title": "Taxa de bits da nuvem PS5",
-    "body": "Taxa de bits de vídeo pedida ao streaming na nuvem do PS5, em passos de 500 kbps. O serviço pode entregar menos.",
-    "image": ""
-  },
-  "settings/psnowResolution": {
-    "title": "Resolução do PS Now",
-    "body": "Resolução pedida ao streaming do PS Now. A opção 1080p FSR pede 720p e amplia para exibir.",
-    "image": ""
-  },
-  "settings/psnowBitrate": {
-    "title": "Taxa de bits do PS Now",
-    "body": "Taxa de bits de vídeo pedida ao streaming do PS Now, em passos de 500 kbps. O serviço pode entregar menos.",
-    "image": ""
-  },
   "settings/enableDithering": {
     "title": "Dithering",
     "body": "Adiciona um ruído sutil para reduzir as faixas de cor visíveis em gradientes.",

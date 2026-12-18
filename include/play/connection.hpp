@@ -22,10 +22,6 @@ namespace akira::consoles {
 class Host;
 }
 
-namespace akira::cloud {
-class CloudLaunch;
-}
-
 namespace akira::play {
 
 class ChiakiCore;
@@ -47,7 +43,6 @@ public:
     virtual ~ConnectionListener() = default;
 
     virtual void onConnectProgress(const libchiaking::play::ConnectProgress& progress) = 0;
-    virtual void onLaunchProgress(const libchiaking::play::LaunchProgress& progress) = 0;
     virtual void onPlaying() = 0;
     virtual void onEnded(const libchiaking::play::Outcome& outcome) = 0;
     virtual void onRefused(const libchiaking::play::StartRefusal& refusal) = 0;
@@ -113,7 +108,6 @@ private:
     void on_state(libchiaking::play::SessionState state) override;
     void on_ended(const libchiaking::play::Outcome& outcome) override;
     void on_connect_progress(const libchiaking::play::ConnectProgress& progress) override;
-    void on_launch_progress(const libchiaking::play::LaunchProgress& progress) override;
     void on_login_pin_needed(bool previousWasWrong) override;
     void on_seat_passcode_needed(libchiaking::controllers::SeatNumber seat, bool retry) override;
     void on_seat_joined(libchiaking::controllers::SeatNumber seat, libchiaking::controllers::SeatLight light) override;

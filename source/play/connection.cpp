@@ -6,7 +6,6 @@
 #include <ranges>
 #include <utility>
 
-#include "cloud/cloud_launch.hpp"
 #include "play/chiaki_core.hpp"
 #include "consoles/host.hpp"
 #include "accounts/account_settings.hpp"
@@ -389,11 +388,6 @@ void Connection::on_ended(const play::Outcome& outcome)
 void Connection::on_connect_progress(const play::ConnectProgress& progress)
 {
     post([progress](Connection&, ConnectionListener& to) { to.onConnectProgress(progress); });
-}
-
-void Connection::on_launch_progress(const play::LaunchProgress& progress)
-{
-    post([progress](Connection&, ConnectionListener& to) { to.onLaunchProgress(progress); });
 }
 
 void Connection::on_login_pin_needed(bool previousWasWrong)

@@ -81,8 +81,6 @@ ARISA_TEST_MODELS   = $(CURDIR)/source/log/log.cpp \
                       $(CURDIR)/source/log/core_log.cpp \
                       $(CURDIR)/source/settings/developer_settings.cpp \
                       $(CURDIR)/source/settings/config_listing.cpp \
-                      $(CURDIR)/source/cloud/cloud_settings.cpp \
-                      $(CURDIR)/source/cloud/saved_datacenters.cpp \
                       $(CURDIR)/source/network/network_settings.cpp \
                       $(CURDIR)/source/network/custom_dns.cpp \
                       $(CURDIR)/source/network/dns_client.cpp \
@@ -99,18 +97,6 @@ ARISA_TEST_MODELS   = $(CURDIR)/source/log/log.cpp \
                       $(CURDIR)/source/consoles/recent_play.cpp \
                       $(CURDIR)/source/trophies/title_listing.cpp \
                       $(CURDIR)/source/trophies/trophy_listing.cpp \
-                      $(CURDIR)/source/cloud/models.cpp \
-                      $(CURDIR)/source/cloud/library_listing.cpp \
-                      $(CURDIR)/source/cloud/library_status.cpp \
-                      $(CURDIR)/source/cloud/fetch_progress.cpp \
-                      $(CURDIR)/source/cloud/game_actions.cpp \
-                      $(CURDIR)/source/cloud/launch_checks.cpp \
-                      $(CURDIR)/source/cloud/title_refresh_cooldown.cpp \
-                      $(CURDIR)/source/cloud/cloud_shortcuts.cpp \
-                      $(CURDIR)/source/cloud/release_notice.cpp \
-                      $(CURDIR)/source/cloud/game_badges.cpp \
-                      $(CURDIR)/source/cloud/game_facts.cpp \
-                      $(CURDIR)/source/cloud/launch_report.cpp \
                       $(CORE_DIR)/src/core/trophies/model/ids.cpp \
                       $(CORE_DIR)/src/core/utils/text/ascii.cpp \
                       $(CORE_DIR)/src/core/catalog/model/details/content_url.cpp \
@@ -143,7 +129,6 @@ ARISA_TEST_SCREENS  = $(CURDIR)/source/consoles/ui/console_shelf.cpp \
                       $(CURDIR)/source/consoles/ui/recent_shelf.cpp \
                       $(CURDIR)/source/consoles/ui/recent_rail.cpp \
                       $(wildcard $(CURDIR)/source/trophies/ui/*.cpp) \
-                      $(wildcard $(CURDIR)/source/cloud/ui/*.cpp) \
                       $(CURDIR)/source/app/arisa/artwork.cpp \
                       $(CURDIR)/source/app/arisa/hero_figure.cpp \
                       $(CURDIR)/source/app/arisa/art_session.cpp \
@@ -175,9 +160,6 @@ NRO_FILE      = $(ARISA_NRO_FILE)
 ELF_FILE      = build/$(ARISA_BUILD_NAME)/akira.elf
 FTP_PORT     ?= 5000
 MUTE_CHIAKI  ?= false
-CLOUD ?= false
-PS5_CLOUD_LAUNCH ?= false
-PS4_CLOUD_LAUNCH ?= false
 SWITCH_IP    ?=
 BUILD_CHANNEL      ?= dev
 VERSION_PRERELEASE ?=
@@ -207,20 +189,6 @@ TEST_BIN     := $(CURDIR)/build/tests/$(PLATFORM)/psn_tests
 TEST_SRC     := $(wildcard $(CURDIR)/tests/*.cpp) \
                 $(wildcard $(CURDIR)/tests/$(PLATFORM)/*.cpp) \
                 $(CURDIR)/source/app/strings.cpp \
-                $(CURDIR)/source/cloud/models.cpp \
-                $(CURDIR)/source/cloud/library_listing.cpp \
-                $(CURDIR)/source/cloud/game_actions.cpp \
-                $(CURDIR)/source/cloud/launch_checks.cpp \
-                $(CURDIR)/source/cloud/library_status.cpp \
-                $(CURDIR)/source/cloud/catalog_rows.cpp \
-                $(CURDIR)/source/cloud/cloud_shortcuts.cpp \
-                $(CURDIR)/source/cloud/game_badges.cpp \
-                $(CURDIR)/source/cloud/game_facts.cpp \
-                $(CURDIR)/source/cloud/release_notice.cpp \
-                $(CURDIR)/source/cloud/title_refresh_cooldown.cpp \
-                $(CURDIR)/source/cloud/start_steps.cpp \
-                $(CURDIR)/source/cloud/launch_report.cpp \
-                $(CURDIR)/source/cloud/fetch_progress.cpp \
                 $(CURDIR)/source/consoles/pair_crypto.cpp \
                 $(CURDIR)/source/consoles/console_address.cpp \
                 $(CURDIR)/source/consoles/console_entry.cpp \
@@ -273,8 +241,6 @@ TEST_SRC     := $(wildcard $(CURDIR)/tests/*.cpp) \
                 $(CURDIR)/source/settings/help_catalog.cpp \
                 $(CURDIR)/source/settings/release_notes.cpp \
                 $(CURDIR)/source/play/controller_settings.cpp \
-                $(CURDIR)/source/cloud/cloud_settings.cpp \
-                $(CURDIR)/source/cloud/saved_datacenters.cpp \
                 $(CURDIR)/source/network/network_settings.cpp \
                 $(CURDIR)/source/network/custom_dns.cpp \
                 $(CURDIR)/source/network/sony_gate.cpp \
@@ -367,9 +333,6 @@ help:
 	@echo "  FTP_PORT       sys-ftpd port for 'make crash' (default 5000)"
 	@echo "  LOG            Local crash report path for 'make crash'"
 	@echo "  MUTE_CHIAKI    Set to 'true' to mute chiaki library logs"
-	@echo "  CLOUD          Set to 'true' to build cloud streaming; left out by default"
-	@echo "  PS5_CLOUD_LAUNCH  Set to 'true' to allow PS Cloud launches with CLOUD=true; refused by default"
-	@echo "  PS4_CLOUD_LAUNCH  Set to 'true' to allow PS Now launches with CLOUD=true; refused by default"
 	@echo "  BUILD_CHANNEL  Version channel stamped into the build (default dev)"
 	@echo "  VERSION_PRERELEASE  Prerelease suffix stamped into the build"
 	@echo ""
@@ -430,9 +393,9 @@ ARISA_TEST_OBJ      = $(ARISA_TEST_DIR)/obj
 ARISA_TEST_GEN      = $(ARISA_TEST_DIR)/generated
 ARISA_TEST_INCLUDES = -I"$(CURDIR)/include" -I"$(CORE_DIR)/include" -I"$(CORE_DIR)" -I"$(ARISA_TEST_GEN)" \
                       -I"$(CURDIR)/library/tomlplusplus/include" -I"$(JSONC_PREFIX)/include" -I"$(SIMDUTF_PREFIX)/include"
-ARISA_MODEL_FLAGS   = -std=c++23 -O0 -g -DAKIRA_CLOUD=1 -DAKIRA_PLATFORM_OUNCE=$(if $(filter ounce,$(PLATFORM)),1,0) -DAKIRA_MUTE_CORE_LOGS=0 -DTOML_EXCEPTIONS=0 \
+ARISA_MODEL_FLAGS   = -std=c++23 -O0 -g -DAKIRA_PLATFORM_OUNCE=$(if $(filter ounce,$(PLATFORM)),1,0) -DAKIRA_MUTE_CORE_LOGS=0 -DTOML_EXCEPTIONS=0 \
                       $(ARISA_TEST_INCLUDES) -I"$(CURDIR)/library/qrcodegen"
-ARISA_SCREEN_FLAGS  = -std=c++23 -O0 -g -fno-rtti -DAKIRA_CLOUD=1 -DAKIRA_PLATFORM_OUNCE=$(if $(filter ounce,$(PLATFORM)),1,0) -DAKIRA_MUTE_CORE_LOGS=0 -DTOML_EXCEPTIONS=0 \
+ARISA_SCREEN_FLAGS  = -std=c++23 -O0 -g -fno-rtti -DAKIRA_PLATFORM_OUNCE=$(if $(filter ounce,$(PLATFORM)),1,0) -DAKIRA_MUTE_CORE_LOGS=0 -DTOML_EXCEPTIONS=0 \
                       -DAKIRA_RESOURCES_DIR=\"$(CURDIR)/resources\" -DARISA_ASSETS_DIR=\"$(ARISA_HOST_PREFIX)/share/arisa/assets\" \
                       -DAKIRA_SHOTS_DIR=\"$(CURDIR)/work/shots\" -I"$(CURDIR)/tests" -I"$(ARISA_HOST_PREFIX)/include" \
                       $(ARISA_TEST_INCLUDES) -isystem "$(ARISA_TEST_STB)"
@@ -530,9 +493,6 @@ build: platform docker-image arisa-library
 		-e AKIRA_SOURCE="$(CURDIR)" \
 		-e AKIRA_IMAGE="$(DOCKER_IMAGE)" \
 		-e MUTE_CHIAKI="$(MUTE_CHIAKI)" \
-		-e CLOUD="$(CLOUD)" \
-		-e PS5_CLOUD_LAUNCH="$(PS5_CLOUD_LAUNCH)" \
-		-e PS4_CLOUD_LAUNCH="$(PS4_CLOUD_LAUNCH)" \
 		-e BUILD_CHANNEL="$(BUILD_CHANNEL)" \
 		-e VERSION_PRERELEASE="$(VERSION_PRERELEASE)" \
 		$(DOCKER_IMAGE) \

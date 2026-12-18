@@ -128,7 +128,6 @@ void PictureProfile::applyTo(StreamSettings& settings) const
             settings.setVpnVideoBitrate(chosenBitrate);
             break;
         case StreamProfile::Local:
-        case StreamProfile::Cloud:
             settings.setLocalVideoResolution(chosenResolution);
             settings.setLocalFsrEnabled(upscaling());
             settings.setLocalVideoFps(chosenFps);

@@ -44,26 +44,6 @@
     "body": "通过 Akira WireGuard 隧道请求的视频码率，以 500 kbps 为步进。主机实际提供的码率可能更低。",
     "image": ""
   },
-  "settings/pscloudResolution": {
-    "title": "PS5 云串流分辨率",
-    "body": "向 PS5 云串流请求的分辨率。1080p FSR 选项会请求 720p，再放大后显示。",
-    "image": ""
-  },
-  "settings/pscloudBitrate": {
-    "title": "PS5 云串流码率",
-    "body": "向 PS5 云串流请求的视频码率，以 500 kbps 为步进。服务实际提供的码率可能更低。",
-    "image": ""
-  },
-  "settings/psnowResolution": {
-    "title": "PS Now 分辨率",
-    "body": "向 PS Now 云串流请求的分辨率。1080p FSR 选项会请求 720p，再放大后显示。",
-    "image": ""
-  },
-  "settings/psnowBitrate": {
-    "title": "PS Now 码率",
-    "body": "向 PS Now 云串流请求的视频码率，以 500 kbps 为步进。服务实际提供的码率可能更低。",
-    "image": ""
-  },
   "settings/enableDithering": {
     "title": "抖动",
     "body": "添加细微噪点，减少渐变中可见的色带。",

@@ -9,7 +9,6 @@
 
 #include "accounts/profile.hpp"
 #include "accounts/sign_in_store.hpp"
-#include "cloud/models.hpp"
 #include "settings/section.hpp"
 
 namespace akira::settings {
@@ -68,15 +67,9 @@ public:
     std::string psnAccountId() const;
     void setPsnAccountId(const std::string& id);
 
-    const std::vector<cloud::Game>& cloudShortcuts() const;
-    void setCloudShortcuts(std::vector<cloud::Game> shortcuts);
-
     SignInStore& signIns() { return signInStore; }
 
 private:
-    static std::vector<cloud::Game> readShortcuts(const toml::array* rows);
-    static toml::array shortcutRows(const std::vector<cloud::Game>& shortcuts);
-
     void read(const toml::table& config);
 
     settings::SettingsStore& store;

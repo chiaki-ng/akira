@@ -23,10 +23,6 @@ SessionEnding::Verdict SessionEnding::verdict() const
         return Verdict::Unpaired;
     if (stopped())
         return Verdict::Stopped;
-    if (situation.cloudScreen)
-        return Verdict::CloudFailure;
-    if (outcome.launch_refused() && situation.cloudLaunch)
-        return Verdict::LaunchRefused;
     return Verdict::Failed;
 }
 

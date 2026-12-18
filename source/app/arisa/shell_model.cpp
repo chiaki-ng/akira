@@ -65,18 +65,17 @@ void ShellModel::show(Page page)
 {
     state.update([page](View& view) {
         view.settings = false;
-        if ((page == Page::Cloud && !view.cloudOffered) || (page == Page::Trophies && !view.trophiesOffered))
+        if (page == Page::Trophies && !view.trophiesOffered)
             return;
         view.page = page;
     });
 }
 
-void ShellModel::offer(bool cloud, bool trophies)
+void ShellModel::offer(bool trophies)
 {
-    state.update([cloud, trophies](View& view) {
-        view.cloudOffered = cloud;
+    state.update([trophies](View& view) {
         view.trophiesOffered = trophies;
-        if ((view.page == Page::Cloud && !cloud) || (view.page == Page::Trophies && !trophies))
+        if (view.page == Page::Trophies && !trophies)
             view.page = Page::Consoles;
     });
 }

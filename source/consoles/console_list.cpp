@@ -95,7 +95,7 @@ bool ConsoleList::linkable(const ConsoleFacts& facts)
 
 bool ConsoleList::homePs4(const ConsoleFacts& facts)
 {
-    return linkable(facts) && !facts.cloud && !facts.ps5;
+    return linkable(facts) && !facts.ps5;
 }
 
 bool ConsoleList::soleHomePs4(const ConsoleFacts& facts) const

@@ -50,9 +50,6 @@
 #include "app/version.hpp"
 #include "consoles/ui/console_grid.hpp"
 #include "trophies/ui/trophies_screen.hpp"
-#if AKIRA_CLOUD
-#include "cloud/ui/cloud_screen.hpp"
-#endif
 #include "play/ui/connecting_screen.hpp"
 #include "settings/ui/settings_screen.hpp"
 #include "util/text_format.hpp"
@@ -220,7 +217,6 @@ auto ShellScreen::pageTitle(ShellModel::Page shown) const -> std::string
 {
     switch (shown)
     {
-        case ShellModel::Page::Cloud: return strings->text("akira/cloud/card_title");
         case ShellModel::Page::Trophies: return strings->text("akira/tabs/trophies");
         case ShellModel::Page::Consoles: break;
     }
@@ -229,10 +225,6 @@ auto ShellScreen::pageTitle(ShellModel::Page shown) const -> std::string
 
 auto ShellScreen::pageContent(ShellModel::Page shown) const -> composition::Element
 {
-#if AKIRA_CLOUD
-    if (shown == ShellModel::Page::Cloud && parts->cloud)
-        return composition::Element(cloud::ui::CloudScreen(*parts->cloud, *strings)).id(composition::ElementKey{ "shell.cloud" });
-#endif
     if (shown == ShellModel::Page::Trophies && parts->trophies)
         return composition::Element(trophies::ui::TrophiesScreen(*parts->trophies, *strings))
             .id(composition::ElementKey{ "shell.trophies" });
@@ -336,8 +328,8 @@ auto ShellScreen::endingCard(const ShellModel::Ending& shown, composition::Names
     if (shown.reconnect)
     {
         choices.push_back(Confirmation::Choice{
-            .label = strings->text(shown.retry ? "akira/cloud/start_back" : "akira/stream/no"), .chosen = dismiss, .key = "ending.no" });
-        choices.push_back(Confirmation::Choice{ .label = strings->text(shown.retry ? "akira/cloud/start_retry" : "akira/stream/yes"),
+            .label = strings->text("akira/stream/no"), .chosen = dismiss, .key = "ending.no" });
+        choices.push_back(Confirmation::Choice{ .label = strings->text("akira/stream/yes"),
             .chosen = [held, stream] {
                 held->dismissEnding();
                 stream->reconnect();

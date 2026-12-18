@@ -45,5 +45,5 @@ TEST(help_catalog_has_every_row_the_arisa_settings_show)
             std::printf("      missing help for %.*s\n", static_cast<int>(row.size()), row.data());
         CHECK(!help.body(row).empty());
     }
-    CHECK(help.size() >= 65);
+    CHECK(help.size() >= 61);
 }

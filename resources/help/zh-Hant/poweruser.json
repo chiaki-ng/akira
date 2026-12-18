@@ -26,7 +26,7 @@
   },
   "settings/autoReconnect": {
     "title": "自動重連",
-    "body": "Akira 重新獲得焦點時，詢問是否重連已斷開的直接遙控遊玩會話。雲端串流會話不適用。",
+    "body": "Akira 重新獲得焦點時，詢問是否重連已斷開的直接遙控遊玩會話。",
     "image": ""
   },
   "settings/hideAccountName": {

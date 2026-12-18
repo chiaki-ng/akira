@@ -26,7 +26,7 @@
   },
   "settings/autoReconnect": {
     "title": "Reconexão automática",
-    "body": "Oferece reconectar uma sessão direta de Jogo Remoto que caiu quando o Akira volta ao foco. Sessões na nuvem ficam de fora.",
+    "body": "Oferece reconectar uma sessão direta de Jogo Remoto que caiu quando o Akira volta ao foco.",
     "image": ""
   },
   "settings/hideAccountName": {

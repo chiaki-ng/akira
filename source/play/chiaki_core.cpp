@@ -1,7 +1,6 @@
 #include "play/chiaki_core.hpp"
 #include "log/log.hpp"
 #include "accounts/account_settings.hpp"
-#include "cloud/cloud_settings.hpp"
 #include "consoles/console_settings.hpp"
 #include "settings/developer_settings.hpp"
 #include "settings/settings_store.hpp"
@@ -47,15 +46,12 @@ ChiakiCore::ChiakiCore(Settings settings, app::UiDispatcher& dispatcher, std::fu
           .diagnostics = &coreLog,
       })),
       recordStore((app::CrashReport::stage("core records"), recordRoot)),
-      datacenters((app::CrashReport::stage("core datacenters"), settings.cloud.datacenters()), settings.store),
       chiakiNg((app::CrashReport::stage("core open"), libchiaking::ChiakiNg::open(
           factory, libchiaking::ChiakiNg::Stores{settings.accounts.signIns(), settings.consoles.pairings(), datacenters, nullptr,
                                                  recordStore})))
 {
     app::CrashReport::stage("core ready");
     settings.developer.setCoreLog(&coreLog);
-    app::CrashReport::stage("core duid");
-    settings.cloud.ensureDuid(random());
     app::CrashReport::stage("core remember saved");
     rememberSaved();
 }
@@ -109,6 +105,18 @@ void ChiakiCore::rememberSaved()
     psnAccounts.emplace(*chiakiNg, settings.accounts, threadingProvider, steadyClock, random(), dispatcher);
     if (signInRenewed)
         psnAccounts->setRenewedObserver(signInRenewed);
+}
+
+auto ChiakiCore::UnkeptDatacenters::load(libchiaking::catalog::ServiceGeneration)
+    -> libchiaking::Expected<std::vector<libchiaking::play::DatacenterMeasurement>, Error>
+{
+    return std::vector<libchiaking::play::DatacenterMeasurement>{};
+}
+
+auto ChiakiCore::UnkeptDatacenters::save(libchiaking::catalog::ServiceGeneration,
+    std::span<const libchiaking::play::DatacenterMeasurement>) -> libchiaking::Expected<void, Error>
+{
+    return {};
 }
 
 }

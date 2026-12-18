@@ -83,9 +83,7 @@ auto AccountSection::card(const AccountModel::View& view) const -> composition::
 {
     const AccountDesk::Summary shown = view.summary.value_or(AccountDesk::Summary{});
     const std::string name = shown.name.empty() ? strings->text("akira/settings/no_active_profile") : shown.name;
-    std::string status = strings->text(kindKey(shown.kind));
-    if (!shown.cloudKey.empty())
-        status += "  ·  " + strings->text(shown.cloudKey);
+    const std::string status = strings->text(kindKey(shown.kind));
     std::vector<composition::Element> lines;
     std::vector<composition::Element> title;
     title.push_back(components::Text(name).font(theme::Font::title3).font_weight(theme::Font::Weight::semibold).line_limit(1));

@@ -61,12 +61,12 @@ TEST(sony_dns_rejects_malformed_or_unrelated_responses)
 TEST(sony_dns_warns_if_any_domain_fails_on_either_server)
 {
     akira::network::DnsServerStatus status{"207.246.121.77",
-        {DnsVerdict::Blocked, DnsVerdict::Inconclusive, DnsVerdict::Reachable}};
+        {DnsVerdict::Blocked, DnsVerdict::Inconclusive}};
     CHECK(status.hasSonyFailure());
     CHECK_EQ(status.failedCount(), 2);
     akira::network::SonyDnsReport report{{status}};
     CHECK(report.failed());
-    status.domains = {DnsVerdict::Reachable, DnsVerdict::Reachable, DnsVerdict::Reachable};
+    status.domains = {DnsVerdict::Reachable, DnsVerdict::Reachable};
     CHECK(!status.hasSonyFailure());
     CHECK(!akira::network::SonyDnsReport{{status}}.failed());
     status.domains[1] = DnsVerdict::Inconclusive;
@@ -87,12 +87,12 @@ TEST(sony_dns_failure_prefers_a_blocked_answer_over_a_timeout)
 {
     akira::network::SonyDnsReport report;
     report.servers.push_back({ .address = "1.1.1.1",
-        .domains = { DnsVerdict::Reachable, DnsVerdict::Inconclusive, DnsVerdict::Reachable } });
+        .domains = { DnsVerdict::Reachable, DnsVerdict::Inconclusive } });
     report.servers.push_back({ .address = "9.9.9.9",
-        .domains = { DnsVerdict::Reachable, DnsVerdict::Reachable, DnsVerdict::Blocked } });
+        .domains = { DnsVerdict::Reachable, DnsVerdict::Blocked } });
     const auto failure = akira::network::SonyDnsFailure::first(report);
     REQUIRE(failure.has_value());
-    CHECK(failure->domain() == std::string("psnow.playstation.com"));
+    CHECK(failure->domain() == std::string("m.np.playstation.com"));
     CHECK(failure->server() == std::string("9.9.9.9"));
 }
 
@@ -100,7 +100,7 @@ TEST(sony_dns_failure_falls_back_to_the_first_timeout)
 {
     akira::network::SonyDnsReport report;
     report.servers.push_back({ .address = "8.8.8.8",
-        .domains = { DnsVerdict::Inconclusive, DnsVerdict::Reachable, DnsVerdict::Reachable } });
+        .domains = { DnsVerdict::Inconclusive, DnsVerdict::Reachable } });
     const auto failure = akira::network::SonyDnsFailure::first(report);
     REQUIRE(failure.has_value());
     CHECK(failure->domain() == std::string("auth.api.sonyentertainmentnetwork.com"));
@@ -111,7 +111,7 @@ TEST(sony_dns_failure_is_empty_when_every_answer_is_reachable)
 {
     akira::network::SonyDnsReport report;
     report.servers.push_back({ .address = "8.8.8.8",
-        .domains = { DnsVerdict::Reachable, DnsVerdict::Reachable, DnsVerdict::Reachable } });
+        .domains = { DnsVerdict::Reachable, DnsVerdict::Reachable } });
     CHECK(!akira::network::SonyDnsFailure::first(report).has_value());
     CHECK(!akira::network::SonyDnsFailure::first(akira::network::SonyDnsReport{}).has_value());
 }

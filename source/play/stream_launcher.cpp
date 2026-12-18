@@ -47,38 +47,23 @@ void StreamLauncher::applyPadProfile()
     session.setRumbleCeiling(padProfile.ceiling);
 }
 
-auto StreamLauncher::open(consoles::Host& host, std::shared_ptr<consoles::Host> owner,
-    std::weak_ptr<ConnectionListener> listener, libchiaking::play::ConsoleHandover handover,
+auto StreamLauncher::open(consoles::Host& host, std::weak_ptr<ConnectionListener> listener, libchiaking::play::ConsoleHandover handover,
     const std::string& context) -> std::expected<std::shared_ptr<Connection>, Failure>
 {
-    namespace play = libchiaking::play;
-
     auto* signedIn = core.accounts();
     auto player = signedIn ? signedIn->activeUser() : nullptr;
     const auto& console = host.getConsole();
     Connection::Starter starter;
     Picture picture;
-    if (const auto* launch = host.cloudLaunch()) {
-        auto chosen = preferences.forCloud(*launch);
-        if (!chosen)
-            return std::unexpected(Failure::NoPreferences);
-        picture = pictureOf(chosen->picture.on_cloud(launch->service()));
-        starter = [owner = std::move(owner), launch, chosen = *chosen, &core = core](
-                      libchiaking::media::MediaSink& sink, play::SessionEvents& events,
-                      const libchiaking::platform::StopToken&) -> Connection::Started {
-            return launch->start(core, chosen, sink, events);
-        };
-    } else {
-        if (!player || !console)
-            return std::unexpected(Failure::NotRegistered);
-        auto chosen = preferences.forConsole(host);
-        if (!chosen)
-            return std::unexpected(Failure::NoPreferences);
-        chosen->handover = handover;
-        picture = pictureOf(chosen->picture.on_console(console->generation()));
-        starter = Connection::consoleStarter(console, player, *chosen,
-            host.isRemote() ? libchiaking::consoles::Route::internet : libchiaking::consoles::Route::home);
-    }
+    if (!player || !console)
+        return std::unexpected(Failure::NotRegistered);
+    auto chosen = preferences.forConsole(host);
+    if (!chosen)
+        return std::unexpected(Failure::NoPreferences);
+    chosen->handover = handover;
+    picture = pictureOf(chosen->picture.on_console(console->generation()));
+    starter = Connection::consoleStarter(console, player, *chosen,
+        host.isRemote() ? libchiaking::consoles::Route::internet : libchiaking::consoles::Route::home);
 
     log::info("StreamView: requesting {}x{} at {} fps, {} kbps, {}", picture.width, picture.height, picture.fps,
         picture.bitrate, picture.hevc ? "HEVC" : "H.264");

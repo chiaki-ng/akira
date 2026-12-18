@@ -4,7 +4,7 @@
   "settings/portGuessing":      { "title": "Port guessing", "body": "Probe extra ports to improve NAT traversal on strict networks.", "image": "" },
   "settings/portGuessingCount": { "title": "Port guess count", "body": "How many candidate ports to probe.", "image": "" },
   "settings/portGuessingSocks": { "title": "Probe socket count", "body": "How many sockets to open while probing.", "image": "" },
-  "settings/autoReconnect":     { "title": "Auto reconnect", "body": "Offer to reconnect a dropped direct Remote Play session when Akira regains focus. Cloud sessions are excluded.", "image": "" },
+  "settings/autoReconnect":     { "title": "Auto reconnect", "body": "Offer to reconnect a dropped direct Remote Play session when Akira regains focus.", "image": "" },
   "settings/hideAccountName":   { "title": "Hide account name", "body": "Mask PSN account names and identifiers throughout Akira to make screenshots safer to share.", "image": "" },
   "settings/runBenchmark":      { "title": "Run benchmark", "body": "Measure GHASH cryptographic throughput on this Switch.", "image": "" },
   "settings/flushTrophyCache":  { "title": "Flush trophy cache", "body": "Delete cached trophy summaries, lists, and details. Akira fetches them again when needed.", "image": "" }

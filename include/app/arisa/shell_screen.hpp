@@ -25,10 +25,6 @@ namespace akira::trophies::ui {
 class TrophyModel;
 }
 
-namespace akira::cloud::ui {
-class CloudModel;
-}
-
 namespace akira::consoles::ui {
 class RecentShelf;
 }
@@ -45,7 +41,6 @@ public:
         const ArtSession* art = nullptr;
         consoles::ui::RecentShelf* recent = nullptr;
         trophies::ui::TrophyModel* trophies = nullptr;
-        cloud::ui::CloudModel* cloud = nullptr;
     };
 
     static constexpr float pageLeading = 112.0F;

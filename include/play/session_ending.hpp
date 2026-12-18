@@ -6,14 +6,12 @@ namespace akira::play {
 
 class SessionEnding {
 public:
-    enum class Verdict { Reconnect, Unpaired, Stopped, CloudFailure, LaunchRefused, Failed };
+    enum class Verdict { Reconnect, Unpaired, Stopped, Failed };
 
     struct Situation {
         bool loginPinEntered = false;
         bool duringConnect = false;
         bool consoleAwake = false;
-        bool cloudScreen = false;
-        bool cloudLaunch = false;
         bool primaryPs4 = false;
     };
 

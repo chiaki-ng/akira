@@ -17,9 +17,7 @@
 #include "app/background_work.hpp"
 #include "app/services.hpp"
 #include "app/ui_window.hpp"
-#include "cloud/cloud_launch.hpp"
 #include "consoles/ui/console_starter.hpp"
-#include "cloud/launch_report.hpp"
 #include "log/log.hpp"
 #include "log/log_tail.hpp"
 #include "play/connect_flow.hpp"
@@ -65,11 +63,9 @@ public:
         play::ui::Couch* model = nullptr;
     };
 
-    using CloudRetry = std::function<void(const cloud::CloudLaunch&)>;
 
     StreamDriver(Services& services, StreamStage& stage, Window& window, ShellModel& model, Notifier& notifier, settings::ui::ControlOptions& controlOptions, settings::ui::PictureOptions& picture,
-        settings::ui::SoundOptions& sound, play::ui::Mapping& mapping, Couch couch, std::function<void()> ended,
-        CloudRetry retryCloud);
+        settings::ui::SoundOptions& sound, play::ui::Mapping& mapping, Couch couch, std::function<void()> ended);
     ~StreamDriver() override;
 
     StreamDriver(const StreamDriver&) = delete;
@@ -79,7 +75,6 @@ public:
     void start(consoles::Host& host) override;
     void prepare(const consoles::Host& target, std::string activity) override;
     bool prepared(const consoles::Host& target) const override;
-    void startCloud(std::shared_ptr<consoles::Host> host);
     void tick();
     void padArrived(play::PadId pad);
     auto active() const -> bool { return connection != nullptr; }
@@ -99,7 +94,6 @@ public:
     void cancelLoginPin() override;
 
     void onConnectProgress(const libchiaking::play::ConnectProgress& progress) override;
-    void onLaunchProgress(const libchiaking::play::LaunchProgress& progress) override;
     void onPlaying() override;
     void onEnded(const libchiaking::play::Outcome& outcome) override;
     void onRefused(const libchiaking::play::StartRefusal& refusal) override;
@@ -148,7 +142,6 @@ private:
     auto savedHudPosition() const -> std::optional<play::TouchClaim::Fraction>;
     auto decoder() -> std::string;
     void sampleDiagnostics();
-    auto cloudBandwidth() -> std::optional<std::string>;
     static auto overlayMode(play::DiagnosticsAppearance::Level level) -> play::StatsOverlayMode;
     static auto tapped(play::DiagnosticsAppearance appearance, play::StatsHudPlacement::Tap tap)
         -> play::DiagnosticsAppearance;
@@ -157,9 +150,7 @@ private:
     void askRest();
     void finishLeave(bool rest);
     static auto failureKey(play::StreamLauncher::Failure failure) -> const char*;
-    auto launchProgress() const -> play::ui::ConnectingScreen::Progress;
-    auto cloudStopped(const play::SessionEnding& ending, const libchiaking::play::Outcome& outcome) const -> std::string;
-    void fail(const std::string& text, bool reconnect, bool retry = false);
+    void fail(const std::string& text, bool reconnect);
 
     Services& services;
     StreamStage& stage;
@@ -172,9 +163,6 @@ private:
     Couch couch;
     Notifier& notifier;
     std::function<void()> ended;
-    CloudRetry retryCloud;
-    cloud::LaunchReport launchReport;
-    std::optional<cloud::CloudLaunch> lastCloud;
     play::StatsHudPlacement hudPlacement;
     play::ui::StatsBoard statsBoard;
     Clock::time_point nextStatsSample{};
@@ -188,7 +176,6 @@ private:
     std::shared_ptr<play::Connection> connection;
     std::optional<BackgroundWork::Pause> backgroundPause;
     consoles::Host* host = nullptr;
-    std::shared_ptr<consoles::Host> owned;
     std::string lastConsole;
     std::optional<std::string> preparing;
     bool videoActive = false;

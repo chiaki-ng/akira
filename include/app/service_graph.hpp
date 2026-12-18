@@ -12,10 +12,6 @@
 #include "app/services.hpp"
 #include "app/ui_dispatcher.hpp"
 #include "app/ui_window.hpp"
-#include "cloud/cloud_settings.hpp"
-#if AKIRA_CLOUD
-#include "cloud/service.hpp"
-#endif
 #include "consoles/console_settings.hpp"
 #include "consoles/discovery_gate.hpp"
 #include "consoles/discovery_manager.hpp"
@@ -101,7 +97,6 @@ private:
     settings::DeveloperSettings developer_;
     play::StreamSettings stream;
     play::ControllerSettings controllers;
-    cloud::CloudSettings cloudSettings;
     network::NetworkSettings networkSettings;
     accounts::AccountSettings accountSettings;
     consoles::ConsoleSettings consoleSettings;
@@ -116,9 +111,6 @@ private:
     std::optional<network::WireGuardManager> wireGuard;
     std::optional<akira::art::Library> art;
     std::optional<trophies::TrophyManager> trophies;
-#if AKIRA_CLOUD
-    std::optional<cloud::Service> cloud;
-#endif
     std::unique_ptr<platform::PlatformFactory> factory;
     std::optional<consoles::DiscoveryManager> discovery;
     std::optional<play::StreamPreferences> preferences;

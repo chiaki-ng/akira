@@ -2,19 +2,16 @@
 
 namespace akira::play {
 
-StreamRecovery::LoginPinStep StreamRecovery::loginPin(bool cloud, bool previousWrong, const std::string& savedPin,
-                                                      bool connected)
+StreamRecovery::LoginPinStep StreamRecovery::loginPin(bool previousWrong, const std::string& savedPin, bool connected)
 {
-    if (cloud)
-        return LoginPinStep::Ignore;
     if (!previousWrong && !savedPin.empty() && connected)
         return LoginPinStep::SubmitSaved;
     return LoginPinStep::Ask;
 }
 
-bool StreamRecovery::watchesFocus(bool intentionalDisconnect, bool autoReconnect, bool sessionStarted, bool cloud)
+bool StreamRecovery::watchesFocus(bool intentionalDisconnect, bool autoReconnect, bool sessionStarted)
 {
-    return !intentionalDisconnect && autoReconnect && sessionStarted && !cloud;
+    return !intentionalDisconnect && autoReconnect && sessionStarted;
 }
 
 bool StreamRecovery::sessionAlive(std::optional<libchiaking::play::SessionState> state)

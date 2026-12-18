@@ -52,7 +52,6 @@
 #include "app/arisa/theme_packs.hpp"
 #include "app/app_settings.hpp"
 #include "app/notifier.hpp"
-#include "cloud/cloud_settings.hpp"
 #include "network/network_settings.hpp"
 #include "network/tunnel.hpp"
 #include "network/ui/tunnel_control.hpp"
@@ -327,7 +326,6 @@ public:
         , network(store, [](const std::vector<akira::network::Ipv4Address>&) {})
         , developer(store)
         , appSettings(store)
-        , cloudSettings(store)
         , picture(stream, store, false)
         , sound(stream, store)
         , controls(controllers, store)
@@ -340,16 +338,15 @@ public:
               .controllers = controllers,
               .network = network,
               .app = appSettings,
-              .cloud = cloudSettings,
               .maintenance = maintenance,
               .pads = pads,
               .capture = capture,
               .notifier = notifier,
-              .features = akira::settings::DeviceFeatures{ .selfUpdate = true, .statsExport = true, .cloud = true, .accounts = true,
+              .features = akira::settings::DeviceFeatures{ .selfUpdate = true, .statsExport = true, .accounts = true,
                   .configFile = std::filesystem::path(AKIRA_RESOURCES_DIR) / ".." / "tests" / "arisa" / "sample_akira.toml",
                   .buildInfoFile = std::filesystem::path(AKIRA_RESOURCES_DIR) / ".." / "tests" / "arisa" / "sample_build_info.txt",
                   .logFolder = root / "logs",
-                  .takionPs4 = { 9 }, .takionPs5 = { 20 }, .takionPs5Cloud = { 23 }, .takionPsNow = { 12 } },
+                  .takionPs4 = { 9 }, .takionPs5 = { 20 } },
           })
         , mapping(controllers, store, controls, capture)
         , tunnelControl(dispatcher, tunnel)
@@ -879,7 +876,6 @@ private:
     akira::network::NetworkSettings network;
     akira::settings::DeveloperSettings developer;
     akira::app::AppSettings appSettings;
-    akira::cloud::CloudSettings cloudSettings;
     akira::settings::ui::PictureOptions picture;
     akira::settings::ui::SoundOptions sound;
     akira::settings::ui::ControlOptions controls;
@@ -940,7 +936,7 @@ TEST(arisa_probe_rail_on_trophies)
             shots.uiScale = scale;
             shots.model.ready();
             shots.showHouse();
-            shots.model.offer(false, true);
+            shots.model.offer(true);
             REQUIRE(shots.start(shots.shell(), pack, appearance::ColorSchemePreference::dark, Shots::switch2Handheld,
                 provider::DisplayMode::handheld));
             shots.model.show(ShellModel::Page::Trophies);

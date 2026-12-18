@@ -44,26 +44,6 @@
     "body": "通過 Akira WireGuard 隧道請求的影片位元率，以 500 kbps 為步進。主機實際提供的位元率可能更低。",
     "image": ""
   },
-  "settings/pscloudResolution": {
-    "title": "PS5 雲端串流解像度",
-    "body": "向 PS5 雲端串流請求的解像度。1080p FSR 選項會請求 720p，再放大後顯示。",
-    "image": ""
-  },
-  "settings/pscloudBitrate": {
-    "title": "PS5 雲端串流位元率",
-    "body": "向 PS5 雲端串流請求的影片位元率，以 500 kbps 為步進。服務實際提供的位元率可能更低。",
-    "image": ""
-  },
-  "settings/psnowResolution": {
-    "title": "PS Now 解像度",
-    "body": "向 PS Now 雲端串流請求的解像度。1080p FSR 選項會請求 720p，再放大後顯示。",
-    "image": ""
-  },
-  "settings/psnowBitrate": {
-    "title": "PS Now 位元率",
-    "body": "向 PS Now 雲端串流請求的影片位元率，以 500 kbps 為步進。服務實際提供的位元率可能更低。",
-    "image": ""
-  },
   "settings/enableDithering": {
     "title": "抖動",
     "body": "新增細微噪點，減少漸變中可見的色帶。",

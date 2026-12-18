@@ -25,12 +25,11 @@ ServiceGraph::ServiceGraph(UiSeams seams)
     , developer_(store)
     , stream(store, fsr4k())
     , controllers(store)
-    , cloudSettings(store)
     , networkSettings(store, [this](const std::vector<network::Ipv4Address>& servers) { dns.configure(servers); })
     , accountSettings(store, [](bool legacy) { httpSetSonyBlocked(legacy); })
     , consoleSettings(store)
     , appSettings_(store)
-    , streamState(stream, cloudSettings, developer_)
+    , streamState(stream, developer_)
 {
     store.finishLoading();
 }
@@ -80,11 +79,7 @@ bool ServiceGraph::startCurl()
 
 std::function<void()> ServiceGraph::signInRenewed()
 {
-#if AKIRA_CLOUD
-    return [this] { cloud->refreshInBackground(); };
-#else
     return {};
-#endif
 }
 
 void ServiceGraph::startCore()
@@ -93,7 +88,6 @@ void ServiceGraph::startCore()
     core.emplace(play::ChiakiCore::Settings{
                      .store = store,
                      .developer = developer_,
-                     .cloud = cloudSettings,
                      .accounts = accountSettings,
                      .consoles = consoleSettings,
                  },
@@ -111,9 +105,6 @@ void ServiceGraph::startServices()
     wireGuard.emplace(developer_, *core);
     art.emplace(*http, seams.dispatcher);
     trophies.emplace(*http, *art, seams.dispatcher, *core);
-#if AKIRA_CLOUD
-    cloud.emplace(accountSettings, *http, seams.dispatcher, seams.strings, *core);
-#endif
     factory = platform::PlatformFactory::create(platform::PlatformServices{
         .stream = stream,
         .streamState = streamState,
@@ -128,7 +119,7 @@ void ServiceGraph::startServices()
     });
     discovery.emplace(*hosts, store, networkSettings, developer_, accountSettings, *wireGuard, seams.dispatcher,
         seams.window, *core);
-    preferences.emplace(stream, cloudSettings, networkSettings, developer_, *factory, *wireGuard);
+    preferences.emplace(stream, networkSettings, developer_, *factory, *wireGuard);
     session.emplace(*factory, streamState, controllers, developer_, seams.window, core->threading(), seams.audio);
     services_.emplace(Services{
         .dispatcher = seams.dispatcher,
@@ -138,7 +129,6 @@ void ServiceGraph::startServices()
         .developer = developer_,
         .stream = stream,
         .controllers = controllers,
-        .cloudSettings = cloudSettings,
         .networkSettings = networkSettings,
         .accounts = accountSettings,
         .consoleSettings = consoleSettings,
@@ -157,9 +147,6 @@ void ServiceGraph::startServices()
         .trophies = *trophies,
         .art = *art,
         .core = *core,
-#if AKIRA_CLOUD
-        .cloud = *cloud,
-#endif
     });
 }
 
@@ -241,9 +228,6 @@ void ServiceGraph::shutDown()
     preferences.reset();
     discovery.reset();
     factory.reset();
-#if AKIRA_CLOUD
-    cloud.reset();
-#endif
     trophies.reset();
     art.reset();
     wireGuard.reset();

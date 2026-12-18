@@ -17,11 +17,6 @@ class UiDispatcher;
 class UiWindow;
 }
 
-namespace akira::cloud {
-class CloudSettings;
-class Service;
-}
-
 namespace akira::consoles {
 class ConsoleSettings;
 class DiscoveryGate;
@@ -68,7 +63,6 @@ struct Services {
     settings::DeveloperSettings& developer;
     play::StreamSettings& stream;
     play::ControllerSettings& controllers;
-    cloud::CloudSettings& cloudSettings;
     network::NetworkSettings& networkSettings;
     accounts::AccountSettings& accounts;
     consoles::ConsoleSettings& consoleSettings;
@@ -87,9 +81,6 @@ struct Services {
     trophies::TrophyManager& trophies;
     akira::art::Library& art;
     play::ChiakiCore& core;
-#if AKIRA_CLOUD
-    cloud::Service& cloud;
-#endif
 };
 
 }

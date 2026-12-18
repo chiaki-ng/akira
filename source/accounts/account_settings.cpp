@@ -35,7 +35,6 @@ void AccountSettings::read(const toml::table& config)
             profile.avatarUrl = (*row)["avatar_url"].value<std::string>().value_or("");
             profile.trophiesEnabled = (*row)["trophies_enabled"].value<bool>().value_or(true);
             profile.legacy = (*row)["legacy"].value<bool>().value_or(false);
-            profile.cloudShortcuts = readShortcuts((*row)["cloud_shortcuts"].as_array());
 
             entries.push_back(profile);
             if (profile.id >= nextId)
@@ -63,7 +62,6 @@ void AccountSettings::write(toml::table& config) const
         if (!p.avatarUrl.empty()) row.insert("avatar_url", p.avatarUrl);
         if (!p.trophiesEnabled) row.insert("trophies_enabled", false);
         if (p.legacy) row.insert("legacy", true);
-        if (!p.cloudShortcuts.empty()) row.insert("cloud_shortcuts", shortcutRows(p.cloudShortcuts));
         rows.push_back(std::move(row));
     }
     if (!rows.empty())
@@ -129,8 +127,8 @@ void AccountSettings::logProfileCensus(const char* stage) const
 {
     log::info("Profile census [{}]: active={} count={}", stage, activeId, entries.size());
     for (const Profile& p : entries) {
-        log::info("  profile id={} label='{}' legacy={} account={} shortcuts={}",
-            p.id, p.label(), p.legacy, !p.accountId.empty(), p.cloudShortcuts.size());
+        log::info("  profile id={} label='{}' legacy={} account={}",
+            p.id, p.label(), p.legacy, !p.accountId.empty());
     }
 }
 
@@ -235,76 +233,6 @@ std::string AccountSettings::psnAccountId() const
 void AccountSettings::setPsnAccountId(const std::string& id)
 {
     ensureActiveProfile()->accountId = id;
-}
-
-const std::vector<cloud::Game>& AccountSettings::cloudShortcuts() const
-{
-    static const std::vector<cloud::Game> none;
-    const Profile* p = activeProfile();
-    return p ? p->cloudShortcuts : none;
-}
-
-void AccountSettings::setCloudShortcuts(std::vector<cloud::Game> shortcuts)
-{
-    ensureActiveProfile()->cloudShortcuts = std::move(shortcuts);
-}
-
-std::vector<cloud::Game> AccountSettings::readShortcuts(const toml::array* rows)
-{
-    std::vector<cloud::Game> out;
-    if (!rows)
-        return out;
-
-    for (const auto& node : *rows) {
-        const auto* t = node.as_table();
-        if (!t) continue;
-
-        cloud::Game g;
-        g.productId = (*t)["product_id"].value<std::string>().value_or("");
-        g.name = (*t)["name"].value<std::string>().value_or("");
-        if (g.productId.empty() || g.name.empty()) continue;
-
-        g.imageUrl = (*t)["image_url"].value<std::string>().value_or("");
-        g.landscapeImageUrl = (*t)["landscape_image_url"].value<std::string>().value_or("");
-        g.conceptId = (*t)["concept_id"].value<std::string>().value_or("");
-        g.category = (*t)["category"].value<std::string>().value_or("");
-        g.serviceType = (*t)["service_type"].value<std::string>().value_or("");
-        g.platform = (*t)["platform"].value<std::string>().value_or("");
-        g.isOwned = (*t)["is_owned"].value<bool>().value_or(false);
-        g.streamServiceType = (*t)["stream_service_type"].value<std::string>().value_or("");
-        g.streamIdentifier = (*t)["stream_identifier"].value<std::string>().value_or("");
-        g.entitlementId = (*t)["entitlement_id"].value<std::string>().value_or("");
-        g.storeProductId = (*t)["store_product_id"].value<std::string>().value_or("");
-        g.conceptUrl = (*t)["concept_url"].value<std::string>().value_or("");
-        g.plusCatalog = (*t)["plus_catalog"].value<bool>().value_or(false);
-        out.push_back(std::move(g));
-    }
-    return out;
-}
-
-toml::array AccountSettings::shortcutRows(const std::vector<cloud::Game>& shortcuts)
-{
-    toml::array rows;
-    for (const cloud::Game& g : shortcuts) {
-        toml::table t;
-        t.insert("product_id", g.productId);
-        t.insert("name", g.name);
-        if (!g.imageUrl.empty()) t.insert("image_url", g.imageUrl);
-        if (!g.landscapeImageUrl.empty()) t.insert("landscape_image_url", g.landscapeImageUrl);
-        if (!g.conceptId.empty()) t.insert("concept_id", g.conceptId);
-        if (!g.category.empty()) t.insert("category", g.category);
-        if (!g.serviceType.empty()) t.insert("service_type", g.serviceType);
-        if (!g.platform.empty()) t.insert("platform", g.platform);
-        if (g.isOwned) t.insert("is_owned", true);
-        if (!g.streamServiceType.empty()) t.insert("stream_service_type", g.streamServiceType);
-        if (!g.streamIdentifier.empty()) t.insert("stream_identifier", g.streamIdentifier);
-        if (!g.entitlementId.empty()) t.insert("entitlement_id", g.entitlementId);
-        if (!g.storeProductId.empty()) t.insert("store_product_id", g.storeProductId);
-        if (!g.conceptUrl.empty()) t.insert("concept_url", g.conceptUrl);
-        if (g.plusCatalog) t.insert("plus_catalog", true);
-        rows.push_back(std::move(t));
-    }
-    return rows;
 }
 
 }

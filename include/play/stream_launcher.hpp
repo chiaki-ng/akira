@@ -37,8 +37,7 @@ public:
     StreamLauncher(Session& session, platform::PlatformFactory& platform, const StreamPreferences& preferences,
         const accounts::AccountSettings& accounts, app::UiDispatcher& dispatcher, ChiakiCore& core);
 
-    [[nodiscard]] auto open(consoles::Host& host, std::shared_ptr<consoles::Host> owner,
-        std::weak_ptr<ConnectionListener> listener, libchiaking::play::ConsoleHandover handover,
+    [[nodiscard]] auto open(consoles::Host& host, std::weak_ptr<ConnectionListener> listener, libchiaking::play::ConsoleHandover handover,
         const std::string& context) -> std::expected<std::shared_ptr<Connection>, Failure>;
 
 private:

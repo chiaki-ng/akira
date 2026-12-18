@@ -3,21 +3,20 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
+#include <vector>
 
+#include <libchiaking/catalog_types.hpp>
 #include <libchiaking/chiaki_ng.hpp>
+#include <libchiaking/play_types.hpp>
 #include <libchiaking/platform/stock_providers.hpp>
 #include <libchiaking/platform/defaults.hpp>
 
 #include "network/gated_http_provider.hpp"
 #include "network/gated_web_socket_provider.hpp"
-#include "cloud/cloud_datacenter_store.hpp"
 #include "log/core_log.hpp"
 #include "accounts/accounts.hpp"
 #include "app/ui_dispatcher.hpp"
-
-namespace akira::cloud {
-class CloudSettings;
-}
 
 namespace akira::consoles {
 class ConsoleSettings;
@@ -39,7 +38,6 @@ public:
     struct Settings {
         settings::SettingsStore& store;
         settings::DeveloperSettings& developer;
-        cloud::CloudSettings& cloud;
         accounts::AccountSettings& accounts;
         consoles::ConsoleSettings& consoles;
     };
@@ -66,6 +64,15 @@ public:
     auto accounts() noexcept -> accounts::Accounts* { return psnAccounts ? &*psnAccounts : nullptr; }
 
 private:
+    class UnkeptDatacenters final : public libchiaking::play::DatacenterStore {
+    public:
+        auto load(libchiaking::catalog::ServiceGeneration service)
+            -> libchiaking::Expected<std::vector<libchiaking::play::DatacenterMeasurement>, Error> override;
+        auto save(libchiaking::catalog::ServiceGeneration service,
+            std::span<const libchiaking::play::DatacenterMeasurement> measurements)
+            -> libchiaking::Expected<void, Error> override;
+    };
+
     static auto transportSettings() noexcept -> libchiaking::platform::HttpTransportSettings;
     static auto threadPlacement() noexcept -> libchiaking::platform::horizon::ThreadPlacementPolicy;
 
@@ -86,7 +93,7 @@ private:
     libchiaking::platform::libnx::LibnxCryptoProvider cryptoProvider{secureRandom};
     libchiaking::platform::DefaultPlatformFactory factory;
     libchiaking::platform::DefaultStorageProvider recordStore;
-    cloud::CloudDatacenterStore datacenters;
+    UnkeptDatacenters datacenters;
     libchiaking::Expected<libchiaking::ChiakiNg, Missing> chiakiNg;
     std::optional<accounts::Accounts> psnAccounts;
 };

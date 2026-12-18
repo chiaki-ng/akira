@@ -37,10 +37,9 @@ auto AccountModel::secretKey(AccountDesk::Secret secret) -> const char*
         case AccountDesk::Secret::Npsso: return "akira/settings/npsso";
         case AccountDesk::Secret::SsoAccessToken: return "akira/settings/sso_access_token";
         case AccountDesk::Secret::SsoRefreshToken: return "akira/settings/sso_refresh_token";
-        case AccountDesk::Secret::SsoExpires: return "akira/settings/sso_expires";
-        case AccountDesk::Secret::Duid: break;
+        case AccountDesk::Secret::SsoExpires: break;
     }
-    return "akira/settings/duid";
+    return "akira/settings/sso_expires";
 }
 
 auto AccountModel::pairStatusKey(AccountDesk::PairStep step) -> const char*

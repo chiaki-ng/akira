@@ -70,7 +70,7 @@ TEST(art_store_reads_either_shelf_from_disk_after_a_restart)
     CHECK(reopened.find(cover) == std::optional(coverBytes));
 }
 
-TEST(art_store_trophy_flush_keeps_cloud_covers)
+TEST(art_store_trophy_flush_keeps_covers)
 {
     CacheRoot root;
     Store cache(root.art(), root.trophies());

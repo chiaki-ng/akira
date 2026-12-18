@@ -25,7 +25,6 @@
 #include <utility>
 #include <vector>
 
-#include "cloud/cloud_settings.hpp"
 #include "play/stream_settings.hpp"
 #include "util/text_format.hpp"
 
@@ -77,65 +76,10 @@ auto PictureSection::body(composition::Context& context) const -> composition::E
     sections.push_back(structure::Section(routePicker(chosen, legacy)));
     sections.push_back(stream(profile));
     sections.push_back(upscaling(profile, values));
-    if (model->features().cloud && !legacy)
-    {
-        std::vector<composition::Element> services = cloud(rows, true);
-        std::ranges::move(cloud(rows, false), std::back_inserter(services));
-        sections.push_back(rows.section(rows.text("akira/settings/cloud"), std::move(services)));
-    }
     sections.push_back(adjustments(rows));
     if (std::vector<composition::Element> choices = renderer(rows); !choices.empty())
         sections.push_back(rows.section(rows.text("akira/settings/renderer"), std::move(choices)));
     return structure::Form(std::move(sections));
-}
-
-auto PictureSection::cloud(const SettingRows& rows, bool pscloud) const -> std::vector<composition::Element>
-{
-    ::akira::cloud::CloudSettings& settings = model->parts().cloud;
-    play::StreamSettings& stream = model->parts().stream;
-    const bool hevcTiers = pscloud && model->features().hevc;
-    std::vector<std::pair<int, std::string>> choices{ { 0, rows.text("akira/settings/res_720p") },
-        { 1, rows.text("akira/settings/res_1080p") }, { 2, "1080p (FSR)" } };
-    if (hevcTiers)
-    {
-        choices.emplace_back(3, "1440p");
-        choices.emplace_back(4, "2160p");
-    }
-    auto index = [&settings, pscloud, hevcTiers] {
-        if (settings.fsrEnabled(pscloud))
-            return 2;
-        const int height = settings.videoResolution(pscloud);
-        if (hevcTiers && height >= 2160)
-            return 4;
-        if (hevcTiers && height >= 1440)
-            return 3;
-        return height <= 720 ? 0 : 1;
-    };
-    auto choose = [&settings, &stream, pscloud](int selected) {
-        constexpr std::array heights{ 720, 1080, 720, 1440, 2160 };
-        const int height = selected >= 0 && selected < static_cast<int>(heights.size()) ? heights[static_cast<std::size_t>(selected)] : 1080;
-        settings.setVideoResolution(pscloud, height);
-        settings.setFsrEnabled(pscloud, selected == 2);
-        settings.setVideoBitrate(pscloud, stream.defaultBitrate(play::resolutionFromHeight(height)));
-    };
-    const play::VideoResolution resolution = play::resolutionFromHeight(settings.videoResolution(pscloud));
-    const int lowest = stream.minBitrate(resolution);
-    const int highest = stream.maxBitrate(resolution);
-    const int current = std::clamp(settings.videoBitrate(pscloud), lowest, highest);
-    std::vector<composition::Element> shown;
-    shown.push_back(rows.picker<int>(rows.text(pscloud ? "akira/settings/pscloud_resolution" : "akira/settings/psnow_resolution"),
-        pscloud ? "settings/pscloudResolution" : "settings/psnowResolution", std::move(choices), index, choose));
-    shown.push_back(rows.slider(rows.text(pscloud ? "akira/settings/pscloud_bitrate" : "akira/settings/psnow_bitrate"),
-        pscloud ? "settings/pscloudBitrate" : "settings/psnowBitrate",
-        controls::ClosedRange<double>{ .lower_bound = static_cast<double>(lowest), .upper_bound = static_cast<double>(highest) },
-        static_cast<double>(play::PictureProfile::bitrateStep),
-        [&settings, pscloud] { return static_cast<double>(settings.videoBitrate(pscloud)); },
-        [&settings, pscloud, lowest, highest](double value) {
-            const int snapped = ((static_cast<int>(std::lround(value)) + 250) / 500) * 500;
-            settings.setVideoBitrate(pscloud, std::clamp(snapped, lowest, highest));
-        },
-        strings->format("akira/settings/kbps", current)));
-    return shown;
 }
 
 auto PictureSection::adjustments(const SettingRows& rows) const -> composition::Element

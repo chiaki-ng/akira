@@ -6,7 +6,7 @@ slug: /
 
 # Akira
 
-Akira wraps [chiaki-ng](https://github.com/streetpea/chiaki-ng) and [Pylux](https://github.com/ForWard-Technologies-LLC/Pylux) for remote play and PS Cloud streaming respectively.
+Akira wraps [chiaki-ng](https://github.com/streetpea/chiaki-ng) for remote play.
 
 Start here: **[Registering and Connecting](./setup/registering.mdx)**.
 

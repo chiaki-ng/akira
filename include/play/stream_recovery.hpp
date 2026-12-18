@@ -9,10 +9,10 @@ namespace akira::play {
 
 class StreamRecovery {
 public:
-    enum class LoginPinStep { Ignore, SubmitSaved, Ask };
+    enum class LoginPinStep { SubmitSaved, Ask };
 
-    static LoginPinStep loginPin(bool cloud, bool previousWrong, const std::string& savedPin, bool connected);
-    static bool watchesFocus(bool intentionalDisconnect, bool autoReconnect, bool sessionStarted, bool cloud);
+    static LoginPinStep loginPin(bool previousWrong, const std::string& savedPin, bool connected);
+    static bool watchesFocus(bool intentionalDisconnect, bool autoReconnect, bool sessionStarted);
     static bool sessionAlive(std::optional<libchiaking::play::SessionState> state);
     static bool lost(bool streamActive, bool alive);
 };

@@ -190,8 +190,6 @@ auto Rail::shaped(composition::Element label, bool selected, const Look& look) c
 auto Rail::pages(const ShellModel::View& view) -> std::vector<ShellModel::Page>
 {
     std::vector<ShellModel::Page> shown{ ShellModel::Page::Consoles };
-    if (view.cloudOffered)
-        shown.push_back(ShellModel::Page::Cloud);
     if (view.trophiesOffered)
         shown.push_back(ShellModel::Page::Trophies);
     return shown;
@@ -202,7 +200,6 @@ auto Rail::title(ShellModel::Page page) const -> std::string
     switch (page)
     {
         case ShellModel::Page::Consoles: return strings->text("akira/tabs/consoles");
-        case ShellModel::Page::Cloud: return strings->text("akira/cloud/card_title");
         case ShellModel::Page::Trophies: return strings->text("akira/tabs/trophies");
     }
     return {};
@@ -213,7 +210,6 @@ auto Rail::symbol(ShellModel::Page page) -> std::string
     switch (page)
     {
         case ShellModel::Page::Consoles: return "sports_esports";
-        case ShellModel::Page::Cloud: return "cloud";
         case ShellModel::Page::Trophies: return "trophy";
     }
     return "circle";

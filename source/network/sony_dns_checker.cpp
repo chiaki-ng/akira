@@ -87,9 +87,8 @@ SonyDnsReport checkSonyDnsAtStartup(const CustomDns& dns)
             server.domains[i] = queryServer(serverIp, SonyDnsDomains[i]);
 
         log::info(
-            "[NET] dns_probe server={} auth={} profile={} cloud={} failed_domains={}",
-            server.address, verdictName(server.domains[0]), verdictName(server.domains[1]),
-            verdictName(server.domains[2]), server.failedCount());
+            "[NET] dns_probe server={} auth={} profile={} failed_domains={}",
+            server.address, verdictName(server.domains[0]), verdictName(server.domains[1]), server.failedCount());
         report.servers.push_back(std::move(server));
     }
     return report;

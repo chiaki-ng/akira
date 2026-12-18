@@ -3,8 +3,6 @@
 
 #include <algorithm>
 
-#include "cloud/cloud_launch.hpp"
-#include "cloud/cloud_settings.hpp"
 #include "consoles/host.hpp"
 #include "network/network_settings.hpp"
 #include "network/wireguard_manager.hpp"
@@ -17,11 +15,10 @@ namespace akira::play {
 
 namespace play = libchiaking::play;
 
-StreamPreferences::StreamPreferences(const StreamSettings& stream, const cloud::CloudSettings& cloud,
-                                     const network::NetworkSettings& network, const settings::DeveloperSettings& developer,
+StreamPreferences::StreamPreferences(const StreamSettings& stream, const network::NetworkSettings& network, const settings::DeveloperSettings& developer,
                                      const akira::platform::PlatformFactory& platform,
                                      network::WireGuardManager& wireGuard)
-    : streamSettings(stream), cloudSettings(cloud), networkSettings(network), developerSettings(developer),
+    : streamSettings(stream), networkSettings(network), developerSettings(developer),
       platformFactory(platform), wireGuard(wireGuard)
 {
 }
@@ -74,28 +71,6 @@ auto StreamPreferences::forConsole(consoles::Host& host) const -> std::optional<
             log::error("Stream over WireGuard has no tunnel network; using the local network");
     }
     return preferences;
-}
-
-auto StreamPreferences::forCloud(const cloud::CloudLaunch& launch) const -> std::optional<play::Preferences>
-{
-    const bool ps5Cloud = launch.ps5();
-    const auto codec = ps5Cloud && platformFactory.supplies(akira::platform::PlatformCapability::hevc)
-        ? libchiaking::media::VideoCodec::h265 : libchiaking::media::VideoCodec::h264;
-    auto height = static_cast<uint32_t>(cloudSettings.videoResolution(ps5Cloud));
-    if (codec == libchiaking::media::VideoCodec::h264)
-        height = std::min(height, play::PictureRequest::maximum_h264_height);
-    const auto bitrate = static_cast<uint32_t>(std::clamp(cloudSettings.videoBitrate(ps5Cloud),
-        static_cast<int>(play::PictureRequest::minimum_bitrate_kbps),
-        static_cast<int>(play::PictureRequest::maximum_bitrate_kbps)));
-    const auto picture = play::PictureRequest::create(height, 60, bitrate, codec);
-    if (!picture)
-    {
-        log::error("Cloud stream preferences refused: {}p {} kbps", height, bitrate);
-        return std::nullopt;
-    }
-    return tuned(*picture,
-        static_cast<uint32_t>(std::max(developerSettings.takionVersion(ps5Cloud ? settings::TakionTarget::PS5Cloud : settings::TakionTarget::PSNow), 0)),
-        false);
 }
 
 auto StreamPreferences::tuned(play::PictureRequest picture, std::uint32_t takionVersion, bool negotiate) const

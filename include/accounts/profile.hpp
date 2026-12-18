@@ -3,9 +3,6 @@
 
 #include <cstdint>
 #include <string>
-#include <vector>
-
-#include "cloud/models.hpp"
 
 namespace akira::accounts {
 
@@ -22,8 +19,6 @@ struct Profile {
     bool trophiesEnabled = true;
 
     bool legacy = false;
-
-    std::vector<cloud::Game> cloudShortcuts;
 
     bool isRemote() const { return !legacy && !accountId.empty(); }
     bool isLegacy() const { return legacy; }

@@ -61,7 +61,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=nx
 
       - name: Build Akira
-        run: make build-arisa-nx CLOUD=false
+        run: make build-arisa-nx
 
       - name: Upload NRO artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -97,7 +97,7 @@ jobs:
           fi
 
       - name: Build akira
-        run: make build-arisa-ounce CLOUD=false
+        run: make build-arisa-ounce
 
       - name: Upload NRO artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

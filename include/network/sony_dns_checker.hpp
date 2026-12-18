@@ -16,17 +16,16 @@ namespace akira::network {
 
 class CustomDns;
 
-inline constexpr std::array<const char*, 3> SonyDnsDomains = {
+inline constexpr std::array<const char*, 2> SonyDnsDomains = {
     "auth.api.sonyentertainmentnetwork.com",
     "m.np.playstation.com",
-    "psnow.playstation.com",
 };
 
 enum class DnsVerdict { Inconclusive, Reachable, Blocked };
 
 struct DnsServerStatus {
     std::string address;
-    std::array<DnsVerdict, 3> domains{};
+    std::array<DnsVerdict, SonyDnsDomains.size()> domains{};
 
     int failedCount() const {
         int count = 0;

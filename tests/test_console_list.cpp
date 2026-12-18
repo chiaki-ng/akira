@@ -192,10 +192,6 @@ TEST(console_entry_options_follow_pairing_and_route)
 
     CHECK(ConsoleEntry(paired("Far (Remote)", HostType::Remote), false).options()
           == std::vector<Option>({Option::AddAddress, Option::TakionVersion, Option::Delete}));
-
-    ConsoleFacts cloud = paired("Cloud", HostType::Discovered);
-    cloud.cloud = true;
-    CHECK(ConsoleEntry(cloud, false).options() == std::vector<Option>({Option::ConsolePin, Option::Delete}));
 }
 
 TEST(console_list_folds_the_internet_half_into_its_home_console)

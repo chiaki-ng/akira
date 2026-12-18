@@ -48,11 +48,10 @@ TEST(session_ending_reconnects_after_a_first_login_pin)
     CHECK(unpaired.verdict() == SessionEnding::Verdict::Unpaired);
 }
 
-TEST(session_ending_sends_cloud_failures_to_the_cloud_screen)
+TEST(session_ending_reports_how_a_console_session_ended)
 {
-    SessionEnding cloud(quitWith(ConsoleQuit::Reason::trial_ended), SessionEnding::Situation{.cloudScreen = true});
-    CHECK(cloud.verdict() == SessionEnding::Verdict::CloudFailure);
-    CHECK(cloud.endsPlayTime());
+    SessionEnding trial(quitWith(ConsoleQuit::Reason::trial_ended), SessionEnding::Situation{});
+    CHECK(trial.endsPlayTime());
 
     SessionEnding console(quitWith(ConsoleQuit::Reason::console_disconnected), SessionEnding::Situation{});
     CHECK(console.verdict() == SessionEnding::Verdict::Failed);
@@ -97,14 +96,12 @@ TEST(session_ending_points_a_primary_ps4_rejection_at_the_psn_setting)
 
 TEST(stream_route_picks_profile_and_context)
 {
-    CHECK(StreamRoute(std::string("Astro Bot"), true, true, true).profile() == StreamProfile::Cloud);
-    CHECK_EQ(StreamRoute(std::string("Astro Bot"), false, false, true).context(), std::string("Cloud \xc2\xb7 Astro Bot"));
-    CHECK(StreamRoute(std::nullopt, true, true, false).profile() == StreamProfile::Remote);
-    CHECK_EQ(StreamRoute(std::nullopt, true, false, false).context(), std::string("PS4 \xc2\xb7 Remote"));
-    CHECK(StreamRoute(std::nullopt, false, true, true).profile() == StreamProfile::Vpn);
-    CHECK_EQ(StreamRoute(std::nullopt, false, true, true).context(), std::string("PS5 \xc2\xb7 VPN"));
-    CHECK(StreamRoute(std::nullopt, false, false, true).profile() == StreamProfile::Local);
-    CHECK_EQ(StreamRoute(std::nullopt, false, false, true).context(), std::string("PS5 \xc2\xb7 Direct"));
+    CHECK(StreamRoute(true, true, false).profile() == StreamProfile::Remote);
+    CHECK_EQ(StreamRoute(true, false, false).context(), std::string("PS4 \xc2\xb7 Remote"));
+    CHECK(StreamRoute(false, true, true).profile() == StreamProfile::Vpn);
+    CHECK_EQ(StreamRoute(false, true, true).context(), std::string("PS5 \xc2\xb7 VPN"));
+    CHECK(StreamRoute(false, false, true).profile() == StreamProfile::Local);
+    CHECK_EQ(StreamRoute(false, false, true).context(), std::string("PS5 \xc2\xb7 Direct"));
 }
 
 TEST(menu_hold_opens_after_three_seconds)
@@ -126,20 +123,18 @@ TEST(menu_hold_opens_after_three_seconds)
 TEST(stream_recovery_login_pin)
 {
     using Step = StreamRecovery::LoginPinStep;
-    CHECK(StreamRecovery::loginPin(true, false, "1234", true) == Step::Ignore);
-    CHECK(StreamRecovery::loginPin(false, false, "1234", true) == Step::SubmitSaved);
-    CHECK(StreamRecovery::loginPin(false, true, "1234", true) == Step::Ask);
-    CHECK(StreamRecovery::loginPin(false, false, "", true) == Step::Ask);
-    CHECK(StreamRecovery::loginPin(false, false, "1234", false) == Step::Ask);
+    CHECK(StreamRecovery::loginPin(false, "1234", true) == Step::SubmitSaved);
+    CHECK(StreamRecovery::loginPin(true, "1234", true) == Step::Ask);
+    CHECK(StreamRecovery::loginPin(false, "", true) == Step::Ask);
+    CHECK(StreamRecovery::loginPin(false, "1234", false) == Step::Ask);
 }
 
 TEST(stream_recovery_focus_prompts_only_for_a_dead_console_session)
 {
-    CHECK(StreamRecovery::watchesFocus(false, true, true, false));
-    CHECK(!StreamRecovery::watchesFocus(true, true, true, false));
-    CHECK(!StreamRecovery::watchesFocus(false, false, true, false));
-    CHECK(!StreamRecovery::watchesFocus(false, true, false, false));
-    CHECK(!StreamRecovery::watchesFocus(false, true, true, true));
+    CHECK(StreamRecovery::watchesFocus(false, true, true));
+    CHECK(!StreamRecovery::watchesFocus(true, true, true));
+    CHECK(!StreamRecovery::watchesFocus(false, false, true));
+    CHECK(!StreamRecovery::watchesFocus(false, true, false));
 
     using libchiaking::play::SessionState;
     CHECK(StreamRecovery::sessionAlive(SessionState::playing));

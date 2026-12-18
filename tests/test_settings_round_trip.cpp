@@ -2,7 +2,6 @@
 
 #include "accounts/account_settings.hpp"
 #include "app/app_settings.hpp"
-#include "cloud/cloud_settings.hpp"
 #include "consoles/console_settings.hpp"
 #include "network/network_settings.hpp"
 #include "play/controller_settings.hpp"
@@ -60,16 +59,6 @@ bitrate = 2000
 fsr_enabled = true
 fsr_target = 720
 
-[video.cloud.pscloud]
-resolution = 720
-bitrate = 12000
-fsr_enabled = true
-
-[video.cloud.psnow]
-resolution = 1080
-bitrate = 8000
-fsr_enabled = false
-
 [picture]
 dithering_enabled = true
 dithering_strength = 4.5
@@ -79,34 +68,6 @@ rcas_sharpness = 0.25
 [overlay]
 stats_x = 0.25
 stats_y = 0.75
-
-[cloud]
-duid = "00000007004100800123456789abcdef0123456789abcdef"
-sort_state = 2
-filter = "ps5"
-
-[[cloud.datacenters.pscloud]]
-name = "fra-1"
-rtt = 21
-rtts = [20, 21, 22]
-mtu_in = 1454
-mtu_out = 1454
-port = 2053
-public_ip = "203.0.113.7"
-max_bandwidth = 50000
-measured = true
-measured_at = 1700000000000
-
-[[cloud.datacenters.psnow]]
-name = "ams-2"
-rtt = 30
-rtts = []
-mtu_in = 1400
-mtu_out = 1380
-port = 2054
-public_ip = "203.0.113.8"
-max_bandwidth = 30000
-measured = false
 
 [network]
 holepunch_retry = true
@@ -126,8 +87,6 @@ packet_loss_max = 0.125
 [stream.takion_versions]
 ps4 = 9
 ps5 = 15
-ps5_cloud = 23
-ps_now = 12
 
 [ui]
 theme = "glass"
@@ -277,27 +236,6 @@ avatar_url = "https://example.invalid/avatar.png"
 trophies_enabled = false
 legacy = true
 
-[[profiles.cloud_shortcuts]]
-product_id = "EP0001-CUSA00001_00-GAME000000000000"
-name = "Example Game"
-image_url = "https://example.invalid/square.png"
-landscape_image_url = "https://example.invalid/wide.png"
-concept_id = "10000001"
-category = "GAME"
-service_type = "PS_PLUS"
-platform = "PS5"
-is_owned = true
-stream_service_type = "pscloud"
-stream_identifier = "stream-1"
-entitlement_id = "EP0001-CUSA00001_00-GAME000000000000"
-store_product_id = "EP0001-CUSA00001_00-STORE00000000000"
-concept_url = "https://example.invalid/concept/10000001"
-plus_catalog = true
-
-[[profiles.cloud_shortcuts]]
-product_id = "UP0002-PPSA00002_00-GAME000000000000"
-name = "Second Game"
-
 [[profiles.pairings]]
 hardware_id = "a0b1c2d3e4f5"
 rp_regist_key = "ERITFBUWFxgZGhscHR4fIA=="
@@ -416,7 +354,6 @@ public:
           developer(store),
           stream(store, false),
           controllers(store),
-          cloud(store),
           network(store, [this](const std::vector<akira::network::Ipv4Address>& servers) { dnsServers = servers; }),
           accounts(store, [this](bool legacy) { legacyGate = legacy; }),
           consoles(store),
@@ -431,7 +368,6 @@ public:
     akira::settings::DeveloperSettings developer;
     akira::play::StreamSettings stream;
     akira::play::ControllerSettings controllers;
-    akira::cloud::CloudSettings cloud;
     akira::network::NetworkSettings network;
     akira::accounts::AccountSettings accounts;
     akira::consoles::ConsoleSettings consoles;
@@ -551,23 +487,6 @@ TEST(settings_round_trip_reads_every_typed_value)
     CHECK(!controllers.isButtonEnabled(play::SWIPE_TOUCHPAD_LEFT));
     CHECK(controllers.isButtonEnabled(play::SWIPE_TOUCHPAD_RIGHT));
 
-    const auto& cloud = settings.cloud;
-    CHECK_EQ(cloud.videoResolution(true), 720);
-    CHECK_EQ(cloud.videoBitrate(true), 12000);
-    CHECK(cloud.fsrEnabled(true));
-    CHECK_EQ(cloud.videoResolution(false), 1080);
-    CHECK_EQ(cloud.videoBitrate(false), 8000);
-    CHECK(!cloud.fsrEnabled(false));
-    CHECK_EQ(cloud.sortState(), 2);
-    CHECK_EQ(cloud.filter(), std::string("ps5"));
-    CHECK_EQ(cloud.duid(), std::string("00000007004100800123456789abcdef0123456789abcdef"));
-    const auto datacenters = settings.cloud.datacenters().datacenters(true);
-    REQUIRE(datacenters.size() == 1);
-    CHECK_EQ(datacenters.front().name, std::string("fra-1"));
-    CHECK(datacenters.front().rttSamples == (std::vector<int>{20, 21, 22}));
-    CHECK_EQ(datacenters.front().measuredAtMs, int64_t{1700000000000});
-    CHECK_EQ(settings.cloud.datacenters().datacenters(false).size(), size_t{1});
-
     const auto& network = settings.network;
     CHECK(network.holepunchRetry());
     CHECK(!network.portGuessing());
@@ -583,8 +502,6 @@ TEST(settings_round_trip_reads_every_typed_value)
     const auto& developer = settings.developer;
     CHECK_EQ(developer.takionVersion(settings::TakionTarget::PS4), 9);
     CHECK_EQ(developer.takionVersion(settings::TakionTarget::PS5), 15);
-    CHECK_EQ(developer.takionVersion(settings::TakionTarget::PS5Cloud), 23);
-    CHECK_EQ(developer.takionVersion(settings::TakionTarget::PSNow), 12);
     CHECK(developer.powerUserMenuUnlocked());
     CHECK(developer.ipcStatsEnabled());
     CHECK(developer.fakeHosts());
@@ -622,9 +539,6 @@ TEST(settings_round_trip_reads_every_typed_value)
     REQUIRE(home != nullptr);
     CHECK(home->legacy);
     CHECK(!home->trophiesEnabled);
-    REQUIRE(home->cloudShortcuts.size() == 2);
-    CHECK(home->cloudShortcuts.front().plusCatalog);
-    CHECK(accounts.cloudShortcuts().empty());
     const auto signIns = settings.accounts.signIns().load_saved_users();
     REQUIRE(signIns.has_value());
     CHECK_EQ(signIns->size(), size_t{1});
@@ -658,13 +572,14 @@ TEST(settings_store_writes_only_the_live_stores_on_a_live_save)
     {
         LoadedSettings settings(directory.path());
         settings.app.setUiTheme("cobalt");
-        settings.cloud.datacenters().setDatacenters(false, {});
         CHECK(settings.store.saveLive());
     }
     const toml::table written = toml::parse_file((directory.path() / "akira.toml").string()).table();
     CHECK_EQ(written["ui"]["theme"].value_or(std::string{}), std::string("glass"));
-    CHECK(!written["cloud"]["datacenters"]["psnow"]);
-    CHECK(written["cloud"]["datacenters"]["pscloud"].is_array());
+    LoadedSettings reloaded(directory.path());
+    const auto signIns = reloaded.accounts.signIns().load_saved_users();
+    REQUIRE(signIns.has_value());
+    CHECK_EQ(signIns->size(), size_t{1});
 }
 
 TEST(settings_store_migrates_and_backs_up_an_old_config)

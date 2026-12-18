@@ -47,12 +47,6 @@ auto DeveloperSection::body(composition::Context& context) const -> composition:
     std::vector<composition::Element> versions;
     versions.push_back(takion(TakionTarget::PS4, rows.text("akira/settings/dev_takion_version_ps4"), features.takionPs4));
     versions.push_back(takion(TakionTarget::PS5, rows.text("akira/settings/dev_takion_version_ps5"), features.takionPs5));
-    if (features.cloud)
-    {
-        versions.push_back(takion(TakionTarget::PS5Cloud, rows.text("akira/settings/dev_takion_version_ps5_cloud"),
-            features.takionPs5Cloud));
-        versions.push_back(takion(TakionTarget::PSNow, rows.text("akira/settings/dev_takion_version_ps_now"), features.takionPsNow));
-    }
     std::vector<composition::Element> testing;
     testing.push_back(rows.toggle(rows.text("akira/settings/dev_fake_hosts"), "settings/devFakeHosts",
         [&developer] { return developer.fakeHosts(); },

@@ -20,7 +20,6 @@ public:
         , shown{ .accountId = "aGVsbG93b3Js", .onlineId = "kyogre_404", .companionPort = 9295 }
         , card{ .name = "kyogre_404",
             .kind = Kind::Remote,
-            .cloudKey = "akira/cloud/chip_ready",
             .plus = true,
             .trophies = Trophies{ .level = 412, .progress = 38, .platinum = 7, .gold = 61, .silver = 180, .bronze = 702 } }
     {
@@ -44,7 +43,6 @@ public:
             Credential{ .secret = Secret::SsoAccessToken, .shown = "****77c2" },
             Credential{ .secret = Secret::SsoRefreshToken, .shown = "****0b19" },
             Credential{ .secret = Secret::SsoExpires, .shown = "2026-11-19 08:00:00", .expired = true },
-            Credential{ .secret = Secret::Duid, .shown = "****c4e2" },
         };
     }
     void summary(std::function<void(Summary)> deliver) override { deliver(card); }

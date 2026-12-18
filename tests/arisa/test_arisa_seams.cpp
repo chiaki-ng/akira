@@ -74,12 +74,9 @@ TEST(arisa_strings_pick_the_plural_form_for_the_count)
     const StringCatalog english(assets, "en");
     CHECK(english.counted("akira/hosts/recent_weeks", 1) == "1 week ago");
     CHECK(english.counted("akira/hosts/recent_weeks", 2) == "2 weeks ago");
-    CHECK(english.counted("akira/cloud/rating_count", std::int64_t{ 1 }) == "1 rating");
-    CHECK(english.counted("akira/cloud/rating_count", std::int64_t{ 1200 }) == "1200 ratings");
-    CHECK(english.counted("akira/cloud/count_all", std::size_t{ 1 }) == "1 game");
     CHECK(english.counted("akira/connection/step_of", 3, 6) == "Step 3 of 6");
     const StringCatalog chinese(assets, "zh-Hans");
-    CHECK(chinese.counted("akira/cloud/count_all", std::size_t{ 1 }) == "1 款游戏");
+    CHECK(chinese.counted("akira/hosts/recent_weeks", 1) == "1 周前");
 }
 
 TEST(arisa_pad_capture_offers_side_buttons_and_stick_directions)

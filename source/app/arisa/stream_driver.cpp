@@ -58,7 +58,7 @@ namespace runtime = ::arisa::runtime;
 
 StreamDriver::StreamDriver(Services& services, StreamStage& stage, Window& window, ShellModel& model, Notifier& notifier,
     settings::ui::ControlOptions& controlOptions, settings::ui::PictureOptions& picture, settings::ui::SoundOptions& sound,
-    play::ui::Mapping& mapping, Couch couch, std::function<void()> ended, CloudRetry retryCloud)
+    play::ui::Mapping& mapping, Couch couch, std::function<void()> ended)
     : services(services)
     , stage(stage)
     , window(window)
@@ -70,7 +70,6 @@ StreamDriver::StreamDriver(Services& services, StreamStage& stage, Window& windo
     , couch(couch)
     , notifier(notifier)
     , ended(std::move(ended))
-    , retryCloud(std::move(retryCloud))
 {
 }
 
@@ -85,7 +84,7 @@ StreamDriver::~StreamDriver()
     if (videoActive)
         services.session.get().claimTouches(nullptr);
     if (connection)
-        connection->leave(sessionStarted && services.appSettings.sleepOnExit() && host && !host->isCloud());
+        connection->leave(sessionStarted && services.appSettings.sleepOnExit() && host);
     passcode.reset();
     prompt.reset();
     closePicker();
@@ -367,7 +366,7 @@ void StreamDriver::open(consoles::Host& target, libchiaking::play::ConsoleHandov
         return;
 
     play::Session& session = services.session.get();
-    const play::StreamRoute route(std::nullopt, target.isRemote(), services.wireGuard.isConnected(), target.isPS5());
+    const play::StreamRoute route(target.isRemote(), services.wireGuard.isConnected(), target.isPS5());
     services.streamState.setProfile(route.profile());
     session.setVolume(services.stream.volume());
 
@@ -382,7 +381,7 @@ void StreamDriver::open(consoles::Host& target, libchiaking::play::ConsoleHandov
 
     play::StreamLauncher launcher(session, services.platform, services.preferences, services.accounts,
         services.dispatcher, services.core);
-    auto opened = launcher.open(target, nullptr, weak_from_this(), handover, route.context());
+    auto opened = launcher.open(target, weak_from_this(), handover, route.context());
     if (!opened)
     {
         log::error("[ARISA] the stream could not start: failure {}", static_cast<int>(opened.error()));
@@ -398,14 +397,12 @@ void StreamDriver::open(consoles::Host& target, libchiaking::play::ConsoleHandov
     connection = std::move(*opened);
     backgroundPause.emplace();
     host = &target;
-    launchReport = cloud::LaunchReport();
-    lastCloud = target.cloudLaunch() ? std::optional(*target.cloudLaunch()) : std::nullopt;
     lastConsole = target.getHostName();
     sessionStarted = false;
     intentionalDisconnect = false;
     loginPinEntered = false;
     controls = play::StreamControls();
-    controls.offerSleep(!target.cloudLaunch());
+    controls.offerSleep(true);
     session.setStatsOverlayMode(overlayMode(services.stream.diagnostics().level));
     controls.showStats(session.getStatsOverlayMode());
     statsBoard.show(services.stream.diagnostics());
@@ -414,7 +411,7 @@ void StreamDriver::open(consoles::Host& target, libchiaking::play::ConsoleHandov
     if (couch.table && couch.model)
     {
         controls.offerPlayers();
-        controls.enablePlayers(!target.isCloud());
+        controls.enablePlayers(true);
         couch.table->attach(connection, target.isPS5());
     }
     flow.restart();
@@ -434,7 +431,7 @@ void StreamDriver::tick()
 
     if (!videoActive)
     {
-        model.stage(launchReport.reported() ? launchProgress() : connectingProgress());
+        model.stage(connectingProgress());
         return;
     }
 
@@ -509,19 +506,18 @@ void StreamDriver::openDock(std::optional<play::StreamControls::Control> opening
     keepHudPosition();
     if (couch.model)
         couch.model->refresh();
-    const bool players = couch.model && host && !host->isCloud();
+    const bool players = couch.model && host;
     dock.emplace(stage.overlays().show(composition::OverlayLayer::dialog,
         play::ui::StreamDock(
             play::ui::StreamDock::Session{
                 .console = host ? host->getHostName() : lastConsole,
                 .controls = controls.controls(),
                 .sleepOffered = controls.offersSleep(),
-                .homeOffered = host && !host->isCloud(),
+                .homeOffered = host != nullptr,
                 .diagnostics = services.stream.diagnostics(),
                 .players = players,
-                .bandwidth = cloudBandwidth(),
                 .opening = opening,
-                .profile = host && host->isCloud() ? std::nullopt : std::optional(services.streamState.profile()),
+                .profile = services.streamState.profile(),
             },
             *this, controlOptions, &picture, &sound, mapping, couch.model, services.strings),
         runtime::OverlayBehaviour{
@@ -558,7 +554,7 @@ void StreamDriver::resume()
 
 auto StreamDriver::offersRest() const -> bool
 {
-    return sessionStarted && services.appSettings.sleepOnExit() && host && !host->isCloud() && controls.offersSleep();
+    return sessionStarted && services.appSettings.sleepOnExit() && host && controls.offersSleep();
 }
 
 void StreamDriver::leave(bool rest)
@@ -636,15 +632,6 @@ void StreamDriver::reconnect()
 {
     if (connection)
         return;
-    if (lastCloud)
-    {
-        if (!retryCloud)
-            return;
-        log::info("[ARISA] retrying the cloud launch of {}", lastCloud->name());
-        notifier.notify(services.strings.text("akira/stream/reconnecting"));
-        retryCloud(*lastCloud);
-        return;
-    }
     const auto& entries = services.hosts.entries();
     const auto found = entries.find(lastConsole);
     if (found == entries.end() || !found->second)
@@ -655,7 +642,7 @@ void StreamDriver::reconnect()
 
 void StreamDriver::restart()
 {
-    if (!connection || !host || host->isCloud())
+    if (!connection || !host)
         return;
     log::info("[ARISA] restarting the stream with new settings");
     intentionalDisconnect = true;
@@ -702,16 +689,6 @@ void StreamDriver::showDiagnostics(play::DiagnosticsAppearance appearance)
         return;
     services.stream.setDiagnostics(appearance);
     services.store.save();
-}
-
-auto StreamDriver::cloudBandwidth() -> std::optional<std::string>
-{
-    if (!host || !host->isCloud())
-        return std::nullopt;
-    const play::StreamStats stats = services.session.get().getStreamStats();
-    if (!stats.console_quality_valid || stats.target_bitrate_kbps == 0)
-        return std::nullopt;
-    return akira::text::format("{:.1f} Mbps", stats.target_bitrate_kbps / 1000.0);
 }
 
 auto StreamDriver::overlayMode(play::DiagnosticsAppearance::Level level) -> play::StatsOverlayMode
@@ -864,7 +841,7 @@ void StreamDriver::focusChanged(bool focused)
     if (!focused || !connection)
         return;
     if (!play::StreamRecovery::watchesFocus(intentionalDisconnect, services.networkSettings.autoReconnect(),
-            sessionStarted, host && host->isCloud()))
+            sessionStarted))
         return;
     const bool alive = play::StreamRecovery::sessionAlive(connection->state());
     if (!play::StreamRecovery::lost(videoActive, alive))
@@ -909,7 +886,6 @@ void StreamDriver::stop()
     controllerReady = false;
     session.FreeVideo();
     host = nullptr;
-    owned.reset();
     menuHold = play::MenuHold();
     model.home();
     if (ended)
@@ -917,62 +893,20 @@ void StreamDriver::stop()
     log::info("[ARISA] stream stopped; back on the console list");
 }
 
-void StreamDriver::fail(const std::string& text, bool offerReconnect, bool retry)
+void StreamDriver::fail(const std::string& text, bool offerReconnect)
 {
     const std::size_t split = text.find("\n\n");
     model.ended(ShellModel::Ending{
         .title = split == std::string::npos ? text : text.substr(0, split),
         .message = split == std::string::npos ? std::string() : text.substr(split + 2),
         .reconnect = offerReconnect,
-        .retry = retry,
     });
-}
-
-auto StreamDriver::cloudStopped(const play::SessionEnding& ending, const libchiaking::play::Outcome& outcome) const
-    -> std::string
-{
-    std::string message = ending.duringConnect()
-        ? services.strings.text(ending.failureKey())
-        : services.strings.format("akira/stream/session_ended", services.strings.text(ending.reasonKey()));
-    if (outcome.launch_refused() && host && host->cloudLaunch())
-        message = cloud::CloudLaunch::refusalText(services.strings, *outcome.launch_refused(), host->cloudLaunch()->name());
-    return services.strings.format("akira/cloud/start_stopped", message);
 }
 
 void StreamDriver::onConnectProgress(const libchiaking::play::ConnectProgress& progress)
 {
     log::info("[ARISA] connect progress: step {} attempt {}", static_cast<int>(progress.step), progress.attempt);
     flow.follow(progress.step, progress.reconnecting);
-}
-
-void StreamDriver::startCloud(std::shared_ptr<consoles::Host> target)
-{
-    if (!target || connection || picker || fileLogQuestion)
-        return;
-    owned = std::move(target);
-    start(*owned);
-    if (!connection && !fileLogQuestion)
-        owned.reset();
-}
-
-auto StreamDriver::launchProgress() const -> play::ui::ConnectingScreen::Progress
-{
-    return play::ui::ConnectingScreen::Progress{
-        .console = host ? host->getHostName() : lastConsole,
-        .status = launchReport.status(services.strings),
-        .step = launchReport.step(),
-        .steps = cloud::LaunchReport::steps,
-        .activity = launchReport.activity(services.strings),
-        .details = launchReport.details(services.strings, Clock::now()),
-    };
-}
-
-void StreamDriver::onLaunchProgress(const libchiaking::play::LaunchProgress& progress)
-{
-    if (!connection)
-        return;
-    launchReport.follow(progress, Clock::now());
-    model.stage(launchProgress());
 }
 
 auto StreamDriver::failureKey(play::StreamLauncher::Failure failure) -> const char*
@@ -1000,17 +934,13 @@ void StreamDriver::onEnded(const libchiaking::play::Outcome& outcome)
 {
     if (!connection)
         return;
-    const bool cloud = host && host->isCloud();
     const play::SessionEnding ending(outcome, play::SessionEnding::Situation{
         .loginPinEntered = loginPinEntered,
         .duringConnect = !videoActive,
         .consoleAwake = host && host->isAwake(),
-        .cloudScreen = cloud,
-        .cloudLaunch = host && host->cloudLaunch(),
         .primaryPs4 = host && host->facts().primaryPs4,
     });
     const std::string reason = services.strings.text(ending.reasonKey());
-    const std::string stopped = cloud ? cloudStopped(ending, outcome) : std::string();
     if (ending.verdict() == play::SessionEnding::Verdict::Reconnect)
     {
         log::info("[ARISA] the first login PIN was entered; reconnecting once");
@@ -1028,12 +958,7 @@ void StreamDriver::onEnded(const libchiaking::play::Outcome& outcome)
         case play::SessionEnding::Verdict::Unpaired:
             fail(services.strings.text("akira/stream/ps4_console_unregistered"), false);
             return;
-        case play::SessionEnding::Verdict::CloudFailure:
-            log::info("[ARISA] the cloud session ended, retry offered: {}", !ending.endsPlayTime());
-            fail(stopped, !ending.endsPlayTime(), true);
-            return;
         case play::SessionEnding::Verdict::Reconnect:
-        case play::SessionEnding::Verdict::LaunchRefused:
         case play::SessionEnding::Verdict::Failed:
             break;
     }
@@ -1048,16 +973,6 @@ void StreamDriver::onRefused(const libchiaking::play::StartRefusal& refusal)
 {
     if (!connection)
         return;
-    if (host && host->isCloud())
-    {
-        const cloud::CloudLaunch* launch = host->cloudLaunch();
-        const std::string text = refusal.launch() && launch
-            ? cloud::CloudLaunch::refusalText(services.strings, *refusal.launch(), launch->name())
-            : services.strings.text(play::ConnectFailure::forRefusal(refusal.kind()));
-        stop();
-        fail(services.strings.format("akira/cloud/start_stopped", text), true, true);
-        return;
-    }
     const char* key = play::ConnectFailure::forRefusal(refusal.kind());
     if (host && host->facts().primaryPs4)
         key = play::ConnectFailure::forPrimaryPs4(key);
@@ -1070,11 +985,8 @@ void StreamDriver::onLoginPinNeeded(bool previousWasWrong)
     if (!connection)
         return;
     const std::string saved = host ? host->getConsolePIN() : std::string();
-    switch (play::StreamRecovery::loginPin(host && host->isCloud(), previousWasWrong, saved, true))
+    switch (play::StreamRecovery::loginPin(previousWasWrong, saved, true))
     {
-        case play::StreamRecovery::LoginPinStep::Ignore:
-            log::warning("[ARISA] ignoring a login PIN request for a cloud session");
-            return;
         case play::StreamRecovery::LoginPinStep::SubmitSaved:
             if (connection->submitLoginPin(saved))
             {
@@ -1120,7 +1032,7 @@ void StreamDriver::cancelLoginPin()
 void StreamDriver::followConnectLog(const consoles::Host& target)
 {
     stopConnectLog();
-    if (services.appSettings.connectionShowStages() || target.isCloud())
+    if (services.appSettings.connectionShowStages())
         return;
     connectLog.emplace(connectLogLines, log::LogTail::Stamp::Clock);
     if (services.appSettings.hideAccountName())

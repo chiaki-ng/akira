@@ -66,7 +66,7 @@ public:
     void followStream(bool streaming);
 
 private:
-    static constexpr std::array targets{TakionTarget::PS4, TakionTarget::PS5, TakionTarget::PS5Cloud, TakionTarget::PSNow};
+    static constexpr std::array targets{TakionTarget::PS4, TakionTarget::PS5};
 
     static std::string_view targetKey(TakionTarget target);
     static ChiakiLogVerbosity verbosityOf(const std::string& value);
