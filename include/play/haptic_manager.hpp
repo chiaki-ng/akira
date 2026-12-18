@@ -34,7 +34,7 @@ public:
 
     void setRumble(uint8_t left, uint8_t right);
     void processHapticAudio(std::span<const std::byte> pcm);
-    void releaseAfterHold();
+    void releaseWhenIdle();
     void mute(bool muted);
 
     void setInputManager(InputManager* input) { m_input = input; }
@@ -82,8 +82,10 @@ private:
 
 
     std::atomic<bool> m_haptic_lock{false};
-    int m_haptic_val = 0;
-    std::chrono::steady_clock::time_point m_haptic_lock_time;
+    std::chrono::steady_clock::time_point m_last_haptic;
+
+    static constexpr auto idle_release = std::chrono::milliseconds(30);
+    static constexpr float envelope_floor = 0.01f;
 };
 
 }

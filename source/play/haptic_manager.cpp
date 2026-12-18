@@ -54,9 +54,8 @@ float HapticManager::consoleVibrationScale() const
 void HapticManager::emitHaptic(float left, float right)
 {
     const std::scoped_lock lock(m_mutex);
-    m_haptic_val = (int)((left > right ? left : right) * 255.0f);
-    m_haptic_lock_time = std::chrono::steady_clock::now();
-    m_haptic_lock = m_haptic_val != 0;
+    m_haptic_lock = static_cast<int>(std::max(left, right) * 255.0f) != 0;
+    m_last_haptic = std::chrono::steady_clock::now();
 
     emit(left, right);
 }
@@ -163,9 +162,7 @@ void HapticManager::processHapticAudio(std::span<const std::byte> pcm)
 void HapticManager::setHapticRumble(uint8_t left, uint8_t right)
 {
     uint8_t val = left > right ? left : right;
-    m_haptic_val = val;
-    m_haptic_lock_time = std::chrono::steady_clock::now();
-
+    m_last_haptic = std::chrono::steady_clock::now();
 
     if (m_profile.haptic_intensity == HapticIntensity::Off) {
         m_envelope = 0.0f;
@@ -183,26 +180,20 @@ void HapticManager::setHapticRumble(uint8_t left, uint8_t right)
         m_envelope = m_envelope * (1.0f - attack) + amplitude * attack;
     else
         m_envelope = m_envelope * decay + amplitude * (1.0f - decay);
+    if (m_envelope < envelope_floor)
+        m_envelope = 0.0f;
 
     emit(m_envelope, m_envelope);
 }
 
-void HapticManager::releaseAfterHold()
+void HapticManager::releaseWhenIdle()
 {
     const std::scoped_lock lock(m_mutex);
-    auto dur = std::chrono::steady_clock::now() - m_haptic_lock_time;
-    auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(dur).count();
-    if (m_haptic_val == 0)
-    {
-        m_haptic_lock = false;
-    }
-    else if (ms > 30)
-    {
-        m_envelope = 0.0f;
-        m_haptic_val = 0;
-        m_haptic_lock = false;
-        emit(0.0f, 0.0f);
-    }
+    if (std::chrono::steady_clock::now() - m_last_haptic < idle_release)
+        return;
+    m_envelope = 0.0f;
+    m_haptic_lock = false;
+    emit(0.0f, 0.0f);
 }
 
 void HapticManager::mute(bool muted)
@@ -212,7 +203,6 @@ void HapticManager::mute(bool muted)
     {
         m_envelope = 0.0f;
         m_haptic_lock = false;
-        m_haptic_val = 0;
         emit(0.0f, 0.0f);
     }
     m_muted.store(muted, std::memory_order_release);

@@ -143,7 +143,7 @@ libchiaking::media::AudioResult Session::submitAudio(const libchiaking::media::A
     m_audio_worker->submit(unit.bytes);
 
     if (m_haptic_manager && m_haptic_manager->isLocked())
-        m_haptic_manager->releaseAfterHold();
+        m_haptic_manager->releaseWhenIdle();
 
     return {};
 }
