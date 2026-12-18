@@ -1,7 +1,5 @@
 #include "platform/updates/github/provider.hpp"
 
-#include <array>
-
 namespace akira::platform::github
 {
 
@@ -13,12 +11,6 @@ GithubUpdateProvider::GithubUpdateProvider(const app::AppSettings& app, std::str
 void GithubUpdateProvider::prepare(int argc, char* argv[])
 {
     m_manager.setSelfPath(argc > 0 && argv[0] ? argv[0] : "");
-}
-
-std::span<const char* const> GithubUpdateProvider::helpFiles() const
-{
-    static constexpr auto files = std::to_array<const char*>({"updates"});
-    return files;
 }
 
 UpdateCheckResult GithubUpdateProvider::checkForUpdate(const std::string& channel)

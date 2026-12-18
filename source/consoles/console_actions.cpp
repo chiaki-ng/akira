@@ -79,7 +79,7 @@ std::expected<std::string, ConsoleActions::LinkRefusal> ConsoleActions::link(Hos
                                                                                          : LinkRefusal::NoLocal);
     remote.copyRegistrationFrom(local);
     remote.setNeedsLink(false);
-    local->setRemoteDuid(remote.getRemoteDuid());
+    local->copyRemoteDuidFrom(remote);
     store.save();
     return remoteName;
 }
@@ -126,7 +126,7 @@ void ConsoleActions::remove(const std::string& name)
 {
     auto* signedIn = core.accounts();
     Host* const target = hosts.find(name);
-    if (signedIn && target && target->getConsole()) {
+    if (signedIn && target && target->getConsole() && !hosts.borrowsConsole(*target)) {
         if (const auto user = signedIn->activeUser()) {
             if (!core.chiaki().consoles().unpair(user->account_id(), *target->getConsole()))
                 log::error("Could not forget the pairing with {}", name);
@@ -136,7 +136,7 @@ void ConsoleActions::remove(const std::string& name)
     store.save();
 }
 
-std::expected<void, ConsoleActions::ManualRefusal> ConsoleActions::addManual(
+std::expected<std::string, ConsoleActions::ManualRefusal> ConsoleActions::addManual(
     const std::string& name, const std::string& address, libchiaking::consoles::Generation generation)
 {
     if (name.empty())
@@ -145,6 +145,10 @@ std::expected<void, ConsoleActions::ManualRefusal> ConsoleActions::addManual(
         return std::unexpected(ManualRefusal::NoAddress);
     if (!ConsoleAddress::parse(address))
         return std::unexpected(ManualRefusal::InvalidAddress);
+    if (const Host* existing = hosts.findAt(address)) {
+        log::info("{} is already known as {}", address, existing->getHostName());
+        return existing->getHostName();
+    }
     if (hosts.entries().contains(name))
         return std::unexpected(ManualRefusal::DuplicateName);
 
@@ -156,7 +160,7 @@ std::expected<void, ConsoleActions::ManualRefusal> ConsoleActions::addManual(
     store.save();
 
     log::info("Added host: {} at {}", name, address);
-    return {};
+    return name;
 }
 
 }

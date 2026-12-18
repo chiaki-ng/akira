@@ -1,7 +1,5 @@
 #include "platform/factories/ounce/factory.hpp"
 
-#include <array>
-
 #include "play/stream_settings.hpp"
 
 #include "platform/feedback/hid/provider.hpp"
@@ -39,12 +37,6 @@ PlatformInfo OuncePlatformFactory::info() const noexcept
 {
     const bool softwareHevc = m_services.stream.softwareHevc();
     return {"ounce", softwareHevc ? Capabilities | PlatformCapability::hevc : Capabilities};
-}
-
-std::span<const char* const> OuncePlatformFactory::helpFiles() const
-{
-    static constexpr auto files = std::to_array<const char*>({"ounce"});
-    return files;
 }
 
 void OuncePlatformFactory::prepareVideo()

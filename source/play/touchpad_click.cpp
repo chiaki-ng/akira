@@ -51,4 +51,11 @@ void TouchpadClick::update(libchiaking::controllers::ControllerInput& input, ges
     }
 }
 
+void TouchpadClick::reset()
+{
+    m_pulse.reset();
+    m_deferred_release_touch_id.reset();
+    m_active_click_touch_id.reset();
+}
+
 }

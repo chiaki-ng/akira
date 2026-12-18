@@ -5,7 +5,6 @@
 
 #include "play/controller_settings.hpp"
 #include "play/remap_target.hpp"
-#include "play/swipe_direction.hpp"
 #include "play/switch_button.hpp"
 
 namespace akira::play {
@@ -18,24 +17,24 @@ ButtonBoard::ButtonBoard(ControllerSettings& settings)
 auto ButtonBoard::targets() -> const std::vector<Target>&
 {
     static const std::vector<Target> all{
-        { remapKey(RemapTarget::L2), "akira/remap/l2", "img/ps5/l2.png", Side::Leading },
-        { remapKey(RemapTarget::L1), "akira/remap/l1", "img/ps5/l1.png", Side::Leading },
-        { remapKey(RemapTarget::Share), "akira/remap/share", "img/ps5/share.png", Side::Leading },
-        { remapKey(RemapTarget::L3), "akira/remap/l3", "img/ps5/l3.png", Side::Leading },
-        { remapKey(RemapTarget::Ps), "akira/remap/ps", "img/ps5/ps.png", Side::Leading },
-        { remapKey(RemapTarget::R3), "akira/remap/r3", "img/ps5/r3.png", Side::Leading },
-        { remapKey(RemapTarget::R2), "akira/remap/r2", "img/ps5/r2.png", Side::Trailing },
-        { remapKey(RemapTarget::R1), "akira/remap/r1", "img/ps5/r1.png", Side::Trailing },
-        { remapKey(RemapTarget::Options), "akira/remap/options", "img/ps5/options.png", Side::Trailing },
-        { remapKey(RemapTarget::Pyramid), "akira/remap/triangle", "img/ps5/triangle.png", Side::Trailing },
-        { remapKey(RemapTarget::Box), "akira/remap/square", "img/ps5/square.png", Side::Trailing },
-        { remapKey(RemapTarget::Moon), "akira/remap/circle", "img/ps5/circle.png", Side::Trailing },
-        { remapKey(RemapTarget::Cross), "akira/remap/cross", "img/ps5/cross.png", Side::Trailing },
-        { remapKey(RemapTarget::Touchpad), "akira/remap/touchpad", "img/ps5/touchpad.png", Side::Touchpad },
-        { SWIPE_TOUCHPAD_UP, "akira/remap/swipe_up", "img/ps5/swipe_up.png", Side::Touchpad },
-        { SWIPE_TOUCHPAD_DOWN, "akira/remap/swipe_down", "img/ps5/swipe_down.png", Side::Touchpad },
-        { SWIPE_TOUCHPAD_LEFT, "akira/remap/swipe_left", "img/ps5/swipe_left.png", Side::Touchpad },
-        { SWIPE_TOUCHPAD_RIGHT, "akira/remap/swipe_right", "img/ps5/swipe_right.png", Side::Touchpad },
+        { RemapTarget::L2, "akira/remap/l2", "img/ps5/l2.png", Side::Leading },
+        { RemapTarget::L1, "akira/remap/l1", "img/ps5/l1.png", Side::Leading },
+        { RemapTarget::Share, "akira/remap/share", "img/ps5/share.png", Side::Leading },
+        { RemapTarget::L3, "akira/remap/l3", "img/ps5/l3.png", Side::Leading },
+        { RemapTarget::Ps, "akira/remap/ps", "img/ps5/ps.png", Side::Leading },
+        { RemapTarget::R3, "akira/remap/r3", "img/ps5/r3.png", Side::Leading },
+        { RemapTarget::R2, "akira/remap/r2", "img/ps5/r2.png", Side::Trailing },
+        { RemapTarget::R1, "akira/remap/r1", "img/ps5/r1.png", Side::Trailing },
+        { RemapTarget::Options, "akira/remap/options", "img/ps5/options.png", Side::Trailing },
+        { RemapTarget::Pyramid, "akira/remap/triangle", "img/ps5/triangle.png", Side::Trailing },
+        { RemapTarget::Box, "akira/remap/square", "img/ps5/square.png", Side::Trailing },
+        { RemapTarget::Moon, "akira/remap/circle", "img/ps5/circle.png", Side::Trailing },
+        { RemapTarget::Cross, "akira/remap/cross", "img/ps5/cross.png", Side::Trailing },
+        { RemapTarget::Touchpad, "akira/remap/touchpad", "img/ps5/touchpad.png", Side::Touchpad },
+        { RemapTarget::SwipeUp, "akira/remap/swipe_up", "img/ps5/swipe_up.png", Side::Touchpad },
+        { RemapTarget::SwipeDown, "akira/remap/swipe_down", "img/ps5/swipe_down.png", Side::Touchpad },
+        { RemapTarget::SwipeLeft, "akira/remap/swipe_left", "img/ps5/swipe_left.png", Side::Touchpad },
+        { RemapTarget::SwipeRight, "akira/remap/swipe_right", "img/ps5/swipe_right.png", Side::Touchpad },
     };
     return all;
 }
@@ -87,14 +86,14 @@ auto ButtonBoard::sorted(std::vector<std::uint64_t> buttons) -> std::vector<std:
     return buttons;
 }
 
-auto ButtonBoard::mapping(std::uint32_t key) const -> std::vector<std::uint64_t>
+auto ButtonBoard::mapping(RemapTarget key) const -> std::vector<std::uint64_t>
 {
     const std::shared_ptr<const ButtonMapping> current = settings->buttonMapping();
     const auto found = current->find(key);
     return found == current->end() ? std::vector<std::uint64_t>{} : found->second;
 }
 
-auto ButtonBoard::isDefault(std::uint32_t key) const -> bool
+auto ButtonBoard::isDefault(RemapTarget key) const -> bool
 {
     const ButtonMapping defaults = ControllerSettings::defaultButtonMapping();
     const auto found = defaults.find(key);
@@ -102,7 +101,7 @@ auto ButtonBoard::isDefault(std::uint32_t key) const -> bool
     return sorted(wanted) == sorted(mapping(key));
 }
 
-auto ButtonBoard::conflicts(std::uint32_t key) const -> bool
+auto ButtonBoard::conflicts(RemapTarget key) const -> bool
 {
     const std::vector<std::uint64_t> mine = sorted(mapping(key));
     if (mine.empty())
@@ -112,7 +111,7 @@ auto ButtonBoard::conflicts(std::uint32_t key) const -> bool
     });
 }
 
-void ButtonBoard::assign(std::uint32_t key, std::vector<std::uint64_t> combo)
+void ButtonBoard::assign(RemapTarget key, std::vector<std::uint64_t> combo)
 {
     if (combo.empty())
         return;
@@ -121,7 +120,7 @@ void ButtonBoard::assign(std::uint32_t key, std::vector<std::uint64_t> combo)
     settings->setButtonMapping(std::move(changed));
 }
 
-void ButtonBoard::reset(std::uint32_t key)
+void ButtonBoard::reset(RemapTarget key)
 {
     const ButtonMapping defaults = ControllerSettings::defaultButtonMapping();
     const auto found = defaults.find(key);

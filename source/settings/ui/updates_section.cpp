@@ -47,12 +47,12 @@ auto UpdatesSection::body(composition::Context& context) const -> composition::E
     std::vector<composition::Element> shown;
     shown.push_back(rows.value(rows.text("akira/settings/version"),
         std::string("Akira ") + app::version::string() + " (" + app::version::channel() + ")"));
-    shown.push_back(rows.picker<std::string>(rows.text("akira/update/channel"), "", std::move(channels),
+    shown.push_back(rows.picker<std::string>(rows.text("akira/update/channel"), "settings/updateChannel", std::move(channels),
         [&app] { return app.updateChannel() == "rc" ? std::string("rc") : std::string("stable"); },
         [&app](std::string chosen) { app.setUpdateChannel(chosen); }));
-    shown.push_back(rows.toggle(rows.text("akira/update/auto_check"), "", [&app] { return app.autoCheckUpdates(); },
+    shown.push_back(rows.toggle(rows.text("akira/update/auto_check"), "settings/autoCheckUpdates", [&app] { return app.autoCheckUpdates(); },
         [&app](bool value) { app.setAutoCheckUpdates(value); }));
-    shown.push_back(rows.action(rows.text("akira/update/check_now"), "refresh", "", [edit] { edit->checkForUpdate(); })
+    shown.push_back(rows.action(rows.text("akira/update/check_now"), "refresh", "settings/checkForUpdates", [edit] { edit->checkForUpdate(); })
                         .disabled(status.checking));
     if (!state.empty())
         shown.push_back(rows.note(state, false));

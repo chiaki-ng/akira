@@ -16,7 +16,7 @@ public:
     enum class Action { None, ChooseProfile, Retry, Invite };
 
     struct Row {
-        std::uint8_t slot = 0;
+        libchiaking::controllers::SeatNumber slot;
         int player = 1;
         std::string device;
         std::string status;
@@ -41,7 +41,7 @@ public:
     auto candidates() const -> std::vector<Candidate>;
     auto seated() const -> int;
     auto full() const -> bool;
-    auto lowestOpen() const -> std::optional<std::uint8_t>;
+    auto lowestOpen() const -> std::optional<libchiaking::controllers::SeatNumber>;
 
     static auto needsAnotherAccount(const CouchSeat& seat) -> bool;
     static auto tone(SeatPhase phase) -> Tone;
@@ -49,15 +49,16 @@ public:
 private:
     struct Seated {
         PadId pad{};
-        std::uint8_t slot = 0;
+        libchiaking::controllers::SeatNumber slot;
         std::string label;
     };
 
     auto status(int player, const CouchSeat& seat) const -> std::string;
     auto failure(const CouchSeat& seat) const -> std::string;
-    auto withAccount(const std::string& text, std::uint8_t slot) const -> std::string;
-    auto taken(std::uint8_t slot) const -> bool;
-    auto hasProfiles(std::uint8_t slot) const -> bool;
+    auto withAccount(const std::string& text, libchiaking::controllers::SeatNumber slot) const -> std::string;
+    auto taken(libchiaking::controllers::SeatNumber slot) const -> bool;
+    auto hasProfiles(libchiaking::controllers::SeatNumber slot) const -> bool;
+    static auto addedSeats() -> std::vector<libchiaking::controllers::SeatNumber>;
 
     const CouchTable* table;
     const app::Strings* strings;

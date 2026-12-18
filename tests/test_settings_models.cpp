@@ -54,8 +54,8 @@ TEST(button_board_assigns_resets_and_flags_conflicts)
     akira::play::ControllerSettings controllers(store);
     store.finishLoading();
     ButtonBoard board(controllers);
-    const std::uint32_t cross = akira::play::remapKey(akira::play::RemapTarget::Cross);
-    const std::uint32_t moon = akira::play::remapKey(akira::play::RemapTarget::Moon);
+    const akira::play::RemapTarget cross = akira::play::RemapTarget::Cross;
+    const akira::play::RemapTarget moon = akira::play::RemapTarget::Moon;
     CHECK(board.isDefault(cross));
     board.assign(cross, board.mapping(moon));
     CHECK(!board.isDefault(cross));
@@ -73,6 +73,10 @@ TEST(config_listing_masks_secrets_and_colours_tokens)
     CHECK_EQ(ConfigListing::censored("app_token = 'abcdefghijk'"), std::string("app_token = '****ghijk'"));
     CHECK_EQ(ConfigListing::censored("remote_play_token = 'abcdefghijk'"), std::string("remote_play_token = '****ghijk'"));
     CHECK_EQ(ConfigListing::censored("console_pin = '1234'"), std::string("console_pin = '****'"));
+    CHECK_EQ(ConfigListing::censored("device_id = 'abcdefghijk'"), std::string("device_id = '****ghijk'"));
+    CHECK_EQ(ConfigListing::censored("app_refresh_token = 'abcdefghijk'"), std::string("app_refresh_token = '****ghijk'"));
+    CHECK_EQ(ConfigListing::censored("remote_play_refresh_token = 'abcdefghijk'"),
+        std::string("remote_play_refresh_token = '****ghijk'"));
     const ConfigListing::Line header = ConfigListing::parse("[stream.local]");
     CHECK(header.header);
     CHECK_EQ(header.pieces.size(), std::size_t{ 5 });

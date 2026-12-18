@@ -9,7 +9,6 @@ class NoUpdateProvider final : public UpdateProvider
 {
 public:
     void prepare(int, char*[]) override {}
-    std::span<const char* const> helpFiles() const override { return {}; }
 
     UpdateCheckResult checkForUpdate(const std::string&) override { return std::unexpected("updates are not supplied"); }
     std::optional<std::string> fetchExpectedSha256(const UpdateInfo&) override { return std::nullopt; }

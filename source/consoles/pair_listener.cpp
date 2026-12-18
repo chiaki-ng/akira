@@ -6,6 +6,7 @@
 #include "network/socket.hpp"
 #include "util/json_document.hpp"
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <chrono>
@@ -33,17 +34,6 @@ namespace akira::consoles {
 
 namespace {
 
-
-bool recvExact(int fd, uint8_t* buf, std::size_t n) {
-    std::size_t got = 0;
-    while (got < n) {
-        ssize_t r = recv(fd, buf + got, n - got, 0);
-        if (r <= 0)
-            return false;
-        got += static_cast<std::size_t>(r);
-    }
-    return true;
-}
 
 bool sendExact(int fd, const uint8_t* buf, std::size_t n) {
     std::size_t sent = 0;
@@ -133,6 +123,31 @@ void PairListener::stop() {
     thread_ = libchiaking::platform::Thread{};
 }
 
+bool PairListener::receive(int fd, std::span<std::byte> into, const libchiaking::platform::StopToken& stop,
+                           std::chrono::steady_clock::time_point deadline) {
+    std::size_t got = 0;
+    while (got < into.size()) {
+        if (stop.stop_requested())
+            return false;
+        const auto left = std::chrono::ceil<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now());
+        if (left <= std::chrono::milliseconds::zero())
+            return false;
+        struct pollfd pfd = {};
+        pfd.fd = fd;
+        pfd.events = POLLIN;
+        const int ready = poll(&pfd, 1, static_cast<int>(std::min(left, kReceiveSlice).count()));
+        if (ready < 0)
+            return false;
+        if (ready == 0)
+            continue;
+        const ssize_t r = recv(fd, into.data() + got, into.size() - got, 0);
+        if (r <= 0)
+            return false;
+        got += static_cast<std::size_t>(r);
+    }
+    return true;
+}
+
 void PairListener::run(int port, const libchiaking::AccessCode& code, const libchiaking::platform::StopToken& stop) {
     const auto listening = network::Socket::open(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (!listening) {
@@ -195,6 +210,7 @@ void PairListener::run(int port, const libchiaking::AccessCode& code, const libc
         setsockopt(clientSock, SOL_SOCKET, SO_RCVTIMEO, &ctv, sizeof(ctv));
 
         if (onEvent_) onEvent_(ListenerEvent::ClientConnected);
+        const auto clientDeadline = std::chrono::steady_clock::now() + kClientWindow;
 
         std::optional<KeyExchange::Offer> offered = exchange.offer();
         if (!offered) {
@@ -209,7 +225,7 @@ void PairListener::run(int port, const libchiaking::AccessCode& code, const libc
         }
 
         std::vector<std::byte> buf(KeyExchange::sealedHeaderSize);
-        if (!recvExact(clientSock, reinterpret_cast<uint8_t*>(buf.data()), KeyExchange::sealedHeaderSize)) {
+        if (!receive(clientSock, buf, stop, clientDeadline)) {
             if (onEvent_) onEvent_(ListenerEvent::Error);
             continue;
         }
@@ -222,8 +238,7 @@ void PairListener::run(int port, const libchiaking::AccessCode& code, const libc
         }
 
         buf.resize(KeyExchange::sealedHeaderSize + ctLen + KeyExchange::macSize);
-        if (!recvExact(clientSock, reinterpret_cast<uint8_t*>(buf.data()) + KeyExchange::sealedHeaderSize,
-                ctLen + KeyExchange::macSize)) {
+        if (!receive(clientSock, std::span(buf).subspan(KeyExchange::sealedHeaderSize), stop, clientDeadline)) {
             if (onEvent_) onEvent_(ListenerEvent::Error);
             continue;
         }

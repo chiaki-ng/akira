@@ -5,6 +5,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <stop_token>
 #include <string>
 
 #include "app/services.hpp"
@@ -37,13 +38,12 @@ public:
 private:
     static constexpr std::int64_t launchCheckInterval = 86400;
 
-    static void run(Services& services, const std::shared_ptr<std::atomic<bool>>& alive,
-        const std::shared_ptr<std::atomic<bool>>& cancelled, const platform::UpdateInfo& info,
-        const std::function<void(UpdateProgress)>& progress);
+    static void run(Services& services, const std::shared_ptr<std::atomic<bool>>& alive, std::stop_token cancelled,
+        const platform::UpdateInfo& info, const std::function<void(UpdateProgress)>& progress);
 
     Services& services;
     std::optional<platform::UpdateInfo> offered;
-    std::shared_ptr<std::atomic<bool>> cancelled = std::make_shared<std::atomic<bool>>(false);
+    std::stop_source installing;
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
 };
 

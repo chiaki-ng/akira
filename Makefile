@@ -105,6 +105,10 @@ ARISA_TEST_MODELS   = $(CURDIR)/source/log/log.cpp \
                       $(CORE_DIR)/src/core/version.cpp \
                       $(CORE_DIR)/src/core/play/model/outcome.cpp \
                       $(CORE_DIR)/src/core/consoles/model/pairing/pairing.cpp \
+                      $(CORE_DIR)/src/core/consoles/model/search/subnet.cpp \
+                      $(CORE_DIR)/src/platform/net/address.cpp \
+                      $(CORE_DIR)/src/platform/net/posix.cpp \
+                      $(CORE_DIR)/src/platform/random/darwin.cpp \
                       $(CORE_DIR)/src/platform/memory/secure_zero_darwin.cpp
 ARISA_TEST_SCREENS  = $(CURDIR)/source/consoles/ui/console_shelf.cpp \
                       $(CURDIR)/source/consoles/ui/console_grid.cpp \
@@ -192,6 +196,7 @@ TEST_SRC     := $(wildcard $(CURDIR)/tests/*.cpp) \
                 $(CURDIR)/source/consoles/console_address.cpp \
                 $(CURDIR)/source/consoles/console_entry.cpp \
                 $(CURDIR)/source/consoles/console_list.cpp \
+                $(CURDIR)/source/consoles/account_console_match.cpp \
                 $(CURDIR)/source/consoles/takion_pin_choice.cpp \
                 $(CURDIR)/source/consoles/psn_identity.cpp \
                 $(CURDIR)/source/accounts/cooldown.cpp \
@@ -223,6 +228,7 @@ TEST_SRC     := $(wildcard $(CURDIR)/tests/*.cpp) \
                 $(CURDIR)/source/play/diagnostics_report.cpp \
                 $(CURDIR)/source/play/screenshot_chord.cpp \
                 $(CURDIR)/source/play/touchpad_click.cpp \
+                $(CURDIR)/source/play/touchpad_area.cpp \
                 $(CURDIR)/source/play/present_timing.cpp \
                 $(CURDIR)/source/play/present_loop.cpp \
                 $(CURDIR)/source/play/audio_gain.cpp \

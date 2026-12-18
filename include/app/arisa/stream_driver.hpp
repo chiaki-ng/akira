@@ -18,6 +18,7 @@
 #include "app/background_work.hpp"
 #include "app/services.hpp"
 #include "app/ui_window.hpp"
+#include "consoles/discovery_gate.hpp"
 #include "consoles/ui/console_starter.hpp"
 #include "log/log.hpp"
 #include "log/log_tail.hpp"
@@ -96,9 +97,9 @@ public:
     void onEnded(const libchiaking::play::Outcome& outcome) override;
     void onRefused(const libchiaking::play::StartRefusal& refusal) override;
     void onLoginPinNeeded(bool previousWasWrong) override;
-    void onSeatPasscodeNeeded(uint8_t slot, bool retry) override;
-    void onSeatRefused(uint8_t slot, const libchiaking::play::SeatRefusal& refusal) override;
-    void onSeatDropped(uint8_t slot) override;
+    void onSeatPasscodeNeeded(libchiaking::controllers::SeatNumber seat, bool retry) override;
+    void onSeatRefused(libchiaking::controllers::SeatNumber seat, const libchiaking::play::SeatRefusal& refusal) override;
+    void onSeatDropped(libchiaking::controllers::SeatNumber seat) override;
 
 private:
     using Clock = std::chrono::steady_clock;
@@ -132,6 +133,7 @@ private:
     void focusChanged(bool focused);
     static auto overlayMode(play::DiagnosticsAppearance::Level level) -> play::StatsOverlayMode;
     void stop();
+    void endAttempt();
     auto offersRest() const -> bool;
     void askRest();
     void finishLeave(bool rest);
@@ -155,6 +157,8 @@ private:
     play::ConnectFlow flow;
     std::shared_ptr<play::Connection> connection;
     std::optional<BackgroundWork::Pause> backgroundPause;
+    std::optional<consoles::DiscoveryGate::Hold> discoveryHold;
+    std::optional<libchiaking::AccessCode> typedPin;
     consoles::Host* host = nullptr;
     std::string lastConsole;
     std::optional<std::string> preparing;

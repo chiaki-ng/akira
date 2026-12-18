@@ -1,6 +1,5 @@
 #include "play/controller_settings.hpp"
 #include "play/remap_target.hpp"
-#include "play/swipe_direction.hpp"
 #include "play/switch_button.hpp"
 #include "settings/settings_store.hpp"
 #include "log/log.hpp"
@@ -26,29 +25,31 @@ ControllerSettings::~ControllerSettings()
 void ControllerSettings::read(const toml::table& config)
 {
     const auto input = config["input"];
-    if (auto val = input["haptic"].value<int64_t>())
+    if (auto val = input["haptic"].value<int64_t>(); val && *val >= 0
+        && *val <= std::to_underlying(HapticPreset::ConsoleRumble))
         haptic = static_cast<HapticPreset>(*val);
-    if (auto val = input["gyro_source"].value<int64_t>())
+    if (auto val = input["gyro_source"].value<int64_t>(); val && *val >= 0
+        && *val <= std::to_underlying(GyroSource::Right))
         gyro = static_cast<GyroSource>(*val);
 
     const auto* rumble = input["rumble"].as_table();
     if (rumble)
         readRumble(*rumble);
 
+    if (!config.empty() && rumbleProfiles.find(kRumbleKeySwitch) == rumbleProfiles.end()) {
+        rumbleProfiles[kRumbleKeySwitch] = legacySwitchProfile(rumble);
+        log::info("rumble profiles: migrated existing settings into the switch profile");
+    }
+
+    const auto oldSwitch = rumbleProfiles.find(kRumbleKeySwitch);
+    const RumbleProfile inherited =
+        oldSwitch != rumbleProfiles.end() ? oldSwitch->second : legacySwitchProfile(rumble);
+    for (const char* key : {kRumbleKeyJoyCon, kRumbleKeySwitchPro}) {
+        if (rumbleProfiles.find(key) == rumbleProfiles.end())
+            rumbleProfiles[key] = inherited;
+    }
+
     if (!config.empty()) {
-        if (rumbleProfiles.find(kRumbleKeySwitch) == rumbleProfiles.end()) {
-            rumbleProfiles[kRumbleKeySwitch] = legacySwitchProfile(rumble);
-            log::info("rumble profiles: migrated existing settings into the switch profile");
-        }
-
-        const auto oldSwitch = rumbleProfiles.find(kRumbleKeySwitch);
-        const RumbleProfile inherited =
-            oldSwitch != rumbleProfiles.end() ? oldSwitch->second : SwitchRumbleProfile();
-        for (const char* key : {kRumbleKeyJoyCon, kRumbleKeySwitchPro}) {
-            if (rumbleProfiles.find(key) == rumbleProfiles.end())
-                rumbleProfiles[key] = inherited;
-        }
-
         if (rumbleProfiles.find(kRumbleKeyDualSense) == rumbleProfiles.end()) {
             RumbleProfile dualSense = DefaultRumbleProfile();
             dualSense.output_mode = PadOutputMode::Native;
@@ -147,8 +148,8 @@ void ControllerSettings::readButtonMapping(const toml::table& table)
 {
     ButtonMapping loaded = *buttonMapping();
     for (const auto& [key, value] : table) {
-        const uint32_t chiakiButton = chiakiButtonOf(std::string(key.str()));
-        if (chiakiButton == 0)
+        const std::optional<RemapTarget> target = targetNamed(std::string(key.str()));
+        if (!target)
             continue;
 
         if (const auto* buttons = value.as_array()) {
@@ -159,7 +160,7 @@ void ControllerSettings::readButtonMapping(const toml::table& table)
                         combo.push_back(hidButton);
                 }
             }
-            loaded[chiakiButton] = combo;
+            loaded[*target] = combo;
         }
     }
     if (auto val = table["touchpad_enabled"].value<bool>())
@@ -181,7 +182,7 @@ void ControllerSettings::write(toml::table& config) const
 {
     toml::table input;
     input.insert("haptic", std::to_underlying(haptic));
-    input.insert("gyro_source", std::to_underlying(gyro));
+    input.insert("gyro_source", std::to_underlying(gyro.load()));
 
     toml::table rumble;
     for (const auto& [key, profile] : rumbleProfiles) {
@@ -189,13 +190,10 @@ void ControllerSettings::write(toml::table& config) const
         entry.insert("strength", static_cast<double>(profile.strength));
         entry.insert("ceiling", static_cast<double>(profile.ceiling));
         entry.insert("per_motor", profile.per_motor);
-
-        if (!profile.per_motor) {
-            entry.insert("freq_low", static_cast<double>(profile.freq_low));
-            entry.insert("freq_high", static_cast<double>(profile.freq_high));
-            entry.insert("envelope_attack", static_cast<double>(profile.envelope_attack));
-            entry.insert("envelope_decay", static_cast<double>(profile.envelope_decay));
-        }
+        entry.insert("freq_low", static_cast<double>(profile.freq_low));
+        entry.insert("freq_high", static_cast<double>(profile.freq_high));
+        entry.insert("envelope_attack", static_cast<double>(profile.envelope_attack));
+        entry.insert("envelope_decay", static_cast<double>(profile.envelope_decay));
 
         entry.insert("haptic_intensity", static_cast<int64_t>(std::to_underlying(profile.haptic_intensity)));
         entry.insert("output_mode", static_cast<int64_t>(std::to_underlying(profile.output_mode)));
@@ -212,8 +210,8 @@ void ControllerSettings::write(toml::table& config) const
     toml::table buttons;
     const std::shared_ptr<const ButtonMapping> current = buttonMapping();
     if (*current != defaultButtonMapping()) {
-        for (const auto& [chiakiButton, combo] : *current) {
-            const std::string key = chiakiButtonKey(chiakiButton);
+        for (const auto& [target, combo] : *current) {
+            const std::string key = targetKey(target);
             if (key.empty())
                 continue;
 
@@ -270,14 +268,14 @@ void ControllerSettings::resetRumbleProfile(const std::string& key)
     rumbleProfiles[key] = defaultRumbleProfile(key);
 }
 
-bool ControllerSettings::isButtonEnabled(uint32_t chiakiButton) const
+bool ControllerSettings::isButtonEnabled(RemapTarget target) const
 {
-    switch (chiakiButton) {
-        case remapKey(RemapTarget::Touchpad): return touchpad;
-        case SWIPE_TOUCHPAD_UP: return swipeUp;
-        case SWIPE_TOUCHPAD_DOWN: return swipeDown;
-        case SWIPE_TOUCHPAD_LEFT: return swipeLeft;
-        case SWIPE_TOUCHPAD_RIGHT: return swipeRight;
+    switch (target) {
+        case RemapTarget::Touchpad: return touchpad;
+        case RemapTarget::SwipeUp: return swipeUp;
+        case RemapTarget::SwipeDown: return swipeDown;
+        case RemapTarget::SwipeLeft: return swipeLeft;
+        case RemapTarget::SwipeRight: return swipeRight;
         default: return true;
     }
 }
@@ -298,24 +296,24 @@ void ControllerSettings::setButtonMapping(ButtonMapping value)
 ButtonMapping ControllerSettings::defaultButtonMapping()
 {
     ButtonMapping defaults;
-    defaults[remapKey(RemapTarget::Cross)] = {bits(SwitchButton::B)};
-    defaults[remapKey(RemapTarget::Moon)] = {bits(SwitchButton::A)};
-    defaults[remapKey(RemapTarget::Box)] = {bits(SwitchButton::Y)};
-    defaults[remapKey(RemapTarget::Pyramid)] = {bits(SwitchButton::X)};
-    defaults[remapKey(RemapTarget::L1)] = {bits(SwitchButton::L)};
-    defaults[remapKey(RemapTarget::R1)] = {bits(SwitchButton::R)};
-    defaults[remapKey(RemapTarget::L2)] = {bits(SwitchButton::ZL)};
-    defaults[remapKey(RemapTarget::R2)] = {bits(SwitchButton::ZR)};
-    defaults[remapKey(RemapTarget::L3)] = {bits(SwitchButton::StickL)};
-    defaults[remapKey(RemapTarget::R3)] = {bits(SwitchButton::StickR)};
-    defaults[remapKey(RemapTarget::Options)] = {bits(SwitchButton::Plus)};
-    defaults[remapKey(RemapTarget::Share)] = {};
-    defaults[remapKey(RemapTarget::Touchpad)] = {};
-    defaults[remapKey(RemapTarget::Ps)] = {bits(SwitchButton::Minus)};
-    defaults[SWIPE_TOUCHPAD_UP] = {};
-    defaults[SWIPE_TOUCHPAD_DOWN] = {};
-    defaults[SWIPE_TOUCHPAD_LEFT] = {};
-    defaults[SWIPE_TOUCHPAD_RIGHT] = {};
+    defaults[RemapTarget::Cross] = {bits(SwitchButton::B)};
+    defaults[RemapTarget::Moon] = {bits(SwitchButton::A)};
+    defaults[RemapTarget::Box] = {bits(SwitchButton::Y)};
+    defaults[RemapTarget::Pyramid] = {bits(SwitchButton::X)};
+    defaults[RemapTarget::L1] = {bits(SwitchButton::L)};
+    defaults[RemapTarget::R1] = {bits(SwitchButton::R)};
+    defaults[RemapTarget::L2] = {bits(SwitchButton::ZL)};
+    defaults[RemapTarget::R2] = {bits(SwitchButton::ZR)};
+    defaults[RemapTarget::L3] = {bits(SwitchButton::StickL)};
+    defaults[RemapTarget::R3] = {bits(SwitchButton::StickR)};
+    defaults[RemapTarget::Options] = {bits(SwitchButton::Plus)};
+    defaults[RemapTarget::Share] = {};
+    defaults[RemapTarget::Touchpad] = {};
+    defaults[RemapTarget::Ps] = {bits(SwitchButton::Minus)};
+    defaults[RemapTarget::SwipeUp] = {};
+    defaults[RemapTarget::SwipeDown] = {};
+    defaults[RemapTarget::SwipeLeft] = {};
+    defaults[RemapTarget::SwipeRight] = {};
     return defaults;
 }
 
@@ -344,16 +342,16 @@ uint64_t ControllerSettings::hidButtonOf(const std::string& name)
     return button ? bits(*button) : 0;
 }
 
-std::string ControllerSettings::chiakiButtonKey(uint32_t button)
+std::string ControllerSettings::targetKey(RemapTarget target)
 {
-    const auto found = std::ranges::find(remapKeys, button, &std::pair<std::string_view, uint32_t>::second);
+    const auto found = std::ranges::find(remapKeys, target, &std::pair<std::string_view, RemapTarget>::second);
     return found == remapKeys.end() ? std::string() : std::string(found->first);
 }
 
-uint32_t ControllerSettings::chiakiButtonOf(const std::string& key)
+std::optional<RemapTarget> ControllerSettings::targetNamed(const std::string& key)
 {
-    const auto found = std::ranges::find(remapKeys, key, &std::pair<std::string_view, uint32_t>::first);
-    return found == remapKeys.end() ? 0 : found->second;
+    const auto found = std::ranges::find(remapKeys, key, &std::pair<std::string_view, RemapTarget>::first);
+    return found == remapKeys.end() ? std::nullopt : std::optional<RemapTarget>(found->second);
 }
 
 }

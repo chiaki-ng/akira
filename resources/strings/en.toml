@@ -420,6 +420,7 @@
 "akira/hosts/title" = "PlayStation Consoles"
 "akira/hosts/token_expired_refreshing" = "Token expired, refreshing..."
 "akira/hosts/token_refresh_failed" = "Token refresh failed: {0}"
+"akira/hosts/unknown" = "Unknown"
 "akira/hosts/wake" = "Wake"
 "akira/hosts/wake_and_play" = "Wake and play"
 "akira/hosts/wake_failed" = "Failed to wake {0}"

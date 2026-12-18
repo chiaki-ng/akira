@@ -18,7 +18,6 @@ public:
     explicit OuncePlatformFactory(PlatformServices services);
 
     PlatformInfo info() const noexcept override;
-    std::span<const char* const> helpFiles() const override;
 
     per_mode::PerModeDisplayProvider& display() override { return m_display; }
     github::GithubUpdateProvider& updates() override { return m_updates; }

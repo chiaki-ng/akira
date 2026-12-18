@@ -8,9 +8,8 @@
 namespace akira::platform::nxext
 {
 
-IpcStatsService::IpcStatsService(play::Session* session, const network::WireGuardManager& wireGuard)
-    : m_session(session)
-    , m_wire_guard(wireGuard)
+IpcStatsService::IpcStatsService(const network::WireGuardManager& wireGuard)
+    : m_wire_guard(wireGuard)
 {
     memset(&m_server, 0, sizeof(m_server));
     memset(&m_thread, 0, sizeof(m_thread));
@@ -21,16 +20,16 @@ IpcStatsService::~IpcStatsService()
     Stop();
 }
 
-void IpcStatsService::Start()
+std::expected<void, Result> IpcStatsService::Start()
 {
     if (m_running)
-        return;
+        return {};
 
     Result rc = ipcServerInit(&m_server, AKIRA_IPC_SERVICE_NAME, 4);
     if (R_FAILED(rc))
     {
         log::error("IpcStatsService: failed to init server: 0x{:X}", rc);
-        return;
+        return std::unexpected(rc);
     }
 
     s32 priority;
@@ -39,7 +38,7 @@ void IpcStatsService::Start()
     {
         log::error("IpcStatsService: failed to get thread priority: 0x{:X}", rc);
         ipcServerExit(&m_server);
-        return;
+        return std::unexpected(rc);
     }
 
     rc = threadCreate(&m_thread, &ProcessThreadFunc, this, NULL, 0x2000, priority, -2);
@@ -47,7 +46,7 @@ void IpcStatsService::Start()
     {
         log::error("IpcStatsService: failed to create thread: 0x{:X}", rc);
         ipcServerExit(&m_server);
-        return;
+        return std::unexpected(rc);
     }
 
     rc = threadStart(&m_thread);
@@ -56,11 +55,24 @@ void IpcStatsService::Start()
         log::error("IpcStatsService: failed to start thread: 0x{:X}", rc);
         threadClose(&m_thread);
         ipcServerExit(&m_server);
-        return;
+        return std::unexpected(rc);
     }
 
     m_running = true;
     log::info("IpcStatsService: started on service '{}'", AKIRA_IPC_SERVICE_NAME);
+    return {};
+}
+
+void IpcStatsService::Attach(play::Session& session)
+{
+    const std::scoped_lock lock(m_session_mutex);
+    m_session = &session;
+}
+
+void IpcStatsService::Detach()
+{
+    const std::scoped_lock lock(m_session_mutex);
+    m_session = nullptr;
 }
 
 void IpcStatsService::Stop()
@@ -106,14 +118,16 @@ Result IpcStatsService::ServiceHandler(void* userdata, const IpcServerRequest* r
 
         case AkiraIpcCmd_IsStreamActive:
         {
+            const std::scoped_lock lock(self->m_session_mutex);
             *out_dataSize = sizeof(u8);
-            *(u8*)out_data = self->m_stream_active ? 1 : 0;
+            *(u8*)out_data = self->m_session ? 1 : 0;
             return 0;
         }
 
         case AkiraIpcCmd_GetStreamStats:
         {
-            if (!self->m_stream_active)
+            const std::scoped_lock lock(self->m_session_mutex);
+            if (!self->m_session)
                 return AKIRA_ERROR_NO_STREAM;
 
             if (r->hipc.meta.num_recv_buffers < 1)

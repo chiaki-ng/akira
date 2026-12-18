@@ -6,6 +6,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -13,7 +14,6 @@
 
 #include "play/remap_target.hpp"
 #include "play/rumble_profile.hpp"
-#include "play/swipe_direction.hpp"
 #include "settings/section.hpp"
 
 namespace akira::settings {
@@ -36,7 +36,7 @@ enum class GyroSource {
     Right = 2
 };
 
-using ButtonMapping = std::map<uint32_t, std::vector<uint64_t>>;
+using ButtonMapping = std::map<RemapTarget, std::vector<uint64_t>>;
 
 class ControllerSettings final : public settings::Section {
 public:
@@ -50,8 +50,8 @@ public:
 
     HapticPreset hapticPreset() const { return haptic; }
 
-    GyroSource gyroSource() const { return gyro; }
-    void setGyroSource(GyroSource source) { gyro = source; }
+    GyroSource gyroSource() const { return gyro.load(); }
+    void setGyroSource(GyroSource source) { gyro.store(source); }
 
     RumbleProfile rumbleProfile(const std::string& key) const;
     void setRumbleProfile(const std::string& key, const RumbleProfile& profile);
@@ -73,7 +73,7 @@ public:
     void setSwipeDownEnabled(bool enabled) { swipeDown = enabled; }
     void setSwipeLeftEnabled(bool enabled) { swipeLeft = enabled; }
     void setSwipeRightEnabled(bool enabled) { swipeRight = enabled; }
-    bool isButtonEnabled(uint32_t chiakiButton) const;
+    bool isButtonEnabled(RemapTarget target) const;
 
 private:
     static RumbleProfile defaultRumbleProfile(const std::string& key);
@@ -81,27 +81,27 @@ private:
     static RumbleProfile legacySwitchProfile(const toml::table* rumble);
     static std::string hidButtonName(uint64_t button);
     static uint64_t hidButtonOf(const std::string& name);
-    static std::string chiakiButtonKey(uint32_t button);
-    static uint32_t chiakiButtonOf(const std::string& key);
-    static constexpr std::array<std::pair<std::string_view, uint32_t>, 18> remapKeys{{
-        {"cross", remapKey(RemapTarget::Cross)},
-        {"circle", remapKey(RemapTarget::Moon)},
-        {"square", remapKey(RemapTarget::Box)},
-        {"triangle", remapKey(RemapTarget::Pyramid)},
-        {"l1", remapKey(RemapTarget::L1)},
-        {"r1", remapKey(RemapTarget::R1)},
-        {"l2", remapKey(RemapTarget::L2)},
-        {"r2", remapKey(RemapTarget::R2)},
-        {"l3", remapKey(RemapTarget::L3)},
-        {"r3", remapKey(RemapTarget::R3)},
-        {"options", remapKey(RemapTarget::Options)},
-        {"share", remapKey(RemapTarget::Share)},
-        {"touchpad", remapKey(RemapTarget::Touchpad)},
-        {"ps", remapKey(RemapTarget::Ps)},
-        {"swipe_up", SWIPE_TOUCHPAD_UP},
-        {"swipe_down", SWIPE_TOUCHPAD_DOWN},
-        {"swipe_left", SWIPE_TOUCHPAD_LEFT},
-        {"swipe_right", SWIPE_TOUCHPAD_RIGHT},
+    static std::string targetKey(RemapTarget target);
+    static std::optional<RemapTarget> targetNamed(const std::string& key);
+    static constexpr std::array<std::pair<std::string_view, RemapTarget>, 18> remapKeys{{
+        {"cross", RemapTarget::Cross},
+        {"circle", RemapTarget::Moon},
+        {"square", RemapTarget::Box},
+        {"triangle", RemapTarget::Pyramid},
+        {"l1", RemapTarget::L1},
+        {"r1", RemapTarget::R1},
+        {"l2", RemapTarget::L2},
+        {"r2", RemapTarget::R2},
+        {"l3", RemapTarget::L3},
+        {"r3", RemapTarget::R3},
+        {"options", RemapTarget::Options},
+        {"share", RemapTarget::Share},
+        {"touchpad", RemapTarget::Touchpad},
+        {"ps", RemapTarget::Ps},
+        {"swipe_up", RemapTarget::SwipeUp},
+        {"swipe_down", RemapTarget::SwipeDown},
+        {"swipe_left", RemapTarget::SwipeLeft},
+        {"swipe_right", RemapTarget::SwipeRight},
     }};
 
     void read(const toml::table& config);
@@ -111,7 +111,7 @@ private:
     settings::SettingsStore& store;
 
     HapticPreset haptic = HapticPreset::Disabled;
-    GyroSource gyro = GyroSource::Auto;
+    std::atomic<GyroSource> gyro{ GyroSource::Auto };
     std::map<std::string, RumbleProfile> rumbleProfiles;
     mutable std::mutex mappingMutex;
     std::shared_ptr<const ButtonMapping> mapping = std::make_shared<const ButtonMapping>(defaultButtonMapping());

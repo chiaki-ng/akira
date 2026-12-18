@@ -3,6 +3,8 @@
 #include "settings/developer_settings.hpp"
 #include "platform/stats/nxext/ipc_service.hpp"
 
+#include <utility>
+
 namespace akira::platform::nxext
 {
 
@@ -21,16 +23,18 @@ void NxextStatsProvider::streamStarted(play::Session& session)
         return;
     if (!m_ipc_service)
     {
-        m_ipc_service = std::make_unique<IpcStatsService>(&session, m_wire_guard);
-        m_ipc_service->Start();
+        auto service = std::make_unique<IpcStatsService>(m_wire_guard);
+        if (!service->Start())
+            return;
+        m_ipc_service = std::move(service);
     }
-    m_ipc_service->SetStreamActive(true);
+    m_ipc_service->Attach(session);
 }
 
 void NxextStatsProvider::streamStopped()
 {
     if (m_ipc_service)
-        m_ipc_service->SetStreamActive(false);
+        m_ipc_service->Detach();
 }
 
 }

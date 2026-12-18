@@ -47,3 +47,18 @@ TEST(help_catalog_has_every_row_the_arisa_settings_show)
     }
     CHECK(help.size() >= 61);
 }
+
+TEST(help_catalog_loads_the_updates_help_a_platform_ships)
+{
+    const HelpCatalog help(std::filesystem::path(AKIRA_RESOURCES_DIR) / "platform" / "nx" / "help", "");
+    CHECK(!help.body("settings/updateChannel").empty());
+    CHECK(!help.body("settings/autoCheckUpdates").empty());
+    CHECK(!help.body("settings/checkForUpdates").empty());
+}
+
+TEST(help_catalog_without_updates_help_still_loads_the_rest)
+{
+    const HelpCatalog help(std::filesystem::path(AKIRA_RESOURCES_DIR) / "help", "");
+    CHECK(help.body("settings/updateChannel").empty());
+    CHECK(!help.body("settings/rcasEnabled").empty());
+}

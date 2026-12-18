@@ -50,7 +50,7 @@ public:
     void waitIdle() override;
 
     void setStreamStats(const play::StreamStats& stats) override { m_stats = stats; }
-    float getRenderFPS() const override { return m_render_fps; }
+    float getRenderFPS() const override { return m_render_fps.load(std::memory_order_relaxed); }
     auto upscaling() const -> play::UpscalingSummary override;
     void setPaused(bool paused);
     void updateResolution(int width, int height) { m_frame_width = width; m_frame_height = height; }
@@ -204,6 +204,9 @@ private:
 
     void initFsr();
     void cleanupFsr();
+    void publishUpscaling();
+    mutable std::mutex m_upscaling_mutex;
+    play::UpscalingSummary m_upscaling;
     void recordFsrCommands();
     void computeFsrConstants();
 
@@ -227,7 +230,7 @@ private:
 
     uint64_t m_render_frame_count = 0;
     std::chrono::steady_clock::time_point m_render_fps_start;
-    float m_render_fps = 0.0f;
+    std::atomic<float> m_render_fps{0.0f};
     bool m_render_fps_init = false;
 
 };

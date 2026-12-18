@@ -55,7 +55,7 @@ public:
     void pinTakion(Host& host, std::optional<std::uint32_t> version);
     void chooseCodec(Host& host, std::optional<libchiaking::media::VideoCodec> codec);
     void remove(const std::string& name);
-    [[nodiscard]] std::expected<void, ManualRefusal> addManual(const std::string& name, const std::string& address,
+    [[nodiscard]] std::expected<std::string, ManualRefusal> addManual(const std::string& name, const std::string& address,
                                                                libchiaking::consoles::Generation generation);
 
 private:

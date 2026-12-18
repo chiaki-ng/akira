@@ -143,9 +143,9 @@ auto InputManager::applyMappedButtons(akira::platform::Pad& pad, libchiaking::co
 auto InputManager::consumedByCombos(const ButtonMapping& mapping, u64 buttons) const -> u64
 {
     u64 consumedButtons = 0;
-    for (const auto& [chiakiBtn, combo] : mapping) {
+    for (const auto& [target, combo] : mapping) {
         if (combo.size() <= 1) continue;
-        if (!m_controllers.isButtonEnabled(chiakiBtn))
+        if (!m_controllers.isButtonEnabled(target))
             continue;
         if (comboHeld(combo, buttons)) {
             for (uint64_t hidBtn : combo)
@@ -183,23 +183,25 @@ void InputManager::applyDpad(libchiaking::controllers::ControllerState& state, u
 void InputManager::applyMapping(const ButtonMapping& mapping, libchiaking::controllers::ControllerState& state,
     u64 buttons, u64 consumedButtons) const
 {
-    for (const auto& [chiakiBtn, combo] : mapping) {
+    for (const auto& [target, combo] : mapping) {
         if (combo.empty()) continue;
-        if (chiakiBtn & 0xFF000000) continue;
-        if (!m_controllers.isButtonEnabled(chiakiBtn))
+        if (!m_controllers.isButtonEnabled(target))
             continue;
 
         if (combo.size() == 1 && (consumedButtons & combo[0]))
             continue;
 
-        if (comboHeld(combo, buttons)) {
-            if (chiakiBtn == play::remapKey(RemapTarget::L2)) {
-                state.l2 = 0xff;
-            } else if (chiakiBtn == play::remapKey(RemapTarget::R2)) {
-                state.r2 = 0xff;
-            } else {
-                state.buttons |= chiakiBtn;
-            }
+        if (!comboHeld(combo, buttons))
+            continue;
+
+        switch (target) {
+            case RemapTarget::L2: state.l2 = 0xff; break;
+            case RemapTarget::R2: state.r2 = 0xff; break;
+            case RemapTarget::SwipeUp:
+            case RemapTarget::SwipeDown:
+            case RemapTarget::SwipeLeft:
+            case RemapTarget::SwipeRight: break;
+            default: state.buttons |= remapKey(target);
         }
     }
 }
@@ -275,7 +277,7 @@ void InputManager::update(libchiaking::controllers::ControllerInput& input)
 void InputManager::forgetTouches()
 {
     std::lock_guard<std::mutex> lock(m_state_mutex);
-    m_touch.forgetFingers();
+    m_touch.forget();
 }
 
 bool InputManager::readSixAxis(libchiaking::controllers::ControllerState& state)

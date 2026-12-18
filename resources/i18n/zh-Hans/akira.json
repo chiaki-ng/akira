@@ -118,6 +118,7 @@
     "eyebrow_ps5": "PLAYSTATION 5",
     "missing_locally": "在本地网络中未找到",
     "not_nearby": "不在附近",
+    "unknown": "未知",
     "not_registered": "未注册",
     "recent_start_failed": "无法启动 {0}",
     "recent_starting": "正在启动 {0}",

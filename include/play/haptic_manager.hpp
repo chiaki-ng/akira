@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <chrono>
 #include <atomic>
+#include <mutex>
 
 #include "play/ds5_intensity.hpp"
 #include "play/rumble_profile.hpp"
@@ -33,8 +34,8 @@ public:
 
     void setRumble(uint8_t left, uint8_t right);
     void processHapticAudio(std::span<const std::byte> pcm);
-    void cleanup();
     void releaseAfterHold();
+    void mute(bool muted);
 
     void setInputManager(InputManager* input) { m_input = input; }
 
@@ -43,9 +44,9 @@ public:
         m_console_vibration.store(wire, std::memory_order_relaxed);
     }
 
-    bool isLocked() const { return m_haptic_lock; }
+    bool isLocked() const { return m_haptic_lock.load(std::memory_order_acquire); }
 
-    const RumbleProfile& profile() const { return m_profile; }
+    RumbleProfile profile() const;
     void apply(const RumbleProfile& profile);
     float consoleVibrationScale() const;
     void emitHaptic(float left, float right);
@@ -67,6 +68,8 @@ private:
     std::atomic<uint8_t> m_console_vibration{
         (uint8_t)Ds5EffectIntensity::Strong};
     float m_envelope = 0.0f;
+    mutable std::mutex m_mutex;
+    std::atomic<bool> m_muted{false};
 
     std::uint32_t m_rumble_events = 0;
     std::uint32_t m_haptic_buffers = 0;
@@ -78,7 +81,7 @@ private:
 
 
 
-    bool m_haptic_lock = false;
+    std::atomic<bool> m_haptic_lock{false};
     int m_haptic_val = 0;
     std::chrono::steady_clock::time_point m_haptic_lock_time;
 };

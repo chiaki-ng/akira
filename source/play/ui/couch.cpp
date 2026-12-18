@@ -76,11 +76,11 @@ void Couch::stopClaim()
 void Couch::resetModes()
 {
     profileRetry = false;
-    pendingProfile = 0;
+    pendingProfile.reset();
     state.update([](View& view) {
         view.mode = Mode::Roster;
         view.rejected = false;
-        view.profileSlot = 0;
+        view.profileSlot = libchiaking::controllers::SeatNumber::first();
     });
 }
 
@@ -131,7 +131,7 @@ void Couch::invite()
         claim();
         return;
     }
-    if (const std::optional<std::uint8_t> slot = board.lowestOpen())
+    if (const std::optional<libchiaking::controllers::SeatNumber> slot = board.lowestOpen())
         chooseProfile(*slot, false);
 }
 
@@ -144,13 +144,13 @@ void Couch::claim()
     refresh();
 }
 
-void Couch::chooseProfile(std::uint8_t slot, bool retry)
+void Couch::chooseProfile(libchiaking::controllers::SeatNumber slot, bool retry)
 {
-    if (!seats->ps5() || slot == 0 || slot >= CouchTable::seatCount)
+    if (!seats->ps5() || slot.is_first())
         return;
     stopClaim();
     profileRetry = retry;
-    pendingProfile = 0;
+    pendingProfile.reset();
     const bool rejected = retry && SeatBoard::needsAnotherAccount(seats->seat(slot));
     state.update([slot, rejected](View& view) {
         view.mode = Mode::ChoosingProfile;
@@ -160,11 +160,11 @@ void Couch::chooseProfile(std::uint8_t slot, bool retry)
     refresh();
 }
 
-void Couch::selectProfile(std::int64_t profile)
+void Couch::selectProfile(accounts::ProfileId profile)
 {
     if (state.get().mode != Mode::ChoosingProfile)
         return;
-    const std::uint8_t slot = state.get().profileSlot;
+    const libchiaking::controllers::SeatNumber slot = state.get().profileSlot;
     if (profileRetry)
     {
         seats->removePlayer(slot);
@@ -179,14 +179,14 @@ void Couch::selectProfile(std::int64_t profile)
     claim();
 }
 
-void Couch::joined(PadId pad, std::uint8_t slot)
+void Couch::joined(PadId pad, libchiaking::controllers::SeatNumber slot)
 {
     state.write(&View::mode, Mode::Roster);
     const bool ps5 = seats->ps5();
-    const std::optional<std::int64_t> profile = ps5 ? std::optional<std::int64_t>(pendingProfile) : std::nullopt;
+    const std::optional<accounts::ProfileId> profile = ps5 ? pendingProfile : std::nullopt;
     if (!seats->addPlayer(slot, profile))
     {
-        log::warning("[COUCH] player {} could not join on pad {}", slot + 1, static_cast<std::uint32_t>(pad));
+        log::warning("[COUCH] player {} could not join on pad {}", slot.index() + 1, static_cast<std::uint32_t>(pad));
         seats->release(pad);
         if (ps5)
             chooseProfile(slot, false);
@@ -194,7 +194,7 @@ void Couch::joined(PadId pad, std::uint8_t slot)
             refresh();
         return;
     }
-    pendingProfile = 0;
+    pendingProfile.reset();
     refresh();
 }
 
@@ -203,17 +203,17 @@ void Couch::leave(PadId pad)
     const std::vector<SeatBoard::Row>& rows = state.get().rows;
     const auto seated = std::ranges::find(rows, std::optional<PadId>(pad), &SeatBoard::Row::pad);
     seats->release(pad);
-    if (seated != rows.end() && seated->slot != 0)
+    if (seated != rows.end() && seated->slot.is_added())
         seats->removePlayer(seated->slot);
     refresh();
 }
 
-void Couch::retry(std::uint8_t slot)
+void Couch::retry(libchiaking::controllers::SeatNumber slot)
 {
     const bool ps5 = seats->ps5();
-    const std::int64_t profile = seats->seat(slot).profileId;
+    const std::optional<accounts::ProfileId> profile = seats->seat(slot).profileId;
     seats->removePlayer(slot);
-    if (!seats->addPlayer(slot, ps5 ? std::optional<std::int64_t>(profile) : std::nullopt) && ps5)
+    if (!seats->addPlayer(slot, ps5 ? profile : std::nullopt) && ps5)
     {
         chooseProfile(slot, true);
         return;
@@ -274,7 +274,7 @@ void Couch::answerArrival(Arrival answer)
         done(answer);
 }
 
-void Couch::askPasscode(std::uint8_t slot, bool retry, Closed closed)
+void Couch::askPasscode(libchiaking::controllers::SeatNumber slot, bool retry, Closed closed)
 {
     if (state.get().passcode)
         return;

@@ -30,6 +30,7 @@ private:
     Screenshot(std::uint32_t width, std::uint32_t height, std::vector<std::byte> rgba);
 
     static void append(void* context, void* data, int size);
+    static auto freeTarget(const std::filesystem::path& folder, const std::string& name) -> std::filesystem::path;
 
     std::uint32_t wide;
     std::uint32_t tall;

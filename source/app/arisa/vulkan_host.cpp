@@ -122,13 +122,16 @@ void VulkanHost::attach(VulkanPresenter* presenter)
 {
     const std::scoped_lock lock(presenting);
     active = presenter;
+    currentSerial.store(0, std::memory_order_release);
 }
 
 void VulkanHost::detach(VulkanPresenter* presenter)
 {
     const std::scoped_lock lock(presenting);
-    if (active == presenter)
-        active = nullptr;
+    if (active != presenter)
+        return;
+    active = nullptr;
+    currentSerial.store(0, std::memory_order_release);
 }
 
 auto VulkanHost::captureStream(StreamCapture::Delivery& delivery) -> bool

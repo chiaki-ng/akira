@@ -491,10 +491,8 @@ public:
         made.ps5 = ps5;
         made.paired = paired;
         made.discovered = true;
-        made.standby = standby;
-        made.ready = !standby;
         made.hasAddress = true;
-        made.presence = standby ? "Standby" : "Ready";
+        made.presence = standby ? libchiaking::consoles::Presence::rest_mode : libchiaking::consoles::Presence::ready;
         return made;
     }
 
@@ -602,9 +600,9 @@ public:
             tests::FakeCouchTable::pad(2, "DualShock 4", akira::play::CouchTable::PadKind::PlayStation, true, true),
         };
         couchTable.listed[2].art = "img/pads/dualshock4.png";
-        couchTable.choices = { akira::play::CouchProfileChoice{ .profileId = 7, .label = "Couch guest" },
-            akira::play::CouchProfileChoice{ .profileId = 8, .label = "mika" },
-            akira::play::CouchProfileChoice{ .profileId = 9, .label = "aoi" } };
+        couchTable.choices = { akira::play::CouchProfileChoice{ .profileId = tests::FakeCouchTable::profile(7), .label = "Couch guest" },
+            akira::play::CouchProfileChoice{ .profileId = tests::FakeCouchTable::profile(8), .label = "mika" },
+            akira::play::CouchProfileChoice{ .profileId = tests::FakeCouchTable::profile(9), .label = "aoi" } };
         couchTable.seatPad(1, 1, akira::play::CouchSeat{ .phase = akira::play::SeatPhase::Playing, .accountLabel = "mika" });
         couch->refresh();
     }
@@ -1329,7 +1327,7 @@ TEST(arisa_shot_settings_details)
     shots.settingsModel().open(akira::settings::ui::SettingsModel::Detail::Mapping);
     REQUIRE(shots.start(shots.shell()));
     CHECK(shots.write("settings_mapping"));
-    shots.board().capture(akira::play::remapKey(akira::play::RemapTarget::Cross));
+    shots.board().capture(akira::play::RemapTarget::Cross);
     REQUIRE(shots.settle());
     CHECK(shots.write("settings_mapping_capture"));
     shots.board().cancel();
@@ -1349,7 +1347,7 @@ TEST(arisa_settings_capture_assigns_the_combo)
 {
     Shots shots;
     akira::play::ui::Mapping& board = shots.board();
-    const std::uint32_t cross = akira::play::remapKey(akira::play::RemapTarget::Cross);
+    const akira::play::RemapTarget cross = akira::play::RemapTarget::Cross;
     board.capture(cross);
     REQUIRE(board.view().get().capturing.has_value());
     board.cancel();
@@ -1509,7 +1507,7 @@ TEST(arisa_shot_couch_players)
     REQUIRE(shots.settle());
     CHECK(shots.couchModel().view().get().mode == akira::play::ui::Couch::Mode::ChoosingProfile);
     CHECK(shots.write("couch_choose_profile"));
-    shots.couchModel().selectProfile(9);
+    shots.couchModel().selectProfile(tests::FakeCouchTable::profile(9));
     shots.table().progress = 0.35F;
     shots.couchModel().refresh();
     REQUIRE(shots.settle());
@@ -1523,7 +1521,7 @@ TEST(arisa_shot_couch_refused_seat)
     shots.seatCouch();
     shots.table().seatPad(2, 2, akira::play::CouchSeat{ .phase = akira::play::SeatPhase::Failed,
         .refusal = libchiaking::play::SeatRefusal::account_not_on_console(libchiaking::controllers::SeatNumber::masked(2)),
-        .profileId = 7 });
+        .profileId = tests::FakeCouchTable::profile(7) });
     shots.couchModel().refresh();
     REQUIRE(shots.start(shots.playersDock()));
     CHECK(shots.write("couch_refused"));
@@ -1553,9 +1551,27 @@ TEST(arisa_shot_couch_arrival_and_passcode)
     CHECK(shots.write("couch_arrival"));
     Shots passcode;
     passcode.seatCouch();
-    passcode.couchModel().askPasscode(1, true, [] {});
+    passcode.couchModel().askPasscode(tests::FakeCouchTable::number(1), true, [] {});
     REQUIRE(passcode.start(passcode.overVideo(akira::play::ui::SeatPasscode(passcode.couchModel(), passcode.text()))));
     CHECK(passcode.write("couch_passcode"));
+}
+
+TEST(arisa_seat_passcode_exit_command_clears_the_typed_digits)
+{
+    Shots shots;
+    shots.seatCouch();
+    shots.couchModel().askPasscode(tests::FakeCouchTable::number(1), false, [] {});
+    REQUIRE(shots.start(shots.overVideo(akira::play::ui::SeatPasscode(shots.couchModel(), shots.text()))));
+    REQUIRE(shots.press(structure::DigitKeypad::key_of('1')));
+    REQUIRE(shots.press(structure::DigitKeypad::key_of('2')));
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::b }));
+    CHECK(!shots.couchModel().view().get().passcode.has_value());
+    shots.couchModel().askPasscode(tests::FakeCouchTable::number(1), false, [] {});
+    REQUIRE(shots.settle());
+    for (const char digit : { '3', '4', '5', '6' })
+        REQUIRE(shots.press(structure::DigitKeypad::key_of(digit)));
+    REQUIRE(!shots.table().passcodes.empty());
+    CHECK_EQ(shots.table().passcodes.back().second, std::string("3456"));
 }
 
 TEST(arisa_shot_onboarding)

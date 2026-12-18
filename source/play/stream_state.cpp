@@ -11,7 +11,7 @@ StreamState::StreamState(const StreamSettings& stream, settings::DeveloperSettin
 
 void StreamState::setActive(bool value)
 {
-    active = value;
+    active.store(value, std::memory_order_release);
     developer.followStream(value);
 }
 

@@ -8,6 +8,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include <libchiaking/chiaki_ng.hpp>
 
@@ -68,6 +69,7 @@ private:
     using Delivery = std::function<void(SignInOutcome, User)>;
 
     auto beginSignIn(SignedInCallback done) -> std::pair<uint64_t, Delivery>;
+    void retireSignInThread();
     void startSignInThread(const char* name, std::function<void(libchiaking::platform::StopToken)> work,
                            const Delivery& deliver);
     static auto outcomeOf(const libchiaking::users::SignInError& error) -> SignInOutcome;
@@ -85,6 +87,7 @@ private:
     app::UiDispatcher& dispatcher;
     std::shared_ptr<Shared> shared;
     libchiaking::platform::Thread signInThread;
+    std::vector<libchiaking::platform::Thread> retiredSignInThreads;
     libchiaking::platform::Thread keepAliveThread;
     app::BackgroundWork::Subscription backgroundSubscription;
 };

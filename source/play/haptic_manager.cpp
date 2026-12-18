@@ -24,8 +24,15 @@ HapticManager::~HapticManager()
 
 void HapticManager::apply(const RumbleProfile& profile)
 {
+    const std::scoped_lock lock(m_mutex);
     m_profile = profile;
     m_haptic_base = HapticBaseForIntensity(profile.haptic_intensity);
+}
+
+RumbleProfile HapticManager::profile() const
+{
+    const std::scoped_lock lock(m_mutex);
+    return m_profile;
 }
 
 RumbleSource HapticManager::effectiveSource() const
@@ -46,6 +53,7 @@ float HapticManager::consoleVibrationScale() const
 
 void HapticManager::emitHaptic(float left, float right)
 {
+    const std::scoped_lock lock(m_mutex);
     m_haptic_val = (int)((left > right ? left : right) * 255.0f);
     m_haptic_lock_time = std::chrono::steady_clock::now();
     m_haptic_lock = m_haptic_val != 0;
@@ -55,7 +63,7 @@ void HapticManager::emitHaptic(float left, float right)
 
 void HapticManager::emit(float left, float right)
 {
-    if (!m_input)
+    if (!m_input || m_muted.load(std::memory_order_acquire))
         return;
 
     const float nonNativeScale = consoleVibrationScale();
@@ -68,6 +76,7 @@ void HapticManager::emit(float left, float right)
 
 void HapticManager::setRumble(uint8_t left, uint8_t right)
 {
+    const std::scoped_lock lock(m_mutex);
     if (m_developer.chiakiDebugLogging() && (left > 0 || right > 0))
         log::info("setRumble: left={}, right={}, strength={:.2f}", left, right, rumbleStrength());
 
@@ -110,11 +119,10 @@ void HapticManager::emitMotorsLegacy(const uint8_t* buf, size_t buf_size)
     uint8_t left = static_cast<uint8_t>(avgLeft > 255 ? 255 : avgLeft);
     uint8_t right = static_cast<uint8_t>(avgRight > 255 ? 255 : avgRight);
 
+    const std::scoped_lock lock(m_mutex);
     setHapticRumble(left, right);
-    if ((left != 0 || right != 0) && !m_haptic_lock)
-    {
+    if (left != 0 || right != 0)
         m_haptic_lock = true;
-    }
 }
 
 void HapticManager::processHapticAudio(std::span<const std::byte> pcm)
@@ -126,18 +134,21 @@ void HapticManager::processHapticAudio(std::span<const std::byte> pcm)
 
     m_pad->prepare(*this);
 
-    m_haptic_buffers++;
-    if (m_haptic_buffers == 1)
-        log::info("haptic stream: first buffer (rumble events so far: {})",
-                           m_rumble_events);
-    if (++m_stream_logged >= 600) {
-        m_stream_logged = 0;
-        log::info("haptic stream: {} buffers, {} rumble events, source={}",
-                           m_haptic_buffers, m_rumble_events, (int)effectiveSource());
-    }
+    {
+        const std::scoped_lock lock(m_mutex);
+        m_haptic_buffers++;
+        if (m_haptic_buffers == 1)
+            log::info("haptic stream: first buffer (rumble events so far: {})",
+                               m_rumble_events);
+        if (++m_stream_logged >= 600) {
+            m_stream_logged = 0;
+            log::info("haptic stream: {} buffers, {} rumble events, source={}",
+                               m_haptic_buffers, m_rumble_events, (int)effectiveSource());
+        }
 
-    if (effectiveSource() != RumbleSource::Derived)
-        return;
+        if (effectiveSource() != RumbleSource::Derived)
+            return;
+    }
 
     if (Ds5IntensityFromWire(m_console_vibration.load(std::memory_order_relaxed))
         == Ds5EffectIntensity::Off)
@@ -178,6 +189,7 @@ void HapticManager::setHapticRumble(uint8_t left, uint8_t right)
 
 void HapticManager::releaseAfterHold()
 {
+    const std::scoped_lock lock(m_mutex);
     auto dur = std::chrono::steady_clock::now() - m_haptic_lock_time;
     auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(dur).count();
     if (m_haptic_val == 0)
@@ -193,12 +205,17 @@ void HapticManager::releaseAfterHold()
     }
 }
 
-void HapticManager::cleanup()
+void HapticManager::mute(bool muted)
 {
-    m_envelope = 0.0f;
-    m_haptic_lock = false;
-    m_haptic_val = 0;
-    emit(0.0f, 0.0f);
+    const std::scoped_lock lock(m_mutex);
+    if (muted)
+    {
+        m_envelope = 0.0f;
+        m_haptic_lock = false;
+        m_haptic_val = 0;
+        emit(0.0f, 0.0f);
+    }
+    m_muted.store(muted, std::memory_order_release);
 }
 
 }

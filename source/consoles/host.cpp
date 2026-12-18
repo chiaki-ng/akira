@@ -58,20 +58,21 @@ ConsoleFacts Host::facts() const
     return ConsoleFacts{
         .catalogName = hostName,
         .name = hostName,
+        .consoleName = console ? console->name() : serverNickname,
+        .hardwareId = hardwareId,
+        .remoteDuid = remoteDuid.uid(),
         .type = hostType,
         .paired = hasRpKey(),
         .discovered = discovered,
         .needsLink = needsLinking,
         .ps5 = isPS5(),
-        .standby = isStandby(),
-        .ready = isReady(),
         .canPairOverInternet = canPairOverInternet(),
         .hasAddress = !getHostAddr().empty(),
-        .presence = getStateString(),
+        .presence = presence,
         .address = getHostAddr(),
         .remotePlayDisabled = psnRemotePlayDisabled,
         .primaryPs4 = hostType == HostType::Remote
-            && remoteDuid == libchiaking::consoles::DeviceUid::main_ps4().text(),
+            && remoteDuid.uid() && remoteDuid.uid()->is_main_ps4(),
     };
 }
 
@@ -338,7 +339,7 @@ auto Host::registerOverInternet(PairingStageCallback stage, PairingCallback done
     log::info("Pairing {} over the internet", hostName);
 
     auto work = [this, accounts, user, generation, consoleGeneration, name = hostName,
-                 duid = consoles::DeviceUid::parse(remoteDuid), stage, done](platform::StopToken stop) {
+                 duid = remoteDuid.uid(), stage, done](platform::StopToken stop) {
         const std::weak_ptr<std::atomic<uint64_t>> alive = pairingGeneration;
         auto& known = core.chiaki().consoles();
         auto finish = [this, alive, generation, done](PairingOutcome outcome,
@@ -365,7 +366,7 @@ auto Host::registerOverInternet(PairingStageCallback stage, PairingCallback done
         }
 
         const auto match = std::ranges::find_if(listed.value(), [&](const consoles::AccountConsole& entry) {
-            return (duid && entry.device_uid() == *duid) || entry.name() == name;
+            return duid ? entry.device_uid() == *duid : entry.name() == name;
         });
         if (match == listed.value().end())
         {

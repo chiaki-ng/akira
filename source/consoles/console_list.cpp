@@ -65,8 +65,14 @@ std::optional<ConsoleFacts> ConsoleList::internetFor(const ConsoleFacts& home) c
 {
     if (profile == Profile::Legacy || home.type == HostType::Remote || !home.paired)
         return std::nullopt;
+    const auto twin = std::ranges::find_if(consoles, [&home](const ConsoleFacts& facts) {
+        return facts.type == HostType::Remote && facts.paired && sameConsole(home, facts);
+    });
+    if (twin != consoles.end())
+        return *twin;
     const auto found = std::ranges::find_if(consoles, [&home](const ConsoleFacts& facts) {
-        return facts.type == HostType::Remote && facts.paired && facts.catalogName == home.catalogName + std::string(ConsoleEntry::remoteSuffix);
+        return facts.type == HostType::Remote && facts.paired && !otherConsole(home, facts)
+            && facts.catalogName == ConsoleEntry::remoteName(home.catalogName);
     });
     if (found != consoles.end())
         return *found;
@@ -86,6 +92,20 @@ bool ConsoleList::folded(const ConsoleFacts& facts) const
         const auto internet = internetFor(candidate);
         return internet && internet->catalogName == facts.catalogName;
     });
+}
+
+bool ConsoleList::sameConsole(const ConsoleFacts& home, const ConsoleFacts& remote)
+{
+    if (home.remoteDuid && home.remoteDuid == remote.remoteDuid)
+        return true;
+    return !remote.primaryPs4 && home.hardwareId && home.hardwareId == remote.hardwareId;
+}
+
+bool ConsoleList::otherConsole(const ConsoleFacts& home, const ConsoleFacts& remote)
+{
+    if (home.remoteDuid && remote.remoteDuid && home.remoteDuid != remote.remoteDuid)
+        return true;
+    return !remote.primaryPs4 && home.hardwareId && remote.hardwareId && home.hardwareId != remote.hardwareId;
 }
 
 bool ConsoleList::linkable(const ConsoleFacts& facts)

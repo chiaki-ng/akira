@@ -31,7 +31,7 @@ namespace akira::app::arisa {
 class CouchBridge final : public play::CouchTable {
 public:
     struct Events {
-        std::function<void(play::PadId, std::uint8_t)> joined;
+        std::function<void(play::PadId, libchiaking::controllers::SeatNumber)> joined;
         std::function<void(play::PadId)> arrived;
     };
 
@@ -53,9 +53,9 @@ public:
     auto picking(play::PadId pad) -> bool override;
 
     auto ps5() const -> bool override { return console5; }
-    auto seat(std::uint8_t slot) const -> play::CouchSeat override;
-    auto profileChoices(std::uint8_t slot) const -> std::vector<play::CouchProfileChoice> override;
-    auto accountLabel(std::uint8_t slot) const -> std::string override;
+    auto seat(libchiaking::controllers::SeatNumber slot) const -> play::CouchSeat override;
+    auto profileChoices(libchiaking::controllers::SeatNumber slot) const -> std::vector<play::CouchProfileChoice> override;
+    auto accountLabel(libchiaking::controllers::SeatNumber slot) const -> std::string override;
     auto maskedName(const std::string& name) const -> std::string override;
     auto slotFree() const -> bool override;
 
@@ -65,10 +65,11 @@ public:
     auto claimProgress() const -> float override;
     void resolveArrival() override;
 
-    [[nodiscard]] auto addPlayer(std::uint8_t slot, std::optional<std::int64_t> profile) -> bool override;
-    void removePlayer(std::uint8_t slot) override;
+    [[nodiscard]] auto addPlayer(libchiaking::controllers::SeatNumber slot,
+        std::optional<accounts::ProfileId> profile) -> bool override;
+    void removePlayer(libchiaking::controllers::SeatNumber slot) override;
     void release(play::PadId pad) override;
-    void sendPasscode(std::uint8_t slot, libchiaking::AccessCode passcode) override;
+    void sendPasscode(libchiaking::controllers::SeatNumber slot, libchiaking::AccessCode passcode) override;
 
 private:
     static auto npadOf(play::PadId pad) -> HidNpadIdType { return static_cast<HidNpadIdType>(pad); }

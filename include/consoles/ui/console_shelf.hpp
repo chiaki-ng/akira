@@ -22,7 +22,7 @@ public:
         bool ps5 = false;
         ConsoleEntry::Badge badge = ConsoleEntry::Badge::Local;
         ConsoleEntry::Status status = ConsoleEntry::Status::Presence;
-        std::string presence;
+        libchiaking::consoles::Presence presence = libchiaking::consoles::Presence::unknown;
         bool dimmed = false;
         std::optional<ConsoleEntry::Action> action;
         std::vector<ConsoleEntry::Option> options;

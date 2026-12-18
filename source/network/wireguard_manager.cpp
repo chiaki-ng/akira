@@ -27,15 +27,22 @@ void WireGuardManager::forwardLibraryLog(const char* message) {
         log::info("WG-LIB: {}", message);
 }
 
+void WireGuardManager::placeLibraryThread(WgThreadName name, void*) {
+    if (name == WG_THREAD_NAME_RECV)
+        play::ChiakiCore::placeCurrentThread(libchiaking::platform::ThreadRole::transport);
+}
+
 WireGuardManager::WireGuardManager(const settings::DeveloperSettings& developer, play::ChiakiCore& core)
     : core(core) {
     memset(&config, 0, sizeof(config));
     libraryLogSettings.store(&developer, std::memory_order_release);
     wg_set_log_callback(forwardLibraryLog);
+    wg_thread_set_affinity_cb(placeLibraryThread, nullptr);
 }
 
 WireGuardManager::~WireGuardManager() {
     disconnect();
+    wg_thread_set_affinity_cb(nullptr, nullptr);
     libchiaking::memory::secure_zero(std::span(&config, 1));
     libraryLogSettings.store(nullptr, std::memory_order_release);
 }

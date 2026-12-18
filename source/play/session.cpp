@@ -236,6 +236,8 @@ bool Session::freeVideo()
     m_platform.stats().streamStopped();
 
     m_first_frame_received = false;
+    m_takion_version_logged = false;
+    m_present_ms.store(0.0f, std::memory_order_relaxed);
     m_stream_state.setActive(false);
 
     {
@@ -273,12 +275,10 @@ void Session::HapticCB(std::span<const std::byte> pcm)
     }
 }
 
-void Session::cleanUpHaptic()
+void Session::muteHaptics(bool muted)
 {
     if (m_haptic_manager)
-    {
-        m_haptic_manager->cleanup();
-    }
+        m_haptic_manager->mute(muted);
 }
 
 void Session::updateActualResolution(int width, int height)
@@ -352,6 +352,11 @@ bool Session::mainLoop()
     return !this->quit;
 }
 
+void Session::markStreamActive()
+{
+    m_stream_state.setActive(true);
+}
+
 void Session::frameArriving(const akira::platform::FrameInfo& frame)
 {
     if (!m_first_frame_received)
@@ -359,7 +364,6 @@ void Session::frameArriving(const akira::platform::FrameInfo& frame)
         m_first_frame_received = true;
         m_window.suspendRendering();
         updateActualResolution(static_cast<int>(frame.width), static_cast<int>(frame.height));
-        m_stream_state.setActive(true);
         log::info("First video frame received!");
         m_platform.stats().streamStarted(*this);
     }

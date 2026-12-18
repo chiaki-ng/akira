@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <chrono>
+#include <stop_token>
 #include <thread>
 
 #include "app/arisa/dispatcher.hpp"
@@ -57,6 +58,63 @@ TEST(arisa_dispatcher_runs_worker_jobs_off_the_root)
         std::this_thread::sleep_for(5ms);
     }
     CHECK(done.load());
+}
+
+TEST(arisa_dispatcher_waits_for_a_running_worker_job_before_it_goes)
+{
+    using namespace std::chrono_literals;
+    arisa::provider::headless::HeadlessProviderFactory providers;
+    auto application = arisa::runtime::Application::create(providers, arisa::components::Text("akira"));
+    REQUIRE(application.has_value());
+    std::atomic<bool> started{false};
+    std::atomic<bool> finished{false};
+    {
+        Dispatcher dispatcher = headlessDispatcher(*application);
+        dispatcher.runOnWorker([&started, &finished] {
+            started.store(true);
+            std::this_thread::sleep_for(100ms);
+            finished.store(true);
+        });
+        for (int attempt = 0; attempt < 400 && !started.load(); ++attempt)
+        {
+            static_cast<void>(application->frame());
+            std::this_thread::sleep_for(5ms);
+        }
+        REQUIRE(started.load());
+    }
+    CHECK(finished.load());
+}
+
+TEST(arisa_dispatcher_stops_a_worker_job_that_watches_its_token)
+{
+    using namespace std::chrono_literals;
+    arisa::provider::headless::HeadlessProviderFactory providers;
+    auto application = arisa::runtime::Application::create(providers, arisa::components::Text("akira"));
+    REQUIRE(application.has_value());
+    std::atomic<bool> started{false};
+    std::atomic<bool> stopped{false};
+    {
+        Dispatcher dispatcher = headlessDispatcher(*application);
+        dispatcher.runOnWorker([&started, &stopped](std::stop_token stop) {
+            started.store(true);
+            while (!stop.stop_requested())
+                std::this_thread::sleep_for(1ms);
+            stopped.store(true);
+        });
+        for (int attempt = 0; attempt < 400 && !started.load(); ++attempt)
+        {
+            static_cast<void>(application->frame());
+            std::this_thread::sleep_for(5ms);
+        }
+        REQUIRE(started.load());
+        dispatcher.drain();
+        CHECK(stopped.load());
+        bool ranAfterDrain = false;
+        dispatcher.runOnWorker([&ranAfterDrain] { ranAfterDrain = true; });
+        std::this_thread::sleep_for(20ms);
+        CHECK(!ranAfterDrain);
+    }
+    CHECK(stopped.load());
 }
 
 TEST(arisa_strings_read_akira_catalog_and_fall_back_to_the_key)

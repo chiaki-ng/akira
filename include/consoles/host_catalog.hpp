@@ -46,7 +46,9 @@ public:
     std::vector<ConsoleFacts> facts() const;
     Host* getOrCreate(const std::string& name);
     Host* find(const std::string& name);
-    Host* findByDuid(const std::string& duid);
+    Host* findByDuid(const libchiaking::consoles::DeviceUid& duid);
+    Host* findAt(const std::string& address);
+    bool borrowsConsole(const Host& host) const;
     void remove(const std::string& name);
     [[nodiscard]] std::expected<void, RenameRefusal> rename(const std::string& oldName, const std::string& newName);
     void removeActiveProfileRegistration(const std::string& name);
@@ -55,6 +57,7 @@ public:
 
 private:
     std::vector<HostRecord> persisted();
+    bool holdsPairing(const Host& host) const;
 
     ConsoleSettings& consoles;
     accounts::AccountSettings& accounts;

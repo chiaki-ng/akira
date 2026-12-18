@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -58,6 +59,8 @@ public:
     auto log() noexcept -> log::CoreLog& { return coreLog; }
     auto records() noexcept -> libchiaking::platform::RecordStore& { return recordStore; }
 
+    static void placeCurrentThread(libchiaking::platform::ThreadRole role) noexcept;
+
     auto opened() const noexcept -> bool { return chiakiNg.has_value(); }
     auto missing() const noexcept -> std::optional<Missing>;
     auto chiaki() -> libchiaking::ChiakiNg&;
@@ -74,6 +77,8 @@ private:
     };
 
     static auto transportSettings() noexcept -> libchiaking::platform::HttpTransportSettings;
+    static constexpr std::uint8_t audioPriority = 0x2A;
+
     static auto threadPlacement() noexcept -> libchiaking::platform::horizon::ThreadPlacementPolicy;
 
     void rememberSaved();

@@ -126,3 +126,24 @@ TEST(touchpad_click_without_a_touch_still_pulses_the_button)
     click.update(input, start + TouchpadButtonDelay);
     CHECK(touchpadPressed(input));
 }
+
+TEST(touchpad_click_reset_forgets_ids_that_set_idle_reissues)
+{
+    ControllerInput input;
+    TouchpadClick click;
+    const TimePoint start{};
+    const TouchId stale = startTouch(input);
+    click.schedule(stale, start);
+    click.lift(input, stale, 7);
+
+    input.set_idle();
+    click.reset();
+    const TouchId fresh = startTouch(input);
+    CHECK(fresh == stale);
+    CHECK(!click.frozen(fresh));
+
+    click.update(input, start + TouchpadButtonDelay);
+    CHECK(!touchpadPressed(input));
+    click.update(input, start + TouchpadButtonDelay + TouchpadButtonHold);
+    CHECK(holdsTouch(input, fresh));
+}

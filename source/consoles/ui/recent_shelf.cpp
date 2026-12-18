@@ -50,7 +50,7 @@ auto RecentShelf::loadingArt(const std::string& console) const -> std::vector<Ba
             return { *banner };
         return {};
     }
-    if (shown.console.empty() || (console != shown.console && console != shown.console + std::string(ConsoleEntry::remoteSuffix)))
+    if (shown.console.empty() || (console != shown.console && console != ConsoleEntry::remoteName(shown.console)))
         return {};
     return shown.gallery;
 }

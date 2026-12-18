@@ -88,6 +88,7 @@ Accounts::~Accounts()
     static_cast<void>(keepAliveThread.request_stop());
     shared->wake.notify_all();
     signInThread = platform::Thread{};
+    retiredSignInThreads.clear();
     keepAliveThread = platform::Thread{};
 }
 
@@ -244,7 +245,7 @@ auto Accounts::beginSignIn(SignedInCallback done) -> std::pair<uint64_t, Deliver
         platform::Lock lock(shared->mutex);
         generation = ++shared->signInGeneration;
     }
-    signInThread = platform::Thread{};
+    retireSignInThread();
 
     Delivery deliver = [&dispatcher = dispatcher, weak = std::weak_ptr<Shared>(shared), generation,
                         done = std::move(done)](SignInOutcome outcome, User user) {
@@ -261,6 +262,17 @@ auto Accounts::beginSignIn(SignedInCallback done) -> std::pair<uint64_t, Deliver
         });
     };
     return {generation, std::move(deliver)};
+}
+
+void Accounts::retireSignInThread()
+{
+    std::erase_if(retiredSignInThreads, [](platform::Thread& thread) {
+        return !thread.joinable() || thread.join_for(std::chrono::nanoseconds::zero()).value_or(false);
+    });
+    if (!signInThread.joinable())
+        return;
+    static_cast<void>(signInThread.request_stop());
+    retiredSignInThreads.push_back(std::exchange(signInThread, platform::Thread{}));
 }
 
 void Accounts::startSignInThread(const char* name, std::function<void(platform::StopToken)> work,

@@ -24,7 +24,7 @@ Updater::Updater(Services& services)
 Updater::~Updater()
 {
     alive->store(false);
-    cancelled->store(true);
+    installing.request_stop();
 }
 
 void Updater::check(std::string channel, std::function<void(UpdateCheck)> done)
@@ -59,9 +59,11 @@ void Updater::checkOnLaunch(Notifier& notifier)
     const std::int64_t last = services.appSettings.lastUpdateCheck();
     if (last != 0 && now - last < launchCheckInterval)
         return;
-    services.appSettings.setLastUpdateCheck(now);
-    services.store.save();
-    check(services.appSettings.updateChannel(), [this, &notifier](UpdateCheck result) {
+    check(services.appSettings.updateChannel(), [this, &notifier, now](UpdateCheck result) {
+        if (result.outcome == UpdateCheck::Outcome::Failed)
+            return;
+        services.appSettings.setLastUpdateCheck(now);
+        services.store.save();
         if (result.outcome == UpdateCheck::Outcome::Available)
             notifier.notify(services.strings.format("akira/update/available", result.version));
     });
@@ -85,8 +87,8 @@ void Updater::simulate(std::string server, std::function<void(UpdateCheck)> done
 }
 
 
-void Updater::run(Services& services, const std::shared_ptr<std::atomic<bool>>& alive,
-    const std::shared_ptr<std::atomic<bool>>& cancelled, const platform::UpdateInfo& info,
+void Updater::run(Services& services, const std::shared_ptr<std::atomic<bool>>& alive, std::stop_token cancelled,
+    const platform::UpdateInfo& info,
     const std::function<void(UpdateProgress)>& progress)
 {
     platform::UpdateProvider& updates = services.platform.updates();
@@ -96,7 +98,7 @@ void Updater::run(Services& services, const std::shared_ptr<std::atomic<bool>>& 
     const std::string sha = info.sha256.empty() ? updates.fetchExpectedSha256(info).value_or(std::string{}) : info.sha256;
     int last = -1;
     const auto downloaded = updates.download(info, [&](std::int64_t received, std::int64_t total) {
-        if (cancelled->load())
+        if (cancelled.stop_requested())
             return false;
         const int percent = total > 0 ? static_cast<int>((received * 100) / total) : 0;
         if (percent != last)
@@ -108,12 +110,12 @@ void Updater::run(Services& services, const std::shared_ptr<std::atomic<bool>>& 
     });
     if (!downloaded)
     {
-        if (!cancelled->load())
+        if (!cancelled.stop_requested())
             report(UpdateProgress{ .stage = UpdateProgress::Stage::Failed,
                 .error = services.strings.text("akira/update/failed") + "\n" + downloaded.error() });
         return;
     }
-    if (cancelled->load())
+    if (cancelled.stop_requested())
     {
         std::remove(downloaded->c_str());
         return;
@@ -124,6 +126,11 @@ void Updater::run(Services& services, const std::shared_ptr<std::atomic<bool>>& 
         std::remove(downloaded->c_str());
         report(UpdateProgress{ .stage = UpdateProgress::Stage::Failed,
             .error = services.strings.text("akira/update/verify_failed") + "\n" + verified.error() });
+        return;
+    }
+    if (cancelled.stop_requested())
+    {
+        std::remove(downloaded->c_str());
         return;
     }
     if (auto applied = updates.applyDownloaded(*downloaded); !applied)
@@ -143,8 +150,9 @@ void Updater::install(std::function<void(UpdateProgress)> progress)
         progress(UpdateProgress{ .stage = UpdateProgress::Stage::Failed, .error = services.strings.text("akira/update/failed") });
         return;
     }
-    cancelled->store(false);
-    services.http.submit([&services = services, guard = alive, cancelled = cancelled, info = *offered,
+    installing.request_stop();
+    installing = std::stop_source();
+    services.http.submit([&services = services, guard = alive, cancelled = installing.get_token(), info = *offered,
                              progress = std::move(progress)](HttpSession&) {
         if (guard->load())
             run(services, guard, cancelled, info, progress);
@@ -154,7 +162,7 @@ void Updater::install(std::function<void(UpdateProgress)> progress)
 
 void Updater::cancel()
 {
-    cancelled->store(true);
+    installing.request_stop();
 }
 
 }

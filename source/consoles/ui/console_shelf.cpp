@@ -42,7 +42,7 @@ auto ConsoleShelf::nearbyFor(const ConsoleEntry& entry) -> std::optional<Nearby>
     return Nearby{ .catalogName = facts.catalogName,
         .name = entry.displayName(),
         .ps5 = facts.ps5,
-        .standby = facts.standby,
+        .standby = facts.standby(),
         .address = facts.address };
 }
 

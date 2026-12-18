@@ -115,7 +115,6 @@ void ConsoleOperations::launchTitle(const std::string& catalogName, const std::s
 void ConsoleOperations::streamEnded()
 {
     recent.landed();
-    services.discoveryGate.connectionEnded();
     refresh();
 }
 
@@ -193,7 +192,6 @@ void ConsoleOperations::play(Host& target)
         notifier.notify(services.strings.text("akira/connection/fail_rp_disabled"));
     if (identityMissing(target, false))
         return;
-    services.discoveryGate.connectionStarted();
     starter.start(target);
 }
 
@@ -559,7 +557,7 @@ void ConsoleOperations::addByAddress(const std::string& address, bool ps5)
     }
     shelf.openAdd(false);
     refresh();
-    if (Host* target = host(address))
+    if (Host* target = host(*added); target && !target->isRegistered())
         beginRegistration(*target);
 }
 

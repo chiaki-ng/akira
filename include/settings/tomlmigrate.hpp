@@ -162,18 +162,20 @@ private:
         }
 
         Result res{cur, tgt, {}};
+        toml::table working = doc;
         for (Version v = cur; v < tgt; ++v) {
             const Step& s = steps_.at(v);
             try {
-                s.fn(doc);
+                s.fn(working);
             } catch (const std::exception& e) {
                 throw MigrationError("migration step " + std::to_string(v) +
                                      "->" + std::to_string(v + 1) +
                                      " failed: " + e.what());
             }
-            doc.insert_or_assign(opts_.version_key, v + 1);
+            working.insert_or_assign(opts_.version_key, v + 1);
             res.steps.push_back({v, v + 1, s.description});
         }
+        doc = std::move(working);
         return res;
     }
 

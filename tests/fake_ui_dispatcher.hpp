@@ -3,6 +3,7 @@
 #include <chrono>
 #include <functional>
 #include <memory>
+#include <stop_token>
 #include <utility>
 #include <vector>
 
@@ -17,6 +18,8 @@ public:
     void postAfter(std::chrono::milliseconds, std::function<void()> work) override { work(); }
 
     void runOnWorker(std::function<void()> work) override { work(); }
+
+    void runOnWorker(std::function<void(std::stop_token)> work) override { work(std::stop_token()); }
 
     auto repeatEvery(std::chrono::milliseconds, std::function<void()> work) -> std::unique_ptr<Repeating> override
     {

@@ -3,11 +3,11 @@
 #include "accounts/account_settings.hpp"
 #include "app/app_settings.hpp"
 #include "consoles/console_settings.hpp"
+#include "consoles/remote_duid.hpp"
 #include "network/network_settings.hpp"
 #include "play/controller_settings.hpp"
 #include "play/remap_target.hpp"
 #include "play/stream_settings.hpp"
-#include "play/swipe_direction.hpp"
 #include "play/switch_button.hpp"
 #include "settings/developer_settings.hpp"
 #include "settings/migrations/registry.hpp"
@@ -20,13 +20,13 @@
 #include <fstream>
 #include <optional>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
 namespace {
 
 using akira::play::bits;
-using akira::play::remapKey;
 using akira::play::RemapTarget;
 using akira::play::SwitchButton;
 
@@ -123,6 +123,10 @@ gyro_source = 2
 strength = 1.0
 ceiling = 1.0
 per_motor = true
+freq_low = 160.0
+freq_high = 320.0
+envelope_attack = 0.5
+envelope_decay = 0.75
 haptic_intensity = 3
 output_mode = 0
 lightbar_enabled = false
@@ -135,6 +139,10 @@ rumble_source = 1
 strength = 0.75
 ceiling = 0.5
 per_motor = true
+freq_low = 120.0
+freq_high = 240.0
+envelope_attack = 0.75
+envelope_decay = 0.625
 haptic_intensity = 4
 output_mode = 0
 lightbar_enabled = true
@@ -147,6 +155,10 @@ rumble_source = 2
 strength = 0.5
 ceiling = 1.0
 per_motor = true
+freq_low = 80.0
+freq_high = 160.0
+envelope_attack = 0.25
+envelope_decay = 0.5
 haptic_intensity = 1
 output_mode = 1
 lightbar_enabled = false
@@ -287,6 +299,7 @@ nickname = "Office (Remote)"
 host_addr = "office.example.invalid"
 target = 1000
 host_type = 3
+remote_duid = "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF"
 
 [[registrations]]
 console_id = 3
@@ -476,16 +489,16 @@ TEST(settings_round_trip_reads_every_typed_value)
     CHECK_EQ(switchProfile.envelope_decay, 0.875f);
     CHECK(controllers.rumbleProfile(play::kRumbleKeyGeneric).output_mode == play::PadOutputMode::Basic);
     const auto mapping = controllers.buttonMapping();
-    CHECK(mapping->at(remapKey(RemapTarget::Cross)) == std::vector<uint64_t>{bits(SwitchButton::A)});
-    CHECK(mapping->at(remapKey(RemapTarget::Ps)) ==
+    CHECK(mapping->at(RemapTarget::Cross) == std::vector<uint64_t>{bits(SwitchButton::A)});
+    CHECK(mapping->at(RemapTarget::Ps) ==
           (std::vector<uint64_t>{bits(SwitchButton::L), bits(SwitchButton::R), bits(SwitchButton::Minus)}));
-    CHECK(mapping->at(play::SWIPE_TOUCHPAD_UP) == std::vector<uint64_t>{bits(SwitchButton::StickRUp)});
-    CHECK(mapping->at(play::SWIPE_TOUCHPAD_DOWN).empty());
-    CHECK(!controllers.isButtonEnabled(remapKey(RemapTarget::Touchpad)));
-    CHECK(!controllers.isButtonEnabled(play::SWIPE_TOUCHPAD_UP));
-    CHECK(controllers.isButtonEnabled(play::SWIPE_TOUCHPAD_DOWN));
-    CHECK(!controllers.isButtonEnabled(play::SWIPE_TOUCHPAD_LEFT));
-    CHECK(controllers.isButtonEnabled(play::SWIPE_TOUCHPAD_RIGHT));
+    CHECK(mapping->at(RemapTarget::SwipeUp) == std::vector<uint64_t>{bits(SwitchButton::StickRUp)});
+    CHECK(mapping->at(RemapTarget::SwipeDown).empty());
+    CHECK(!controllers.isButtonEnabled(RemapTarget::Touchpad));
+    CHECK(!controllers.isButtonEnabled(RemapTarget::SwipeUp));
+    CHECK(controllers.isButtonEnabled(RemapTarget::SwipeDown));
+    CHECK(!controllers.isButtonEnabled(RemapTarget::SwipeLeft));
+    CHECK(controllers.isButtonEnabled(RemapTarget::SwipeRight));
 
     const auto& network = settings.network;
     CHECK(network.holepunchRetry());
@@ -535,7 +548,7 @@ TEST(settings_round_trip_reads_every_typed_value)
     CHECK(accounts.psnAccountId() == libchiaking::AccountId::from_base64("CQoLDA0ODxA="));
     CHECK(!accounts.isLegacyProfileActive());
     CHECK(settings.legacyGate == std::optional<bool>{false});
-    const std::optional<accounts::Profile> home = accounts.findProfile(1);
+    const std::optional<accounts::Profile> home = accounts.findProfile(*accounts::ProfileId::create(1));
     REQUIRE(home.has_value());
     CHECK(home->legacy);
     CHECK(!home->trophiesEnabled);
@@ -555,14 +568,33 @@ TEST(settings_round_trip_reads_every_typed_value)
     CHECK_EQ(livingRoom.hardwareId->text(), std::string("a0b1c2d3e4f5"));
     REQUIRE(livingRoom.legacyRegistrations.size() == 1);
     CHECK_EQ(livingRoom.legacyRegistrations.front().profileId, int64_t{1});
+    CHECK_EQ(livingRoom.remoteDuid.text(), std::string("abcdef"));
+    CHECK(!livingRoom.remoteDuid.uid().has_value());
     const consoles::HostRecord& office = records.at("Office (Remote)");
     CHECK(office.hostType == consoles::HostType::Remote);
+    CHECK_EQ(office.remoteDuid.text(), std::string("0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF"));
+    CHECK(office.remoteDuid.uid() == libchiaking::consoles::DeviceUid::parse("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"));
     CHECK(office.firmware.has_value() && office.firmware->family() == libchiaking::consoles::Firmware::Family::ps4_10);
     CHECK_EQ(settings.consoles.claimConsoleId(), int64_t{8});
     const auto saved = settings.consoles.pairings().load_saved_consoles();
     REQUIRE(saved.has_value());
     CHECK_EQ(saved->consoles.size(), size_t{1});
     CHECK_EQ(saved->pairings.size(), size_t{1});
+}
+
+TEST(remote_duid_keeps_the_stored_spelling_until_replaced)
+{
+    const akira::consoles::RemoteDuid stored = akira::consoles::RemoteDuid::stored("0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF");
+    CHECK_EQ(stored.text(), std::string("0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF"));
+    REQUIRE(stored.uid().has_value());
+    const akira::consoles::RemoteDuid replaced(*stored.uid());
+    CHECK_EQ(replaced.text(), std::string("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"));
+    CHECK(replaced.uid() == stored.uid());
+    const akira::consoles::RemoteDuid unreadable = akira::consoles::RemoteDuid::stored("abcdef");
+    CHECK_EQ(unreadable.text(), std::string("abcdef"));
+    CHECK(!unreadable.uid().has_value());
+    CHECK(akira::consoles::RemoteDuid().text().empty());
+    CHECK_EQ(akira::consoles::RemoteDuid(libchiaking::consoles::DeviceUid::main_ps4()).text(), std::string("4141414141414141414141414141414141414141414141414141414141414141"));
 }
 
 TEST(settings_store_writes_only_the_live_stores_on_a_live_save)
@@ -605,6 +637,69 @@ TEST(settings_store_starts_from_defaults_without_a_config)
     CHECK(!settings.controllers.hasRumbleProfile(akira::play::kRumbleKeySwitch));
     CHECK(settings.consoles.records().empty());
     CHECK(!std::filesystem::exists(directory.path() / "akira.toml"));
+}
+
+TEST(controller_settings_keep_a_per_motor_profile_tuning_across_a_save)
+{
+    ScratchDirectory directory;
+    {
+        LoadedSettings settings(directory.path());
+        akira::play::RumbleProfile tuned = settings.controllers.rumbleProfile(akira::play::kRumbleKeyGeneric);
+        tuned.per_motor = true;
+        tuned.freq_low = 100.0f;
+        tuned.freq_high = 250.0f;
+        tuned.envelope_attack = 0.5f;
+        tuned.envelope_decay = 0.625f;
+        settings.controllers.setRumbleProfile(akira::play::kRumbleKeyGeneric, tuned);
+        settings.store.save();
+    }
+    LoadedSettings reloaded(directory.path());
+    const akira::play::RumbleProfile kept = reloaded.controllers.rumbleProfile(akira::play::kRumbleKeyGeneric);
+    CHECK(kept.per_motor);
+    CHECK_EQ(kept.freq_low, 100.0f);
+    CHECK_EQ(kept.freq_high, 250.0f);
+    CHECK_EQ(kept.envelope_attack, 0.5f);
+    CHECK_EQ(kept.envelope_decay, 0.625f);
+}
+
+TEST(controller_settings_seed_the_switch_pad_profiles_on_a_fresh_config)
+{
+    ScratchDirectory directory;
+    akira::play::RumbleProfile seeded;
+    {
+        LoadedSettings settings(directory.path());
+        CHECK(settings.controllers.hasRumbleProfile(akira::play::kRumbleKeyJoyCon));
+        CHECK(settings.controllers.hasRumbleProfile(akira::play::kRumbleKeySwitchPro));
+        seeded = settings.controllers.rumbleProfile(akira::play::kRumbleKeySwitchPro);
+        akira::play::RumbleProfile tuned = settings.controllers.rumbleProfile(akira::play::kRumbleKeyJoyCon);
+        tuned.strength = 0.25f;
+        settings.controllers.setRumbleProfile(akira::play::kRumbleKeyJoyCon, tuned);
+        settings.store.save();
+    }
+    LoadedSettings second(directory.path());
+    CHECK_EQ(second.controllers.rumbleProfile(akira::play::kRumbleKeyJoyCon).strength, 0.25f);
+    const akira::play::RumbleProfile pro = second.controllers.rumbleProfile(akira::play::kRumbleKeySwitchPro);
+    CHECK_EQ(pro.strength, seeded.strength);
+    CHECK_EQ(pro.ceiling, seeded.ceiling);
+    CHECK(pro.per_motor == seeded.per_motor);
+    CHECK_EQ(pro.freq_low, seeded.freq_low);
+    CHECK_EQ(pro.freq_high, seeded.freq_high);
+}
+
+TEST(controller_settings_ignore_an_out_of_range_haptic_or_gyro_source)
+{
+    ScratchDirectory directory;
+    directory.write("akira.toml", std::format("version = {}\n[input]\nhaptic = 9\ngyro_source = -1\n",
+        akira::settings::migrations::buildSettingsMigrator().latest_version()));
+    {
+        LoadedSettings settings(directory.path());
+        CHECK(settings.controllers.hapticPreset() == akira::play::HapticPreset::Disabled);
+        CHECK(settings.controllers.gyroSource() == akira::play::GyroSource::Auto);
+        settings.store.save();
+    }
+    const toml::table written = toml::parse_file((directory.path() / "akira.toml").string()).table();
+    CHECK_EQ(written["input"]["haptic"].value_or(int64_t{-1}), int64_t{0});
+    CHECK_EQ(written["input"]["gyro_source"].value_or(int64_t{-1}), int64_t{0});
 }
 
 TEST(settings_store_converts_a_legacy_config)
@@ -748,4 +843,77 @@ TEST(settings_store_restores_the_previous_config_after_an_interrupted_save)
     }
     CHECK(std::filesystem::exists(directory.path() / "akira.toml"));
     CHECK(!std::filesystem::exists(directory.path() / "akira.toml.previous"));
+}
+
+namespace {
+
+std::string fileText(const std::filesystem::path& path)
+{
+    std::ifstream input(path, std::ios::binary);
+    std::ostringstream text;
+    text << input.rdbuf();
+    return text.str();
+}
+
+bool hasCopyLabelled(const std::filesystem::path& directory, std::string_view label)
+{
+    const std::string prefix = std::format("akira.toml.{}-", label);
+    for (const auto& entry : std::filesystem::directory_iterator(directory))
+        if (entry.path().filename().string().starts_with(prefix))
+            return true;
+    return false;
+}
+
+}
+
+TEST(settings_store_never_writes_over_a_config_it_cannot_parse)
+{
+    ScratchDirectory directory;
+    const std::string broken = fixture() + "\n[video\nthis is not toml\n";
+    directory.write("akira.toml", broken);
+    {
+        LoadedSettings settings(directory.path());
+        settings.app.setUiTheme("cobalt");
+        settings.store.save();
+        CHECK(!settings.store.trySave());
+        CHECK(!settings.store.saveLive());
+    }
+    CHECK_EQ(fileText(directory.path() / "akira.toml"), broken);
+    CHECK(hasCopyLabelled(directory.path(), "broken"));
+}
+
+TEST(settings_store_never_writes_over_a_config_from_a_newer_build)
+{
+    ScratchDirectory directory;
+    const std::string newer = std::format("version = {}\n{}[future]\nkeep = true\n",
+        akira::settings::migrations::buildSettingsMigrator().latest_version() + 1, fixtureBody);
+    directory.write("akira.toml", newer);
+    {
+        LoadedSettings settings(directory.path());
+        CHECK_EQ(settings.accounts.profiles().size(), size_t{2});
+        settings.app.setUiTheme("cobalt");
+        settings.store.save();
+    }
+    CHECK_EQ(fileText(directory.path() / "akira.toml"), newer);
+    CHECK(hasCopyLabelled(directory.path(), "unmigrated"));
+}
+
+TEST(settings_store_never_writes_over_a_config_whose_migration_fails)
+{
+    ScratchDirectory directory;
+    const std::string old = "version = 0\n[ui]\ntheme = \"glass\"\n";
+    directory.write("akira.toml", old);
+    {
+        akira::settings::tomlmigrate::Migrator migrator;
+        migrator.step(0, "move the theme", [](toml::table& doc) { doc.erase("ui"); });
+        migrator.step(1, "fail", [](toml::table&) { throw std::runtime_error("boom"); });
+        akira::settings::SettingsStore store(directory.path(), std::move(migrator));
+        akira::app::AppSettings app(store);
+        store.finishLoading();
+        CHECK_EQ(app.uiTheme(), std::string("glass"));
+        app.setUiTheme("cobalt");
+        store.save();
+    }
+    CHECK_EQ(fileText(directory.path() / "akira.toml"), old);
+    CHECK(hasCopyLabelled(directory.path(), "unmigrated"));
 }

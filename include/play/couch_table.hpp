@@ -30,7 +30,7 @@ public:
         std::uint16_t product = 0;
         bool claimable = false;
         bool primary = false;
-        std::optional<std::uint8_t> seat;
+        std::optional<libchiaking::controllers::SeatNumber> seat;
 
         friend bool operator==(const Pad&, const Pad&) = default;
     };
@@ -44,9 +44,9 @@ public:
     virtual auto picking(PadId pad) -> bool = 0;
 
     virtual auto ps5() const -> bool = 0;
-    virtual auto seat(std::uint8_t slot) const -> CouchSeat = 0;
-    virtual auto profileChoices(std::uint8_t slot) const -> std::vector<CouchProfileChoice> = 0;
-    virtual auto accountLabel(std::uint8_t slot) const -> std::string = 0;
+    virtual auto seat(libchiaking::controllers::SeatNumber slot) const -> CouchSeat = 0;
+    virtual auto profileChoices(libchiaking::controllers::SeatNumber slot) const -> std::vector<CouchProfileChoice> = 0;
+    virtual auto accountLabel(libchiaking::controllers::SeatNumber slot) const -> std::string = 0;
     virtual auto maskedName(const std::string& name) const -> std::string = 0;
     virtual auto slotFree() const -> bool = 0;
 
@@ -56,10 +56,11 @@ public:
     virtual auto claimProgress() const -> float = 0;
     virtual void resolveArrival() = 0;
 
-    [[nodiscard]] virtual auto addPlayer(std::uint8_t slot, std::optional<std::int64_t> profile) -> bool = 0;
-    virtual void removePlayer(std::uint8_t slot) = 0;
+    [[nodiscard]] virtual auto addPlayer(libchiaking::controllers::SeatNumber slot,
+        std::optional<accounts::ProfileId> profile) -> bool = 0;
+    virtual void removePlayer(libchiaking::controllers::SeatNumber slot) = 0;
     virtual void release(PadId pad) = 0;
-    virtual void sendPasscode(std::uint8_t slot, libchiaking::AccessCode passcode) = 0;
+    virtual void sendPasscode(libchiaking::controllers::SeatNumber slot, libchiaking::AccessCode passcode) = 0;
 };
 
 }

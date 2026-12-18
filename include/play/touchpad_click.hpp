@@ -16,6 +16,7 @@ public:
     void lift(libchiaking::controllers::ControllerInput& input, TouchId touch, std::uint32_t finger);
     void fireDeferredRelease(libchiaking::controllers::ControllerInput& input);
     void update(libchiaking::controllers::ControllerInput& input, gesture::TimePoint now);
+    void reset();
     auto frozen(TouchId touch) const -> bool { return m_active_click_touch_id == touch; }
 
 private:

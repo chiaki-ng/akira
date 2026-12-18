@@ -76,18 +76,28 @@ namespace
 
 auto Deko3dRenderer::upscaling() const -> play::UpscalingSummary
 {
-    if (!m_fsr_enabled)
-        return {};
-    return play::UpscalingSummary{
-        .active = true,
-        .easu = m_easu_enabled,
-        .rcas = m_rcas_enabled,
-        .supersampling = m_fsr_supersampling,
-        .sharpness = m_fsr_sharpness,
-        .inputHeight = m_frame_height,
-        .targetHeight = m_easu_enabled ? m_fsr_target_height : m_display_height,
-        .displayHeight = m_display_height,
-    };
+    const std::scoped_lock lock(m_upscaling_mutex);
+    return m_upscaling;
+}
+
+void Deko3dRenderer::publishUpscaling()
+{
+    play::UpscalingSummary summary;
+    if (m_fsr_enabled)
+    {
+        summary = play::UpscalingSummary{
+            .active = true,
+            .easu = m_easu_enabled,
+            .rcas = m_rcas_enabled,
+            .supersampling = m_fsr_supersampling,
+            .sharpness = m_fsr_sharpness,
+            .inputHeight = m_frame_height,
+            .targetHeight = m_easu_enabled ? m_fsr_target_height : m_display_height,
+            .displayHeight = m_display_height,
+        };
+    }
+    const std::scoped_lock lock(m_upscaling_mutex);
+    m_upscaling = summary;
 }
 
 Deko3dRenderer::Deko3dRenderer(GpuHost& gpu, std::unique_ptr<ShaderSource> shaders, std::string decoderLabel,
@@ -320,7 +330,8 @@ auto Deko3dRenderer::loadShader(std::optional<ShaderSource::Code> code) -> std::
 
 bool Deko3dRenderer::ensureVertexShaderCompiled()
 {
-    m_vertex_shader = loadShader(m_shaders->load(StaticShader::VideoVertex));
+    if (!m_vertex_shader)
+        m_vertex_shader = loadShader(m_shaders->load(StaticShader::VideoVertex));
     return m_vertex_shader.has_value();
 }
 
@@ -543,6 +554,7 @@ void Deko3dRenderer::initFsr()
     recordFsrCommands();
 
     m_fsr_enabled = true;
+    publishUpscaling();
     log::info("Deko3dRenderer::initFsr: initialized, sharpness={}", m_fsr_sharpness);
 }
 
@@ -678,6 +690,7 @@ void Deko3dRenderer::cleanupFsr()
     m_rcas_enabled = false;
 
     m_fsr_enabled = false;
+    publishUpscaling();
 }
 
 void Deko3dRenderer::setPaused(bool paused)
@@ -732,7 +745,7 @@ void Deko3dRenderer::recordPresentedFrame()
     auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - m_render_fps_start).count();
     if (elapsed >= 1000)
     {
-        m_render_fps = (m_render_frame_count * 1000.0f) / elapsed;
+        m_render_fps.store((m_render_frame_count * 1000.0f) / elapsed, std::memory_order_relaxed);
         log::info("Deko3dRenderer: {} frames presented, 0 copied on the CPU, {} decoder surfaces mapped, {} rebinds in {} ms",
             m_render_frame_count, m_frame_mappings.size(), m_bound_mappings, elapsed);
         m_render_frame_count = 0;

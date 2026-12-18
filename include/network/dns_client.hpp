@@ -21,6 +21,7 @@ public:
     };
 
     enum class Step {
+        QueryId,
         EncodeQuestion,
         Socket,
         SocketTimeout,
@@ -45,6 +46,7 @@ public:
     static std::optional<std::vector<std::uint8_t>> encodeQuery(std::uint16_t id, std::string_view name);
     [[nodiscard]] static std::expected<std::vector<Record>, Step> parseResponse(std::span<const std::uint8_t> packet,
         std::uint16_t expectedId);
+    static bool answers(std::span<const std::uint8_t> packet, std::span<const std::uint8_t> query);
     static const char* stepName(Step step);
 
 private:
@@ -53,7 +55,7 @@ private:
     static constexpr std::size_t MaxPacket = 1232;
     static constexpr int MaxStrayReplies = 8;
 
-    static std::uint16_t nextId();
+    static std::optional<std::uint16_t> nextId();
     static bool skipName(std::span<const std::uint8_t> packet, std::size_t& offset);
     static std::uint16_t read16(std::span<const std::uint8_t> packet, std::size_t offset);
     static std::uint32_t read32(std::span<const std::uint8_t> packet, std::size_t offset);

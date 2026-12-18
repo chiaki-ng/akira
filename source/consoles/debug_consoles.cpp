@@ -26,9 +26,7 @@ std::vector<ConsoleFacts> DebugConsoles::facts()
             .paired = true,
             .discovered = true,
             .ps5 = true,
-            .standby = console.resting,
-            .ready = !console.resting,
-            .presence = console.resting ? "Standby" : "Ready",
+            .presence = console.resting ? libchiaking::consoles::Presence::rest_mode : libchiaking::consoles::Presence::ready,
         });
     }
     return shown;

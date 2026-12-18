@@ -1,5 +1,7 @@
 #pragma once
 
+#include <atomic>
+
 #include "play/stream_profile.hpp"
 
 namespace akira::settings {
@@ -17,7 +19,7 @@ public:
     StreamState(const StreamState&) = delete;
     StreamState& operator=(const StreamState&) = delete;
 
-    bool isActive() const { return active; }
+    bool isActive() const { return active.load(std::memory_order_acquire); }
     void setActive(bool value);
 
     StreamProfile profile() const { return activeProfile; }
@@ -30,7 +32,7 @@ private:
     const StreamSettings& stream;
     settings::DeveloperSettings& developer;
 
-    bool active = false;
+    std::atomic<bool> active{ false };
     StreamProfile activeProfile = StreamProfile::Local;
 };
 

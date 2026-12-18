@@ -46,9 +46,10 @@ public:
     virtual void onEnded(const libchiaking::play::Outcome& outcome) = 0;
     virtual void onRefused(const libchiaking::play::StartRefusal& refusal) = 0;
     virtual void onLoginPinNeeded(bool previousWasWrong) = 0;
-    virtual void onSeatPasscodeNeeded(uint8_t slot, bool retry) = 0;
-    virtual void onSeatRefused(uint8_t slot, const libchiaking::play::SeatRefusal& refusal) = 0;
-    virtual void onSeatDropped(uint8_t slot) = 0;
+    virtual void onSeatPasscodeNeeded(libchiaking::controllers::SeatNumber seat, bool retry) = 0;
+    virtual void onSeatRefused(libchiaking::controllers::SeatNumber seat,
+        const libchiaking::play::SeatRefusal& refusal) = 0;
+    virtual void onSeatDropped(libchiaking::controllers::SeatNumber seat) = 0;
 };
 
 class Connection final : private libchiaking::media::MediaSink, private libchiaking::play::SessionEvents {
@@ -79,16 +80,16 @@ public:
     void leave(bool restConsole);
     void setInputSuppressed(bool suppressed);
 
-    bool addPlayer(uint8_t slot, std::optional<int64_t> profileId);
-    void removePlayer(uint8_t slot);
-    void sendSeatPasscode(uint8_t slot, libchiaking::AccessCode passcode);
-    auto couchSeat(uint8_t slot) const -> const CouchSeat&;
+    bool addPlayer(libchiaking::controllers::SeatNumber seat, std::optional<accounts::ProfileId> profileId);
+    void removePlayer(libchiaking::controllers::SeatNumber seat);
+    void sendSeatPasscode(libchiaking::controllers::SeatNumber seat, libchiaking::AccessCode passcode);
+    auto couchSeat(libchiaking::controllers::SeatNumber seat) const -> const CouchSeat&;
     bool couchSlotAvailable() const;
-    bool seatPlaying(uint8_t slot) const;
-    auto couchProfileChoices(uint8_t slot) const -> std::vector<CouchProfileChoice>;
+    bool seatPlaying(libchiaking::controllers::SeatNumber seat) const;
+    auto couchProfileChoices(libchiaking::controllers::SeatNumber seat) const -> std::vector<CouchProfileChoice>;
 
 private:
-    void askPasscodeAgain(uint8_t slot);
+    void askPasscodeAgain(libchiaking::controllers::SeatNumber seat);
     void run(const libchiaking::platform::StopToken& stop);
     void feed(libchiaking::play::Session& active, const libchiaking::platform::StopToken& stop);
     void sendInput(libchiaking::play::Session& active);
@@ -130,6 +131,7 @@ private:
 
     std::array<libchiaking::controllers::ControllerInput, seatCount> inputs{};
     uint8_t couchPadCount = 1;
+    bool streamShown = false;
 
     std::array<CouchSeat, seatCount> seats{};
 

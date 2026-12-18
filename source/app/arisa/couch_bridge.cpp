@@ -33,9 +33,12 @@ void CouchBridge::follow(Events followed)
 {
     events = std::move(followed);
     seats.setOnCouchJoined([this, guard = alive](HidNpadIdType npad, std::uint8_t slot) {
-        dispatcher.post([this, guard, npad, slot] {
+        const std::optional<libchiaking::controllers::SeatNumber> seat = libchiaking::controllers::SeatNumber::create(slot);
+        if (!seat)
+            return;
+        dispatcher.post([this, guard, npad, seat = *seat] {
             if (*guard && events.joined)
-                events.joined(idOf(npad), slot);
+                events.joined(idOf(npad), seat);
         });
     });
     seats.setOnPadArrived([this, guard = alive](HidNpadIdType npad) {
@@ -45,11 +48,14 @@ void CouchBridge::follow(Events followed)
         });
     });
     seats.setOnCouchDisconnected([this, guard = alive](HidNpadIdType, std::uint8_t slot) {
-        dispatcher.post([this, guard, slot] {
+        const std::optional<libchiaking::controllers::SeatNumber> seat = libchiaking::controllers::SeatNumber::create(slot);
+        if (!seat)
+            return;
+        dispatcher.post([this, guard, seat = *seat] {
             if (!*guard)
                 return;
-            log::info("[COUCH] player {} disconnected their pad", slot + 1);
-            removePlayer(slot);
+            log::info("[COUCH] player {} disconnected their pad", seat.index() + 1);
+            removePlayer(seat);
         });
     });
 }
@@ -96,7 +102,7 @@ auto CouchBridge::describe(const platform::PadDescription& pad, const std::map<H
         .primary = seats.CouchPadIndexForController(pad.npad) == 0,
     };
     if (const auto seated = roster.find(pad.npad); seated != roster.end())
-        made.seat = seated->second;
+        made.seat = libchiaking::controllers::SeatNumber::create(seated->second);
     return made;
 }
 
@@ -130,24 +136,24 @@ auto CouchBridge::picking(play::PadId pad) -> bool
     return capture && seats.holdsPickCombo(npadOf(pad));
 }
 
-auto CouchBridge::seat(std::uint8_t slot) const -> play::CouchSeat
+auto CouchBridge::seat(libchiaking::controllers::SeatNumber slot) const -> play::CouchSeat
 {
     if (const auto live = connection())
         return live->couchSeat(slot);
     return {};
 }
 
-auto CouchBridge::profileChoices(std::uint8_t slot) const -> std::vector<play::CouchProfileChoice>
+auto CouchBridge::profileChoices(libchiaking::controllers::SeatNumber slot) const -> std::vector<play::CouchProfileChoice>
 {
     if (const auto live = connection())
         return live->couchProfileChoices(slot);
     return {};
 }
 
-auto CouchBridge::accountLabel(std::uint8_t slot) const -> std::string
+auto CouchBridge::accountLabel(libchiaking::controllers::SeatNumber slot) const -> std::string
 {
     std::string account;
-    if (slot == 0)
+    if (slot.is_first())
     {
         if (const std::optional<accounts::Profile> active = accounts.activeProfile(); active && active->account)
             account = active->label();
@@ -193,13 +199,13 @@ void CouchBridge::resolveArrival()
     seats.resolvePadArrival();
 }
 
-auto CouchBridge::addPlayer(std::uint8_t slot, std::optional<std::int64_t> profile) -> bool
+auto CouchBridge::addPlayer(libchiaking::controllers::SeatNumber slot, std::optional<accounts::ProfileId> profile) -> bool
 {
     const auto live = connection();
     return live && live->addPlayer(slot, profile);
 }
 
-void CouchBridge::removePlayer(std::uint8_t slot)
+void CouchBridge::removePlayer(libchiaking::controllers::SeatNumber slot)
 {
     if (const auto live = connection())
         live->removePlayer(slot);
@@ -210,7 +216,7 @@ void CouchBridge::release(play::PadId pad)
     seats.couchLeave(npadOf(pad));
 }
 
-void CouchBridge::sendPasscode(std::uint8_t slot, libchiaking::AccessCode passcode)
+void CouchBridge::sendPasscode(libchiaking::controllers::SeatNumber slot, libchiaking::AccessCode passcode)
 {
     if (const auto live = connection())
         live->sendSeatPasscode(slot, std::move(passcode));

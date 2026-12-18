@@ -4,7 +4,6 @@
 #include <expected>
 #include <functional>
 #include <optional>
-#include <span>
 #include <string>
 
 #include "platform/updates/update_info.hpp"
@@ -20,7 +19,6 @@ public:
     virtual ~UpdateProvider() = default;
 
     virtual void prepare(int argc, char* argv[]) = 0;
-    virtual std::span<const char* const> helpFiles() const = 0;
 
     [[nodiscard]] virtual UpdateCheckResult checkForUpdate(const std::string& channel) = 0;
     virtual std::optional<std::string> fetchExpectedSha256(const UpdateInfo& info) = 0;

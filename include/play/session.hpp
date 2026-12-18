@@ -135,7 +135,7 @@ public:
 
     void ApplyPadFeedback(const libchiaking::controllers::ControllerFeedback& feedback);
     void HapticCB(std::span<const std::byte> pcm);
-    void cleanUpHaptic();
+    void muteHaptics(bool muted);
 
     StreamStats getStreamStats();
     StatsOverlayMode getStatsOverlayMode() const { return m_stats_overlay_mode; }
@@ -153,6 +153,7 @@ public:
     void setRequestedProfile(int width, int height, int fps, int bitrate, bool hevc);
 
     bool hasReceivedFirstFrame() const { return m_first_frame_received; }
+    void markStreamActive();
     void updateActualResolution(int width, int height);
 
     InputManager* getInputManager() { return m_input_manager.get(); }

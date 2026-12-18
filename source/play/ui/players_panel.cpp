@@ -94,7 +94,7 @@ auto PlayersPanel::heading(const Couch::View& view) const -> composition::Elemen
     if (view.mode == Couch::Mode::Claiming)
         title = strings->text("akira/couch/choose_controller");
     else if (view.mode == Couch::Mode::ChoosingProfile)
-        title = strings->format("akira/couch/choose_profile_for", view.profileSlot + 1);
+        title = strings->format("akira/couch/choose_profile_for", view.profileSlot.index() + 1);
     std::vector<composition::Element> parts;
     parts.push_back(components::Text(std::move(title)).font(theme::Font::title2).font_weight(theme::Font::Weight::semibold));
     parts.push_back(components::Spacer());
@@ -109,7 +109,7 @@ auto PlayersPanel::heading(const Couch::View& view) const -> composition::Elemen
 auto PlayersPanel::row(const SeatBoard::Row& shown) const -> composition::Element
 {
     Couch* held = couch;
-    const std::string slot = akira::text::format("{}", shown.slot);
+    const std::string slot = akira::text::format("{}", shown.slot.index());
     std::vector<composition::Element> parts;
     parts.push_back(led(shown.player, shown.open).fixed_size());
     std::vector<composition::Element> label;
@@ -124,7 +124,7 @@ auto PlayersPanel::row(const SeatBoard::Row& shown) const -> composition::Elemen
                                            .spacing = theme::Space{ 2.0F } },
         std::move(label))
                         .frame({ .max_width = composition::infinity, .alignment = composition::Alignment::leading }));
-    const std::uint8_t at = shown.slot;
+    const libchiaking::controllers::SeatNumber at = shown.slot;
     switch (shown.action)
     {
         case SeatBoard::Action::ChooseProfile:
@@ -143,7 +143,7 @@ auto PlayersPanel::row(const SeatBoard::Row& shown) const -> composition::Elemen
             break;
         case SeatBoard::Action::None: break;
     }
-    if (shown.pad && shown.slot != 0)
+    if (shown.pad && shown.slot.is_added())
         parts.push_back(action(strings->text("akira/couch/leave"), "players.leave." + slot,
             [held, pad = *shown.pad] { held->leave(pad); }));
     return components::HStack(components::HStackOptions{ .spacing = theme::Space{ 12.0F } }, std::move(parts))
@@ -211,7 +211,7 @@ auto PlayersPanel::tile(const Couch::Profile& profile) const -> composition::Ele
             components::Text(profile.label).font(theme::Font::callout).line_limit(1))
             .frame({ .width = tileWidth, .height = tileHeight }))
         .button_style(components::ButtonStyle::glass(theme::Glass::clear()))
-        .id(composition::ElementKey{ akira::text::format("players.profile.{}", profile.id) });
+        .id(composition::ElementKey{ akira::text::format("players.profile.{}", profile.id.value()) });
 }
 
 auto PlayersPanel::profiles(const Couch::View& view) const -> composition::Element

@@ -85,20 +85,20 @@ TEST(seat_board_counts_seats_and_names_failures)
     FakeCouchTable table;
     table.console5 = false;
     table.listed = pads();
-    table.choices = { akira::play::CouchProfileChoice{ .profileId = 7, .label = "mika" } };
+    table.choices = { akira::play::CouchProfileChoice{ .profileId = FakeCouchTable::profile(7), .label = "mika" } };
     const tests::FakeStrings text({ { "akira/couch/failed_status", "refused ({})" } });
     table.seatPad(1, 2, akira::play::CouchSeat{ .phase = akira::play::SeatPhase::Failed,
         .refusal = libchiaking::play::SeatRefusal::by_console(libchiaking::controllers::SeatNumber::masked(2), 7) });
     const SeatBoard board(table, text);
     CHECK(board.seated() == 2);
     CHECK(!board.full());
-    CHECK(board.lowestOpen() == std::optional<std::uint8_t>(1));
+    CHECK(board.lowestOpen() == std::optional(FakeCouchTable::number(1)));
     const std::vector<SeatBoard::Row> rows = board.rows();
     REQUIRE(rows.size() == 4);
-    CHECK(rows[1].slot == 2);
+    CHECK(rows[1].slot == FakeCouchTable::number(2));
     CHECK(rows[1].action == SeatBoard::Action::Retry);
     CHECK(rows[1].status.starts_with("refused (7)"));
-    CHECK(rows[2].slot == 1);
+    CHECK(rows[2].slot == FakeCouchTable::number(1));
     CHECK(rows[2].action == SeatBoard::Action::Invite);
     CHECK(board.candidates().empty());
 }

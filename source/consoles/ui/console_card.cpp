@@ -353,7 +353,14 @@ auto ConsoleCard::statusText() const -> std::string
         case ConsoleShelf::Presence::NotNearby: return strings->text("akira/hosts/not_nearby");
         case ConsoleShelf::Presence::Unknown: break;
     }
-    return card.presence;
+    switch (card.presence)
+    {
+        case libchiaking::consoles::Presence::ready: return strings->text("akira/hosts/ready");
+        case libchiaking::consoles::Presence::rest_mode: return strings->text("akira/hosts/standby");
+        case libchiaking::consoles::Presence::unknown:
+        case libchiaking::consoles::Presence::not_nearby: break;
+    }
+    return strings->text("akira/hosts/unknown");
 }
 
 auto ConsoleCard::statusColour() const -> theme::ColourValue

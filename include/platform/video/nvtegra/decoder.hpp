@@ -102,6 +102,7 @@ private:
     bool m_hw_accel_enabled = true;
     bool m_is_hevc = false;  // true for PS5 (HEVC), false for PS4 (H.264)
     bool m_waiting_for_idr = false;  // Skip packets until we get an IDR frame
+    std::uint32_t m_idr_wait_count = 0;
 
     // Track received parameter sets (VPS/SPS/PPS)
     // Chiaki sends these separately from IDR slices

@@ -26,6 +26,8 @@ private:
     bool lists(const ConsoleFacts& facts) const;
     std::optional<ConsoleFacts> internetFor(const ConsoleFacts& home) const;
     bool folded(const ConsoleFacts& facts) const;
+    static bool sameConsole(const ConsoleFacts& home, const ConsoleFacts& remote);
+    static bool otherConsole(const ConsoleFacts& home, const ConsoleFacts& remote);
     static bool linkable(const ConsoleFacts& facts);
     static bool homePs4(const ConsoleFacts& facts);
     bool soleHomePs4(const ConsoleFacts& facts) const;

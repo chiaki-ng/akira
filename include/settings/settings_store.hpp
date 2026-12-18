@@ -3,8 +3,10 @@
 #include <atomic>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <mutex>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -12,11 +14,17 @@
 
 #include "settings/section.hpp"
 
+namespace akira::settings::tomlmigrate {
+class Migrator;
+}
+
 namespace akira::settings {
 
 class SettingsStore {
 public:
     explicit SettingsStore(std::filesystem::path directory);
+    SettingsStore(std::filesystem::path directory, tomlmigrate::Migrator migrator);
+    ~SettingsStore();
 
     SettingsStore(const SettingsStore&) = delete;
     SettingsStore& operator=(const SettingsStore&) = delete;
@@ -41,7 +49,8 @@ private:
     void load();
     void parseToml();
     void parseLegacy();
-    void backup(int64_t version) const;
+    [[nodiscard]] bool backup(const std::filesystem::path& target) const;
+    void keepAside(std::string_view label, std::string reason);
     auto previousFile() const -> std::filesystem::path;
     void ensureDirectory() const;
     toml::table snapshot() const;
@@ -50,10 +59,12 @@ private:
     std::filesystem::path directory;
     std::filesystem::path file;
     std::filesystem::path legacyFile;
+    std::unique_ptr<const tomlmigrate::Migrator> migrator;
 
     toml::table config;
     bool rewrite = false;
     std::optional<int64_t> migratedFrom;
+    std::optional<std::string> readOnlyBecause;
 
     std::vector<const Section*> sections;
     std::vector<const Section*> liveSections;

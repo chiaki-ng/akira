@@ -134,18 +134,21 @@ void Screenshots::save(std::expected<Screenshot, std::string> shot)
     dispatcher.runOnWorker([shot = std::make_shared<Screenshot>(std::move(*shot)), name, state = shared,
                                &notifier = notifier, &strings = strings, &dispatcher = dispatcher] {
         std::optional<std::string> failure;
+        std::string written = name;
         if (const auto saved = shot->save(std::filesystem::path(folder), name); !saved)
             failure = saved.error().message();
+        else
+            written = saved->filename().string();
         if (failure)
             log::error("[SCREENSHOT] writing {} failed: {}", name, *failure);
         state->writing.store(false);
         if (!state->alive.load())
             return;
-        dispatcher.post([state, &notifier, &strings, name, failure = std::move(failure)] {
+        dispatcher.post([state, &notifier, &strings, written = std::move(written), failure = std::move(failure)] {
             if (!state->alive.load())
                 return;
             notifier.notify(failure ? strings.format("akira/screenshot/failed", *failure)
-                                    : strings.format("akira/screenshot/saved", name));
+                                    : strings.format("akira/screenshot/saved", written));
         });
     });
 }

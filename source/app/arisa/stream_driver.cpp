@@ -141,6 +141,7 @@ void StreamDriver::start(consoles::Host& target)
     preparing.reset();
     if (connection || picker || fileLogQuestion)
         return;
+    discoveryHold.emplace(services.discoveryGate);
     if (services.developer.fileLogging())
     {
         askAboutFileLogging(target);
@@ -202,6 +203,7 @@ void StreamDriver::begin(consoles::Host& target)
     }
     if (!prepareController())
     {
+        endAttempt();
         fail(services.strings.text("akira/stream/failed_init_controller"), false);
         return;
     }
@@ -251,8 +253,7 @@ void StreamDriver::padChosen(play::ui::Couch::Pick pick, std::optional<play::Pad
     if (pick == play::ui::Couch::Pick::Cancelled)
     {
         log::info("[COUCH] pad choice abandoned before the stream started");
-        services.session.get().freeController();
-        controllerReady = false;
+        endAttempt();
         return;
     }
     if (pick == play::ui::Couch::Pick::Chosen && pad)
@@ -301,7 +302,7 @@ void StreamDriver::arrivalAnswered(play::ui::Couch::Arrival answer)
             couch.table->resolveArrival();
             const std::vector<play::CouchTable::Pad> pads = couch.table->pads();
             const bool seated = std::ranges::any_of(pads, [](const play::CouchTable::Pad& shown) {
-                return shown.seat.has_value() && *shown.seat != 0;
+                return shown.seat.has_value() && shown.seat->is_added();
             });
             if (!seated && play::PadChoice::worthAsking(pads))
             {
@@ -373,7 +374,7 @@ void StreamDriver::open(consoles::Host& target, libchiaking::play::ConsoleHandov
     log::info("[ARISA] starting stream to {}", target.getHostName());
     if (!prepareController())
     {
-        stopConnectLog();
+        endAttempt();
         fail(services.strings.text("akira/stream/failed_init_controller"), false);
         return;
     }
@@ -384,10 +385,8 @@ void StreamDriver::open(consoles::Host& target, libchiaking::play::ConsoleHandov
     if (!opened)
     {
         log::error("[ARISA] the stream could not start: failure {}", static_cast<int>(opened.error()));
-        stopConnectLog();
-        session.freeController();
-        controllerReady = false;
         session.freeVideo();
+        endAttempt();
         fail(services.strings.format("akira/connection/connect_failed_title", services.strings.text(failureKey(opened.error()))),
             false);
         return;
@@ -492,7 +491,7 @@ void StreamDriver::openDock(std::optional<play::StreamControls::Control> opening
     play::Session& session = services.session.get();
     connection->setInputSuppressed(true);
     session.setVideoPaused(true);
-    session.cleanUpHaptic();
+    session.muteHaptics(true);
     if (!padsOwned)
         padsOwned.emplace(stage.blockInput());
     dockInput.emplace(stage.passInput(play::ui::StreamDock::passedButtons, play::ui::StreamDock::passedInput));
@@ -532,6 +531,8 @@ void StreamDriver::closeDock()
     const bool wasOpen = dock.has_value();
     dock.reset();
     dockInput.reset();
+    if (wasOpen)
+        services.session.get().muteHaptics(false);
     if (wasOpen && video == Video::shown && connection)
         hud.show();
 }
@@ -604,11 +605,10 @@ void StreamDriver::finishLeave(bool rest)
 
 void StreamDriver::cancel()
 {
-    if (!connection && preparing)
+    if (!connection && (preparing || discoveryHold))
     {
-        log::info("[ARISA] title start cancelled before connecting");
-        preparing.reset();
-        model.home();
+        log::info("[ARISA] connection cancelled before the stream started");
+        endAttempt();
         notifier.notify(services.strings.text("akira/connection/cancelled"));
         return;
     }
@@ -626,7 +626,12 @@ void StreamDriver::reconnect()
         return;
     consoles::Host* const target = services.hosts.find(lastConsole);
     if (!target)
+    {
+        typedPin.reset();
         return;
+    }
+    if (!discoveryHold)
+        discoveryHold.emplace(services.discoveryGate);
     notifier.notify(services.strings.text("akira/stream/reconnecting"));
     open(*target, libchiaking::play::ConsoleHandover::just_left);
 }
@@ -741,16 +746,29 @@ void StreamDriver::stop()
     services.streamState.setActive(false);
     connection.reset();
     backgroundPause.reset();
-    play::Session& session = services.session.get();
-    session.freeController();
-    controllerReady = false;
-    session.freeVideo();
+    services.session.get().freeVideo();
     host = nullptr;
     menuHold = play::MenuHold();
+    endAttempt();
+    log::info("[ARISA] stream stopped; back on the console list");
+}
+
+void StreamDriver::endAttempt()
+{
+    closePicker();
+    fileLogQuestion.reset();
+    pending = nullptr;
+    asking = nullptr;
+    preparing.reset();
+    typedPin.reset();
+    stopConnectLog();
+    if (controllerReady)
+        services.session.get().freeController();
+    controllerReady = false;
+    discoveryHold.reset();
     model.home();
     if (ended)
         ended();
-    log::info("[ARISA] stream stopped; back on the console list");
 }
 
 void StreamDriver::fail(const std::string& text, bool offerReconnect)
@@ -786,6 +804,10 @@ void StreamDriver::onPlaying()
 {
     flow.connected();
     sessionStarted = true;
+    if (typedPin && host)
+        consoles::ConsoleActions(services.hosts, services.store, services.accounts, services.developer, services.wireGuard,
+            services.core)
+            .setConsolePin(*host, *std::exchange(typedPin, std::nullopt));
     log::info("[ARISA] session playing");
     notifier.notify(services.strings.format("akira/stream/connected_to", host ? host->getHostName() : lastConsole));
 }
@@ -805,7 +827,9 @@ void StreamDriver::onEnded(const libchiaking::play::Outcome& outcome)
     {
         log::info("[ARISA] the first login PIN was entered; reconnecting once");
         loginPinEntered = false;
+        std::optional<libchiaking::AccessCode> typed = std::exchange(typedPin, std::nullopt);
         stop();
+        typedPin = std::move(typed);
         reconnect();
         return;
     }
@@ -844,7 +868,10 @@ void StreamDriver::onLoginPinNeeded(bool previousWasWrong)
 {
     if (!connection)
         return;
-    std::optional<libchiaking::AccessCode> saved = host ? host->consolePin() : std::nullopt;
+    if (previousWasWrong)
+        typedPin.reset();
+    std::optional<libchiaking::AccessCode> saved =
+        typedPin ? std::optional(typedPin->clone()) : host ? host->consolePin() : std::nullopt;
     switch (play::StreamRecovery::loginPin(previousWasWrong, saved.has_value(), true))
     {
         case play::StreamRecovery::LoginPinStep::SubmitSaved:
@@ -876,10 +903,7 @@ void StreamDriver::submitLoginPin(libchiaking::AccessCode pin)
     if (!connection->submitLoginPin(pin.clone()))
         log::warning("[ARISA] the login PIN could not be sent");
     loginPinEntered = true;
-    if (host)
-        consoles::ConsoleActions(services.hosts, services.store, services.accounts, services.developer, services.wireGuard,
-            services.core)
-            .setConsolePin(*host, std::move(pin));
+    typedPin = std::move(pin);
 }
 
 void StreamDriver::cancelLoginPin()
@@ -927,14 +951,14 @@ auto StreamDriver::connectingProgress() const -> play::ui::ConnectingScreen::Pro
     return shown;
 }
 
-void StreamDriver::onSeatPasscodeNeeded(uint8_t slot, bool retry)
+void StreamDriver::onSeatPasscodeNeeded(libchiaking::controllers::SeatNumber seat, bool retry)
 {
-    log::info("[COUCH] passcode request for player {} (retry: {})", slot + 1, retry);
+    log::info("[COUCH] passcode request for player {} (retry: {})", seat.index() + 1, retry);
     if (!connection)
         return;
     if (!couch.model)
     {
-        connection->removePlayer(slot);
+        connection->removePlayer(seat);
         return;
     }
     if (passcode)
@@ -945,25 +969,25 @@ void StreamDriver::onSeatPasscodeNeeded(uint8_t slot, bool retry)
     pausedForPasscode = !dock && !prompt;
     if (pausedForPasscode)
         pauseForUi();
-    couch.model->askPasscode(slot, retry, [weak = weak_from_this()] {
+    couch.model->askPasscode(seat, retry, [weak = weak_from_this()] {
         if (const auto self = weak.lock())
             self->passcodeClosed();
     });
     passcode.emplace(modal(composition::Element(play::ui::SeatPasscode(*couch.model, services.strings))));
 }
 
-void StreamDriver::onSeatRefused(uint8_t slot, const libchiaking::play::SeatRefusal& refusal)
+void StreamDriver::onSeatRefused(libchiaking::controllers::SeatNumber seat, const libchiaking::play::SeatRefusal& refusal)
 {
     const std::uint8_t status = play::ConnectFailure::seatStatus(refusal);
-    log::error("[COUCH] player {} could not join, status {}", slot + 1, status);
-    notifier.notify(status == 1 ? services.strings.format("akira/couch/join_failed_not_signed_in", slot + 1)
-                                : services.strings.format("akira/couch/join_failed_status", slot + 1, static_cast<int>(status)));
+    log::error("[COUCH] player {} could not join, status {}", seat.index() + 1, status);
+    notifier.notify(status == 1 ? services.strings.format("akira/couch/join_failed_not_signed_in", seat.index() + 1)
+                                : services.strings.format("akira/couch/join_failed_status", seat.index() + 1, static_cast<int>(status)));
 }
 
-void StreamDriver::onSeatDropped(uint8_t slot)
+void StreamDriver::onSeatDropped(libchiaking::controllers::SeatNumber seat)
 {
-    log::info("[COUCH] the console dropped player {}", slot + 1);
-    notifier.notify(services.strings.format("akira/couch/join_failed_status", slot + 1,
+    log::info("[COUCH] the console dropped player {}", seat.index() + 1);
+    notifier.notify(services.strings.format("akira/couch/join_failed_status", seat.index() + 1,
         static_cast<int>(libchiaking::play::SeatRefusal::passcode_attempts_status)));
 }
 

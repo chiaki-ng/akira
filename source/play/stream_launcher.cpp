@@ -5,6 +5,7 @@
 #include "log/log.hpp"
 #include "platform/factory.hpp"
 #include "play/chiaki_core.hpp"
+#include "play/input_manager.hpp"
 #include "play/rumble_profile.hpp"
 #include "play/session.hpp"
 #include "play/stream_preferences.hpp"
@@ -62,6 +63,8 @@ auto StreamLauncher::open(consoles::Host& host, std::weak_ptr<ConnectionListener
     session.setRequestedProfile(picture.width, picture.height, picture.fps, picture.bitrate, picture.hevc);
 
     applyPadProfile();
+    if (InputManager* input = session.getInputManager())
+        input->setTargetPS5(host.isPS5());
 
     if (!session.initAVCodec(picture.hevc, host.isPS5(), picture.width, picture.height))
         return std::unexpected(Failure::Codec);

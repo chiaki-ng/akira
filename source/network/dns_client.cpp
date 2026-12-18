@@ -7,7 +7,8 @@
 
 #include <algorithm>
 #include <array>
-#include <atomic>
+#include <bit>
+#include <cstddef>
 #include <cerrno>
 #include <ranges>
 
@@ -15,10 +16,13 @@
 
 namespace akira::network {
 
-std::uint16_t DnsClient::nextId()
+std::optional<std::uint16_t> DnsClient::nextId()
 {
-    static std::atomic<std::uint16_t> id{0x5a00};
-    return id.fetch_add(1, std::memory_order_relaxed);
+    std::array<std::byte, sizeof(std::uint16_t)> raw{};
+    libchiaking::platform::SystemSecureRandom random;
+    if (!random.fill_bytes(raw))
+        return std::nullopt;
+    return std::bit_cast<std::uint16_t>(raw);
 }
 
 std::uint16_t DnsClient::read16(std::span<const std::uint8_t> packet, std::size_t offset)
@@ -119,10 +123,22 @@ std::expected<std::vector<DnsClient::Record>, DnsClient::Step> DnsClient::parseR
     return records;
 }
 
+bool DnsClient::answers(std::span<const std::uint8_t> packet, std::span<const std::uint8_t> query)
+{
+    if (query.size() < 12 || packet.size() < query.size() || read16(packet, 0) != read16(query, 0))
+        return false;
+    const auto lower = [](std::uint8_t octet) {
+        return octet >= 'A' && octet <= 'Z' ? static_cast<std::uint8_t>(octet - 'A' + 'a') : octet;
+    };
+    return std::ranges::equal(packet.subspan(12, query.size() - 12), query.subspan(12), {}, lower, lower);
+}
+
 std::expected<std::vector<DnsClient::Record>, DnsClient::Failure> DnsClient::queryA(libchiaking::platform::IpAddress server, std::string_view name) const
 {
-    const std::uint16_t id = nextId();
-    const auto query = encodeQuery(id, name);
+    const auto id = nextId();
+    if (!id)
+        return std::unexpected(Failure{Step::QueryId});
+    const auto query = encodeQuery(*id, name);
     if (!query)
         return std::unexpected(Failure{Step::EncodeQuestion});
 
@@ -147,7 +163,8 @@ std::expected<std::vector<DnsClient::Record>, DnsClient::Failure> DnsClient::que
         return std::unexpected(Failure{Step::SendQuery, sent < 0 ? errno : 0});
 
     std::vector<std::uint8_t> response(MaxPacket);
-    for (int stray = 0; stray <= MaxStrayReplies; ++stray) {
+    Step stray = Step::ReceiveAnswer;
+    for (int strays = 0; strays <= MaxStrayReplies; ++strays) {
         sockaddr_in source{};
         socklen_t sourceLength = sizeof(source);
         const ssize_t received = recvfrom(socketFd, response.data(), response.size(), 0, reinterpret_cast<sockaddr*>(&source),
@@ -155,21 +172,25 @@ std::expected<std::vector<DnsClient::Record>, DnsClient::Failure> DnsClient::que
         if (received <= 0)
             return std::unexpected(Failure{Step::ReceiveAnswer, received < 0 ? errno : 0});
         if (sourceLength < sizeof(sockaddr_in) || source.sin_family != AF_INET || source.sin_addr.s_addr != htonl(server.ipv4_number()) ||
-            source.sin_port != htons(53))
-            return std::unexpected(Failure{Step::UnexpectedSource});
-        auto parsed = parseResponse(std::span(response).first(static_cast<std::size_t>(received)), id);
-        if (!parsed && parsed.error() == Step::Malformed && read16(response, 0) != id)
+            source.sin_port != htons(53)) {
+            stray = Step::UnexpectedSource;
             continue;
+        }
+        const auto packet = std::span<const std::uint8_t>(response).first(static_cast<std::size_t>(received));
+        if (!answers(packet, *query))
+            continue;
+        auto parsed = parseResponse(packet, *id);
         if (!parsed)
             return std::unexpected(Failure{parsed.error()});
         return std::move(parsed).value();
     }
-    return std::unexpected(Failure{Step::ReceiveAnswer, 0});
+    return std::unexpected(Failure{stray, 0});
 }
 
 const char* DnsClient::stepName(Step step)
 {
     switch (step) {
+    case Step::QueryId: return "query_id";
     case Step::EncodeQuestion: return "encode_question";
     case Step::Socket: return "socket";
     case Step::SocketTimeout: return "socket_timeout";

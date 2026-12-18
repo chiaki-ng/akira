@@ -25,8 +25,8 @@ public:
     std::size_t size() const { return entries.size(); }
 
 private:
-    static constexpr std::array<std::string_view, 7> files{
-        "general", "quality", "controls", "debug", "account", "poweruser", "developer",
+    static constexpr std::array<std::string_view, 8> files{
+        "general", "quality", "controls", "debug", "account", "poweruser", "developer", "updates",
     };
 
     void merge(const std::filesystem::path& file);

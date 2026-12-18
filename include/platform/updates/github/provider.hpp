@@ -14,7 +14,6 @@ public:
     GithubUpdateProvider(const app::AppSettings& app, std::string_view repository);
 
     void prepare(int argc, char* argv[]) override;
-    std::span<const char* const> helpFiles() const override;
 
     UpdateCheckResult checkForUpdate(const std::string& channel) override;
     std::optional<std::string> fetchExpectedSha256(const UpdateInfo& info) override;

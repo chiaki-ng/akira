@@ -6,10 +6,23 @@ class DiscoveryGate {
 public:
     enum class Discovered { NoHost, Suspended, NoList, Update };
 
+    class Hold {
+    public:
+        explicit Hold(DiscoveryGate& gate)
+            : gate(gate)
+        {
+            gate.m_connecting = true;
+        }
+        Hold(const Hold&) = delete;
+        Hold& operator=(const Hold&) = delete;
+        ~Hold() { gate.m_connecting = false; }
+
+    private:
+        DiscoveryGate& gate;
+    };
+
     void appeared() { m_shown = true; }
     void disappeared() { m_shown = false; }
-    void connectionStarted() { m_connecting = true; }
-    void connectionEnded() { m_connecting = false; }
 
     bool shown() const { return m_shown; }
     bool open() const { return m_shown && !m_connecting; }

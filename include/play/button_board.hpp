@@ -4,6 +4,8 @@
 #include <string_view>
 #include <vector>
 
+#include "play/remap_target.hpp"
+
 namespace akira::play {
 
 class ControllerSettings;
@@ -13,7 +15,7 @@ public:
     enum class Side { Leading, Trailing, Touchpad };
 
     struct Target {
-        std::uint32_t key = 0;
+        RemapTarget key;
         std::string_view name;
         std::string_view image;
         Side side = Side::Leading;
@@ -25,12 +27,12 @@ public:
     static auto label(std::uint64_t button) -> std::string_view;
     static auto image(std::uint64_t button) -> std::string_view;
 
-    auto mapping(std::uint32_t key) const -> std::vector<std::uint64_t>;
-    auto isDefault(std::uint32_t key) const -> bool;
-    auto conflicts(std::uint32_t key) const -> bool;
+    auto mapping(RemapTarget key) const -> std::vector<std::uint64_t>;
+    auto isDefault(RemapTarget key) const -> bool;
+    auto conflicts(RemapTarget key) const -> bool;
 
-    void assign(std::uint32_t key, std::vector<std::uint64_t> combo);
-    void reset(std::uint32_t key);
+    void assign(RemapTarget key, std::vector<std::uint64_t> combo);
+    void reset(RemapTarget key);
     void resetAll();
 
 private:

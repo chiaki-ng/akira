@@ -24,7 +24,7 @@ Mapping::~Mapping()
         source.end();
 }
 
-void Mapping::capture(std::uint32_t key)
+void Mapping::capture(RemapTarget key)
 {
     if (state.get().capturing)
         return;
@@ -38,7 +38,7 @@ void Mapping::capture(std::uint32_t key)
 
 void Mapping::poll()
 {
-    const std::optional<std::uint32_t> target = state.get().capturing;
+    const std::optional<RemapTarget> target = state.get().capturing;
     if (!target)
         return;
     std::optional<std::vector<std::uint64_t>> finished = combo.feed(source.held());
@@ -71,7 +71,7 @@ void Mapping::cancel()
     });
 }
 
-void Mapping::reset(std::uint32_t key)
+void Mapping::reset(RemapTarget key)
 {
     buttons.reset(key);
     saved();

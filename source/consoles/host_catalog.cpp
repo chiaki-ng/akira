@@ -4,6 +4,8 @@
 #include "settings/settings_store.hpp"
 #include "log/log.hpp"
 
+#include <algorithm>
+#include <optional>
 #include <utility>
 
 namespace akira::consoles {
@@ -78,8 +80,35 @@ void HostCatalog::removeActiveProfileRegistration(const std::string& name)
 
     it->second->removeRegistrationsForProfile(accounts.activeProfileId());
 
-    if (!it->second->hasRpKey())
+    if (!holdsPairing(*it->second))
         hosts.erase(it);
+}
+
+bool HostCatalog::holdsPairing(const Host& host) const
+{
+    if (!host.legacyRegistrations.empty())
+        return true;
+    if (!host.console || borrowsConsole(host))
+        return false;
+    const std::vector<accounts::Profile> profiles = accounts.profiles();
+    return std::ranges::any_of(host.console->paired_accounts(), [&profiles](const libchiaking::AccountId& account) {
+        return std::ranges::contains(profiles, std::optional(account), &accounts::Profile::account);
+    });
+}
+
+bool HostCatalog::borrowsConsole(const Host& host) const
+{
+    return host.isRemote() && host.hardwareId && std::ranges::any_of(hosts, [&host](const auto& entry) {
+        return entry.second && !entry.second->isRemote() && entry.second->hardwareId == host.hardwareId;
+    });
+}
+
+Host* HostCatalog::findAt(const std::string& address)
+{
+    const auto found = std::ranges::find_if(hosts, [&address](const auto& entry) {
+        return entry.second && !entry.second->isRemote() && entry.second->getHostAddr() == address;
+    });
+    return found == hosts.end() ? nullptr : found->second.get();
 }
 
 void HostCatalog::forgetProfile(int64_t profileId)
@@ -119,10 +148,8 @@ Host* HostCatalog::find(const std::string& name)
     return found == hosts.end() ? nullptr : found->second.get();
 }
 
-Host* HostCatalog::findByDuid(const std::string& duid)
+Host* HostCatalog::findByDuid(const libchiaking::consoles::DeviceUid& duid)
 {
-    if (duid.empty())
-        return nullptr;
     for (auto& [name, host] : hosts) {
         if (host && host->getRemoteDuid() == duid)
             return host.get();
@@ -147,6 +174,7 @@ bool HostCatalog::adoptLegacyRegistrations(Host& host)
         console.last_address = std::move(address.value());
 
     std::vector<chiaki::SavedPairing> adopted;
+    std::vector<int64_t> adoptedProfiles;
     for (const Registration& reg : host.legacyRegistrations) {
         std::optional<libchiaking::AccountId> account;
         accounts.readProfile(reg.profileId, [&account](const accounts::Profile& profile) {
@@ -155,7 +183,8 @@ bool HostCatalog::adoptLegacyRegistrations(Host& host)
         if (!account)
             continue;
         adopted.push_back(chiaki::SavedPairing{*account, *host.hardwareId, reg.keys.clone(),
-            chiaki::DeviceUid::parse(host.remoteDuid)});
+            host.remoteDuid.uid()});
+        adoptedProfiles.push_back(reg.profileId);
     }
     if (adopted.empty())
         return false;
@@ -164,7 +193,9 @@ bool HostCatalog::adoptLegacyRegistrations(Host& host)
         log::error("Could not adopt the saved registrations of {}", host.hostName);
         return false;
     }
-    host.legacyRegistrations.clear();
+    std::erase_if(host.legacyRegistrations, [&adoptedProfiles](const Registration& reg) {
+        return std::ranges::contains(adoptedProfiles, reg.profileId);
+    });
     store.save();
     log::info("Adopted the saved registrations of {} into the core's pairings", host.hostName);
     return true;

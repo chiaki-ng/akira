@@ -32,6 +32,11 @@ ConsoleEntry ConsoleEntry::over(Route route) const
     return ConsoleEntry(known, linkTargetsExist);
 }
 
+auto ConsoleEntry::remoteName(std::string_view home) -> std::string
+{
+    return std::string(home) + std::string(remoteSuffix);
+}
+
 std::string ConsoleEntry::displayName() const
 {
     std::string name = known.name;
@@ -58,9 +63,9 @@ ConsoleEntry::Status ConsoleEntry::status() const
         return Status::Ready;
     if (offersRegistration())
         return Status::Register;
-    if (known.standby && known.paired)
+    if (known.standby() && known.paired)
         return Status::Standby;
-    if ((known.paired && known.ready) || (remote() && known.paired))
+    if ((known.paired && known.ready()) || (remote() && known.paired))
         return Status::Ready;
     return Status::Presence;
 }
@@ -78,7 +83,7 @@ std::optional<ConsoleEntry::Action> ConsoleEntry::primaryAction() const
         return Action::Connect;
     if (offersRegistration())
         return Action::Register;
-    if (known.standby && known.paired && !remote())
+    if (known.standby() && known.paired && !remote())
         return Action::Wake;
     if (known.paired)
         return Action::Connect;

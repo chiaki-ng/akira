@@ -43,13 +43,13 @@ private:
     auto grid(std::vector<::arisa::composition::Element> chips) const -> ::arisa::composition::Element;
     auto toggles(const settings::ui::ControlOptions::Values& values) const -> ::arisa::composition::Element;
     auto callouts() const -> ::arisa::composition::Element;
-    static auto anchor(std::uint32_t key) -> ::arisa::motion::UnitPoint;
+    static auto anchor(RemapTarget key) -> ::arisa::motion::UnitPoint;
     auto chip(const ButtonBoard::Target& target, bool leading) const -> ::arisa::composition::Element;
     static auto glyphs(const app::Strings& strings, const std::vector<std::uint64_t>& combo, float size)
         -> ::arisa::composition::Element;
     auto touchpad(const settings::ui::ControlOptions::Values& values) const -> ::arisa::composition::Element;
-    auto enabled(std::uint32_t key, const settings::ui::ControlOptions::Values& values) const -> bool;
-    auto toggle(std::uint32_t key, const std::string& label, bool on) const -> ::arisa::composition::Element;
+    auto enabled(RemapTarget key, const settings::ui::ControlOptions::Values& values) const -> bool;
+    auto toggle(RemapTarget key, const std::string& label, bool on) const -> ::arisa::composition::Element;
     static auto captureSheet(Mapping* mapping, const app::Strings* strings, const Mapping::Status& status)
         -> ::arisa::composition::Element;
     static auto poll(Mapping* mapping) -> ::arisa::async::Task<void>;

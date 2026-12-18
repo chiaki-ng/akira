@@ -24,7 +24,7 @@ public:
     enum class Arrival { AddPlayer, NotNow, Dismissed };
 
     struct Profile {
-        std::int64_t id = 0;
+        accounts::ProfileId id;
         std::string label;
 
         friend bool operator==(const Profile&, const Profile&) = default;
@@ -38,7 +38,7 @@ public:
     };
 
     struct Passcode {
-        std::uint8_t slot = 0;
+        libchiaking::controllers::SeatNumber slot;
         bool retry = false;
 
         friend bool operator==(const Passcode&, const Passcode&) = default;
@@ -52,7 +52,7 @@ public:
         int seated = 1;
         bool full = false;
         int claimPercent = 0;
-        std::uint8_t profileSlot = 0;
+        libchiaking::controllers::SeatNumber profileSlot;
         bool rejected = false;
         std::optional<Picker> picker;
         bool arrival = false;
@@ -78,11 +78,11 @@ public:
 
     void invite();
     void claim();
-    void chooseProfile(std::uint8_t slot, bool retry);
-    void selectProfile(std::int64_t profile);
-    void joined(PadId pad, std::uint8_t slot);
+    void chooseProfile(libchiaking::controllers::SeatNumber slot, bool retry);
+    void selectProfile(accounts::ProfileId profile);
+    void joined(PadId pad, libchiaking::controllers::SeatNumber slot);
     void leave(PadId pad);
-    void retry(std::uint8_t slot);
+    void retry(libchiaking::controllers::SeatNumber slot);
 
     void askPad(std::vector<CouchTable::Pad> pads, PadChoice::Clock::time_point now, Picked picked);
     void acceptPad();
@@ -91,7 +91,7 @@ public:
     void arrived(Answered answered);
     void answerArrival(Arrival answer);
 
-    void askPasscode(std::uint8_t slot, bool retry, Closed closed);
+    void askPasscode(libchiaking::controllers::SeatNumber slot, bool retry, Closed closed);
     void submitPasscode(libchiaking::AccessCode passcode);
     void cancelPasscode();
 
@@ -109,7 +109,7 @@ private:
     Closed passcodeClosed;
     PadChoice::Clock::time_point lastRefresh{};
     bool profileRetry = false;
-    std::int64_t pendingProfile = 0;
+    std::optional<accounts::ProfileId> pendingProfile;
 };
 
 }

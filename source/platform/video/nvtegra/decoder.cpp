@@ -239,18 +239,17 @@ bool NvtegraDecoder::decode(const AVBufferHandle& data, std::size_t size)
         }
         else
         {
-            static uint32_t idr_wait_count = 0;
-            if (idr_wait_count++ % 10 == 0)
+            if (m_idr_wait_count++ % 10 == 0)
             {
                 if (m_is_hevc)
                 {
                     log::info("NvtegraDecoder: Waiting for keyframe (VPS={}, SPS={}, PPS={}, IDR={}) skip #{}",
-                        m_has_vps, m_has_sps, m_has_pps, has_idr, idr_wait_count);
+                        m_has_vps, m_has_sps, m_has_pps, has_idr, m_idr_wait_count);
                 }
                 else
                 {
                     log::info("NvtegraDecoder: Waiting for keyframe (SPS={}, PPS={}, IDR={}) skip #{}",
-                        m_has_sps, m_has_pps, has_idr, idr_wait_count);
+                        m_has_sps, m_has_pps, has_idr, m_idr_wait_count);
                 }
             }
         }

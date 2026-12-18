@@ -14,6 +14,12 @@ namespace tests {
 
 class FakeCouchTable final : public akira::play::CouchTable {
 public:
+    using SeatNumber = libchiaking::controllers::SeatNumber;
+    using ProfileId = akira::accounts::ProfileId;
+
+    static auto number(std::size_t index) -> SeatNumber { return *SeatNumber::create(index); }
+    static auto profile(std::int64_t id) -> ProfileId { return *ProfileId::create(id); }
+
     static auto pad(std::uint32_t id, std::string label, PadKind kind, bool triggers, bool touchpad) -> Pad
     {
         return Pad{ .id = static_cast<akira::play::PadId>(id),
@@ -34,15 +40,15 @@ public:
     auto picking(akira::play::PadId held) -> bool override { return picked.contains(static_cast<std::uint32_t>(held)); }
 
     auto ps5() const -> bool override { return console5; }
-    auto seat(std::uint8_t slot) const -> akira::play::CouchSeat override
+    auto seat(SeatNumber slot) const -> akira::play::CouchSeat override
     {
         const auto found = seats.find(slot);
         return found == seats.end() ? akira::play::CouchSeat{} : found->second;
     }
-    auto profileChoices(std::uint8_t) const -> std::vector<akira::play::CouchProfileChoice> override { return choices; }
-    auto accountLabel(std::uint8_t slot) const -> std::string override
+    auto profileChoices(SeatNumber) const -> std::vector<akira::play::CouchProfileChoice> override { return choices; }
+    auto accountLabel(SeatNumber slot) const -> std::string override
     {
-        if (slot == 0)
+        if (slot.is_first())
             return "kyogre_404";
         return seat(slot).accountLabel;
     }
@@ -55,40 +61,40 @@ public:
     auto claimProgress() const -> float override { return progress; }
     void resolveArrival() override { ++arrivals; }
 
-    auto addPlayer(std::uint8_t slot, std::optional<std::int64_t> profile) -> bool override
+    auto addPlayer(SeatNumber slot, std::optional<ProfileId> profile) -> bool override
     {
         added.emplace_back(slot, profile);
         if (!accept)
             return false;
-        seats[slot] = akira::play::CouchSeat{ .phase = akira::play::SeatPhase::Joining, .profileId = profile.value_or(0) };
+        seats[slot] = akira::play::CouchSeat{ .phase = akira::play::SeatPhase::Joining, .profileId = profile };
         return true;
     }
-    void removePlayer(std::uint8_t slot) override
+    void removePlayer(SeatNumber slot) override
     {
         removed.push_back(slot);
         seats.erase(slot);
     }
     void release(akira::play::PadId gone) override { released.push_back(gone); }
-    void sendPasscode(std::uint8_t slot, libchiaking::AccessCode passcode) override
+    void sendPasscode(SeatNumber slot, libchiaking::AccessCode passcode) override
     {
         passcodes.emplace_back(slot, std::string(passcode.text()));
     }
 
-    void seatPad(std::size_t index, std::uint8_t slot, akira::play::CouchSeat state)
+    void seatPad(std::size_t index, std::size_t slot, akira::play::CouchSeat state)
     {
-        listed[index].seat = slot;
-        seats[slot] = std::move(state);
+        listed[index].seat = number(slot);
+        seats[number(slot)] = std::move(state);
     }
 
     std::vector<Pad> listed;
-    std::map<std::uint8_t, akira::play::CouchSeat> seats;
+    std::map<SeatNumber, akira::play::CouchSeat> seats;
     std::vector<akira::play::CouchProfileChoice> choices;
     std::set<std::uint32_t> picked;
     std::optional<akira::play::PadId> primary;
-    std::vector<std::pair<std::uint8_t, std::optional<std::int64_t>>> added;
-    std::vector<std::uint8_t> removed;
+    std::vector<std::pair<SeatNumber, std::optional<ProfileId>>> added;
+    std::vector<SeatNumber> removed;
     std::vector<akira::play::PadId> released;
-    std::vector<std::pair<std::uint8_t, std::string>> passcodes;
+    std::vector<std::pair<SeatNumber, std::string>> passcodes;
     bool console5 = true;
     bool accept = true;
     float progress = 0.0F;

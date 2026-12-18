@@ -1,5 +1,7 @@
 #include "network/nifm_session.hpp"
 #include "consoles/discovery_manager.hpp"
+#include "consoles/account_console_match.hpp"
+#include "consoles/console_entry.hpp"
 #include "play/chiaki_core.hpp"
 #include "accounts/account_settings.hpp"
 #include "network/network_settings.hpp"
@@ -177,7 +179,7 @@ void DiscoveryManager::linkSavedConsoles()
         if (hostFor(*console))
             continue;
         app::BootTrace::stage("link host create");
-        Host* host = hostCatalog.getOrCreate(console->name());
+        Host* host = hostCatalog.getOrCreate(catalogNameFor(*console));
         host->setHostType(HostType::Auto);
         host->linkConsole(console);
         changed = true;
@@ -553,7 +555,7 @@ void DiscoveryManager::runRemoteRefresh(const platform::StopToken& stop, uint64_
 
     std::vector<SeenAccount> seen;
     for (const auto& console : *listed)
-        seen.push_back({console.name(), console.device_uid().text(), console.generation(), console.remote_play_enabled()});
+        seen.push_back({console.name(), console.device_uid(), console.generation(), console.remote_play_enabled()});
     log::info("Found {} PS5 remote device(s)", seen.size());
 
     dispatcher.post([this, generation, seen = std::move(seen)]() { applyAccountConsoles(generation, seen); });
@@ -597,7 +599,7 @@ void DiscoveryManager::processMainPs4Remote()
         }
     }
 
-    static const std::string mainPs4RemoteName = std::string(consoles::AccountConsole::main_ps4_name) + " (Remote)";
+    static const std::string mainPs4RemoteName = ConsoleEntry::remoteName(consoles::AccountConsole::main_ps4_name);
 
     auto existing = hostsMap->find(mainPs4RemoteName);
     if (registeredPs4s.empty())
@@ -623,7 +625,7 @@ void DiscoveryManager::processMainPs4Remote()
     Host* remote = hostCatalog.getOrCreate(mainPs4RemoteName);
     remote->setHostType(HostType::Remote);
     remote->setFirmware(Host::Firmware::newest(consoles::Generation::ps4));
-    remote->setRemoteDuid(consoles::DeviceUid::main_ps4().text());
+    remote->setRemoteDuid(consoles::DeviceUid::main_ps4());
     remote->setPsnRemotePlayDisabled(false);
     remote->discovered = true;
     remote->presence = Host::Presence::unknown;
@@ -646,15 +648,17 @@ void DiscoveryManager::processMainPs4Remote()
 void DiscoveryManager::processRemoteDevice(const SeenAccount& device)
 {
     log::info("Remote device: name='{}', uid='{}', type={}, remoteplay={}",
-        device.name, device.deviceUid,
+        device.name, device.deviceUid.text(),
         device.generation == consoles::Generation::ps5 ? "PS5" : "PS4",
         device.remotePlayEnabled ? "enabled" : "disabled");
 
-    auto* hostsMap = &hostCatalog.entries();
-    for (auto& entry : *hostsMap)
+    for (auto& entry : hostCatalog.entries())
     {
         Host* h = entry.second.get();
-        if (h && (h->getHostName() == device.name || h->getRemoteDuid() == device.deviceUid))
+        if (!h)
+            continue;
+        const auto duid = h->getRemoteDuid();
+        if (duid ? *duid == device.deviceUid : h->getHostName() == device.name)
             h->setPsnRemotePlayDisabled(!device.remotePlayEnabled);
     }
 
@@ -664,19 +668,16 @@ void DiscoveryManager::processRemoteDevice(const SeenAccount& device)
         return;
     }
 
-    Host* localHost = nullptr;
-    auto it = hostsMap->find(device.name);
-    if (it != hostsMap->end() && it->second->hasRpKey() && !it->second->isRemote())
+    const AccountConsoleMatch match(hostCatalog.facts(), device.name, device.deviceUid,
+        device.generation == consoles::Generation::ps5);
+    Host* localHost = match.homeEntry() ? hostCatalog.find(*match.homeEntry()) : nullptr;
+    if (localHost && !localHost->getRemoteDuid())
     {
-        localHost = it->second.get();
-        if (localHost->getRemoteDuid().empty())
-        {
-            localHost->setRemoteDuid(device.deviceUid);
-            log::info("Updated local host '{}' with remote DUID", device.name);
-        }
+        localHost->setRemoteDuid(device.deviceUid);
+        log::info("Updated local host '{}' with remote DUID", localHost->getHostName());
     }
 
-    Host* host = hostCatalog.getOrCreate(device.name + " (Remote)");
+    Host* host = hostCatalog.getOrCreate(match.remoteEntry());
     host->setHostType(HostType::Remote);
     host->discovered = true;
     host->setRemoteDuid(device.deviceUid);

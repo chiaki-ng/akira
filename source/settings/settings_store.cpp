@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <format>
@@ -20,13 +21,21 @@
 namespace akira::settings {
 
 SettingsStore::SettingsStore(std::filesystem::path directory)
+    : SettingsStore(std::move(directory), migrations::buildSettingsMigrator())
+{
+}
+
+SettingsStore::SettingsStore(std::filesystem::path directory, tomlmigrate::Migrator migrator)
     : directory(std::move(directory)),
       file(this->directory / "akira.toml"),
-      legacyFile(this->directory / "akira.conf")
+      legacyFile(this->directory / "akira.conf"),
+      migrator(std::make_unique<const tomlmigrate::Migrator>(std::move(migrator)))
 {
     ensureDirectory();
     load();
 }
+
+SettingsStore::~SettingsStore() = default;
 
 void SettingsStore::attach(const Section& section)
 {
@@ -89,26 +98,36 @@ void SettingsStore::parseToml()
         auto parsed = toml::parse_file(file.string());
         if (!parsed) {
             config = toml::table{};
-            log::error("Failed to parse TOML config: {}", parsed.error().description());
+            keepAside("broken", akira::text::format("it could not be parsed: {}", parsed.error().description()));
             return;
         }
         config = std::move(parsed).table();
 
-        // Best-effort: on failure (e.g. newer config version) load fields as-is
-        // and skip the rewrite rather than aborting startup.
         const int64_t version = config["version"].value_or(int64_t{0});
         try {
-            if (migrations::buildSettingsMigrator().migrate(config).changed()) {
+            if (migrator->migrate(config).changed()) {
                 migratedFrom = version;
                 rewrite = true;
             }
         } catch (const tomlmigrate::MigrationError& err) {
-            log::error("Config migration skipped, loading fields as-is: {}", err.what());
+            keepAside("unmigrated", akira::text::format("it could not be migrated: {}", err.what()));
         }
     } catch (const std::exception& err) {
         config = toml::table{};
-        log::error("Failed to load TOML config: {}", err.what());
+        keepAside("broken", akira::text::format("it could not be loaded: {}", err.what()));
     }
+}
+
+void SettingsStore::keepAside(std::string_view label, std::string reason)
+{
+    const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+    const std::filesystem::path target = akira::text::format("{}.{}-{:%Y%m%d-%H%M%S}", file.string(), label, now);
+    if (backup(target))
+        log::warning("Kept a copy of {} at {}", file.string(), target.string());
+    else
+        log::error("Could not copy {} to {}", file.string(), target.string());
+    log::error("Config will not be written this session because {}", reason);
+    readOnlyBecause = std::move(reason);
 }
 
 void SettingsStore::parseLegacy()
@@ -311,7 +330,7 @@ void SettingsStore::parseLegacy()
     libchiaking::memory::secure_zero(std::span<std::byte>{legacyKey});
 
     config = toml::table{};
-    config.insert("version", migrations::buildSettingsMigrator().latest_version());
+    config.insert("version", migrator->latest_version());
     table(video, "local").insert_or_assign("bitrate", int64_t{10000});
     table(video, "remote").insert_or_assign("bitrate", int64_t{10000});
     config.insert("video", std::move(video));
@@ -340,7 +359,11 @@ void SettingsStore::finishLoading()
     if (rewrite) {
         if (migratedFrom) {
             log::info("Config migrated to current schema, rewriting");
-            backup(*migratedFrom);
+            const std::filesystem::path target = akira::text::format("{}.v{}.bak", file.string(), *migratedFrom);
+            if (backup(target))
+                log::info("Backed up {} to {} before migrating", file.string(), target.string());
+            else
+                log::error("Could not back up {} to {} before migrating", file.string(), target.string());
         }
         save();
     } else {
@@ -349,28 +372,23 @@ void SettingsStore::finishLoading()
     config = toml::table{};
 }
 
-void SettingsStore::backup(int64_t version) const
+bool SettingsStore::backup(const std::filesystem::path& target) const
 {
-    const std::string source = file.string();
-    const std::string backupPath = akira::text::format("{}.v{}.bak", source, version);
-    std::ifstream input(source, std::ios::binary);
-    std::ofstream output(backupPath, std::ios::binary | std::ios::trunc);
+    std::ifstream input(file, std::ios::binary);
+    std::ofstream output(target, std::ios::binary | std::ios::trunc);
     if (input && output)
         output << input.rdbuf();
     output.flush();
     const auto written = output.good() ? static_cast<std::streamoff>(output.tellp()) : std::streamoff{-1};
     std::error_code error;
     const auto expected = std::filesystem::file_size(file, error);
-    if (error || written < 0 || static_cast<std::uintmax_t>(written) != expected)
-        log::error("Could not back up {} to {} before migrating", source, backupPath);
-    else
-        log::info("Backed up {} to {} before migrating", source, backupPath);
+    return !error && written >= 0 && static_cast<std::uintmax_t>(written) == expected;
 }
 
 toml::table SettingsStore::snapshot() const
 {
     toml::table snapshot;
-    snapshot.insert("version", migrations::buildSettingsMigrator().latest_version());
+    snapshot.insert("version", migrator->latest_version());
     for (const Section* section : sections)
         section->write(snapshot);
     return snapshot;
@@ -400,6 +418,11 @@ bool SettingsStore::saveLive()
 
 bool SettingsStore::persist(toml::table snapshot)
 {
+    if (readOnlyBecause) {
+        log::warning("Not writing {} because {}", file.string(), *readOnlyBecause);
+        return false;
+    }
+
     for (const Section* section : liveSections)
         section->write(snapshot);
 

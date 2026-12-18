@@ -75,7 +75,7 @@ void ConsoleSettings::read(const toml::table& config)
             if (auto val = (*row)["video_codec"].value<std::string_view>())
                 record.codec = codecNamed(*val);
             if (auto val = (*row)["remote_duid"].value<std::string>())
-                record.remoteDuid = *val;
+                record.remoteDuid = RemoteDuid::stored(*val);
         }
     }
 
@@ -156,7 +156,7 @@ toml::table ConsoleSettings::rowOf(const HostRecord& record)
     if (record.hardwareId) row.insert("hardware_id", record.hardwareId->text());
     row.insert("host_type", std::to_underlying(record.hostType));
     if (record.consolePin) row.insert("console_pin", std::string(record.consolePin->text()));
-    if (!record.remoteDuid.empty()) row.insert("remote_duid", record.remoteDuid);
+    if (!record.remoteDuid.text().empty()) row.insert("remote_duid", record.remoteDuid.text());
     if (record.haptic >= 0) row.insert("haptic", record.haptic);
     if (record.pinnedTakionVersion) row.insert("takion_version", static_cast<int64_t>(*record.pinnedTakionVersion));
     if (record.codec) row.insert("video_codec", codecName(*record.codec));

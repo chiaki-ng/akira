@@ -15,7 +15,7 @@ SeatBoard::SeatBoard(const CouchTable& table, const app::Strings& strings)
     {
         if (pad.primary)
             primaryLabel = pad.label;
-        if (pad.seat && *pad.seat != 0)
+        if (pad.seat && pad.seat->is_added())
             roster.push_back(Seated{ .pad = pad.id, .slot = *pad.seat, .label = pad.label });
     }
     std::ranges::sort(roster, {}, &Seated::slot);
@@ -72,7 +72,7 @@ auto SeatBoard::status(int player, const CouchSeat& seat) const -> std::string
     return strings->text("akira/couch/joining");
 }
 
-auto SeatBoard::withAccount(const std::string& text, std::uint8_t slot) const -> std::string
+auto SeatBoard::withAccount(const std::string& text, libchiaking::controllers::SeatNumber slot) const -> std::string
 {
     if (!table->ps5())
         return text;
@@ -82,19 +82,28 @@ auto SeatBoard::withAccount(const std::string& text, std::uint8_t slot) const ->
     return strings->format("akira/couch/with_account", text, account);
 }
 
-auto SeatBoard::taken(std::uint8_t slot) const -> bool
+auto SeatBoard::taken(libchiaking::controllers::SeatNumber slot) const -> bool
 {
     return std::ranges::find(roster, slot, &Seated::slot) != roster.end();
 }
 
-auto SeatBoard::hasProfiles(std::uint8_t slot) const -> bool
+auto SeatBoard::hasProfiles(libchiaking::controllers::SeatNumber slot) const -> bool
 {
     return !table->ps5() || !table->profileChoices(slot).empty();
 }
 
-auto SeatBoard::lowestOpen() const -> std::optional<std::uint8_t>
+auto SeatBoard::addedSeats() -> std::vector<libchiaking::controllers::SeatNumber>
 {
-    for (std::uint8_t slot = 1; slot < CouchTable::seatCount; ++slot)
+    std::vector<libchiaking::controllers::SeatNumber> added;
+    for (std::size_t index = 1; index < libchiaking::controllers::SeatNumber::count; ++index)
+        if (const auto seat = libchiaking::controllers::SeatNumber::create(index))
+            added.push_back(*seat);
+    return added;
+}
+
+auto SeatBoard::lowestOpen() const -> std::optional<libchiaking::controllers::SeatNumber>
+{
+    for (const libchiaking::controllers::SeatNumber slot : addedSeats())
         if (!taken(slot))
             return slot;
     return std::nullopt;
@@ -113,15 +122,15 @@ auto SeatBoard::full() const -> bool
 auto SeatBoard::rows() const -> std::vector<Row>
 {
     std::vector<Row> shown;
-    shown.push_back(Row{ .slot = 0,
+    shown.push_back(Row{ .slot = libchiaking::controllers::SeatNumber::first(),
         .player = 1,
         .device = primaryLabel,
-        .status = withAccount(strings->format("akira/couch/player_ready", 1), 0),
+        .status = withAccount(strings->format("akira/couch/player_ready", 1), libchiaking::controllers::SeatNumber::first()),
         .tone = Tone::Ready });
     for (const Seated& seated : roster)
     {
         const CouchSeat seat = table->seat(seated.slot);
-        const int player = seated.slot + 1;
+        const int player = seated.slot.index() + 1;
         Action action = Action::None;
         if (needsAnotherAccount(seat))
             action = Action::ChooseProfile;
@@ -135,13 +144,13 @@ auto SeatBoard::rows() const -> std::vector<Row>
             .action = action,
             .pad = seated.pad });
     }
-    const std::optional<std::uint8_t> invite = lowestOpen();
-    for (std::uint8_t slot = 1; slot < CouchTable::seatCount; ++slot)
+    const std::optional<libchiaking::controllers::SeatNumber> invite = lowestOpen();
+    for (const libchiaking::controllers::SeatNumber slot : addedSeats())
     {
         if (taken(slot))
             continue;
         const bool profiles = hasProfiles(slot);
-        Row open{ .slot = slot, .player = slot + 1, .device = strings->text("akira/couch/open_slot"), .open = true };
+        Row open{ .slot = slot, .player = slot.index() + 1, .device = strings->text("akira/couch/open_slot"), .open = true };
         if (!profiles)
             open.status = strings->text("akira/couch/no_profiles_for_slot");
         else if (slot == invite)

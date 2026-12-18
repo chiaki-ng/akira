@@ -36,6 +36,22 @@ TrophyManager::TrophyManager(HttpPool& http, akira::art::Library& art, app::UiDi
     dropLegacyCache();
 }
 
+TrophyManager::~TrophyManager()
+{
+    stop();
+}
+
+void TrophyManager::stop()
+{
+    std::shared_ptr<platform::StopSource> stopping;
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        generation++;
+        stopping = stopSource;
+    }
+    static_cast<void>(stopping->request_stop());
+}
+
 int64_t TrophyManager::nowSeconds()
 {
     return static_cast<int64_t>(std::time(nullptr));

@@ -39,7 +39,7 @@ auto SeatPasscode::body(composition::Context& context) const -> composition::Ele
     const auto typed = context.state(entered);
     Couch* held = couch;
     std::vector<composition::Element> rows;
-    rows.push_back(components::Text(strings->format("akira/couch/player_n", asked.slot + 1))
+    rows.push_back(components::Text(strings->format("akira/couch/player_n", asked.slot.index() + 1))
                        .font(theme::Font::title2)
                        .font_weight(theme::Font::Weight::semibold));
     rows.push_back(components::Text(strings->text("akira/pin/couch_passcode_prompt")).font(theme::Font::body));
@@ -55,16 +55,16 @@ auto SeatPasscode::body(composition::Context& context) const -> composition::Ele
         typed.set(std::string());
         held->submitPasscode(std::move(*code));
     };
+    auto cancel = [held, typed] {
+        typed.set(std::string());
+        held->cancelPasscode();
+    };
     rows.push_back(structure::PinField(length,
         composition::Binding<std::string>([typed] { return typed.get(); }, [typed](std::string value) { typed.set(std::move(value)); }),
         structure::PinField::Options{ .secure = true, .complete = submit })
                        .id(composition::ElementKey{ "seat-passcode.field" }));
     rows.push_back(components::HStack(components::HStackOptions{ .spacing = theme::space::md }, components::Spacer(),
-        components::Button(strings->text("akira/common/cancel"), components::ButtonRole::cancel,
-            [held, typed] {
-                typed.set(std::string());
-                held->cancelPasscode();
-            })
+        components::Button(strings->text("akira/common/cancel"), components::ButtonRole::cancel, cancel)
             .button_style(components::ButtonStyle::glass(theme::Glass::clear()))
             .id(composition::ElementKey{ "seat-passcode.cancel" }),
         components::Button(strings->text("akira/couch/join"), [submit, typed] { submit(typed.get()); })
@@ -77,7 +77,7 @@ auto SeatPasscode::body(composition::Context& context) const -> composition::Ele
         .padding(theme::Space{ 24.0F })
         .frame({ .width = width })
         .glass_panel(components::PanelRadius::large)
-        .on_exit_command(strings->text("akira/common/cancel"), [held] { held->cancelPasscode(); })
+        .on_exit_command(strings->text("akira/common/cancel"), cancel)
         .id(composition::ElementKey{ "seat-passcode" });
 }
 

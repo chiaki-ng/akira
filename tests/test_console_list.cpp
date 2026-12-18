@@ -3,6 +3,7 @@
 #include "consoles/console_list.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -20,7 +21,7 @@ ConsoleFacts console(std::string name, HostType type)
     facts.name = std::move(name);
     facts.type = type;
     facts.ps5 = true;
-    facts.presence = "Unknown";
+    facts.presence = libchiaking::consoles::Presence::unknown;
     return facts;
 }
 
@@ -45,6 +46,35 @@ ConsoleFacts primaryPs4()
     facts.ps5 = false;
     facts.discovered = true;
     facts.primaryPs4 = true;
+    return facts;
+}
+
+libchiaking::consoles::DeviceUid duid(char digit)
+{
+    return *libchiaking::consoles::DeviceUid::parse(std::string(libchiaking::consoles::DeviceUid::text_length, digit));
+}
+
+libchiaking::consoles::HardwareId hardware(char digit)
+{
+    return *libchiaking::consoles::HardwareId::parse(std::string(libchiaking::consoles::HardwareId::digit_count, digit));
+}
+
+ConsoleFacts home(std::string name, char id)
+{
+    ConsoleFacts facts = paired(std::move(name), HostType::Discovered);
+    facts.discovered = true;
+    facts.hardwareId = hardware(id);
+    return facts;
+}
+
+ConsoleFacts internet(std::string name, std::optional<char> uid, std::optional<char> id)
+{
+    ConsoleFacts facts = paired(std::move(name), HostType::Remote);
+    facts.discovered = true;
+    if (uid)
+        facts.remoteDuid = duid(*uid);
+    if (id)
+        facts.hardwareId = hardware(*id);
     return facts;
 }
 
@@ -152,12 +182,12 @@ TEST(console_entry_unpaired_discovered_offers_register)
 TEST(console_entry_standby_wakes_only_at_home)
 {
     ConsoleFacts sleeping = paired("Home", HostType::Discovered);
-    sleeping.standby = true;
+    sleeping.presence = libchiaking::consoles::Presence::rest_mode;
     CHECK(ConsoleEntry(sleeping, false).status() == ConsoleEntry::Status::Standby);
     CHECK(ConsoleEntry(sleeping, false).primaryAction() == ConsoleEntry::Action::Wake);
 
     ConsoleFacts remote = paired("Far (Remote)", HostType::Remote);
-    remote.standby = true;
+    remote.presence = libchiaking::consoles::Presence::rest_mode;
     CHECK(ConsoleEntry(remote, false).status() == ConsoleEntry::Status::Standby);
     CHECK(ConsoleEntry(remote, false).primaryAction() == ConsoleEntry::Action::Connect);
 }
@@ -165,7 +195,7 @@ TEST(console_entry_standby_wakes_only_at_home)
 TEST(console_entry_paired_and_ready_is_ready)
 {
     ConsoleFacts ready = paired("Home", HostType::Discovered);
-    ready.ready = true;
+    ready.presence = libchiaking::consoles::Presence::ready;
     CHECK(ConsoleEntry(ready, false).status() == ConsoleEntry::Status::Ready);
     CHECK(ConsoleEntry(ready, false).primaryAction() == ConsoleEntry::Action::Connect);
 
@@ -273,4 +303,71 @@ TEST(console_list_hides_the_primary_ps4_once_no_ps4_is_registered)
     ps5.discovered = true;
     ConsoleList list({ps5, primaryPs4()}, ConsoleList::Profile::Signed);
     CHECK(names(list.shown()) == std::vector<std::string>({"PS5"}));
+}
+
+TEST(console_list_folds_a_console_whose_ids_match)
+{
+    ConsoleFacts ps5 = home("PS5", 'a');
+    ps5.remoteDuid = duid('1');
+    ConsoleList list({ps5, internet("PS5 (Remote)", '1', 'a')}, ConsoleList::Profile::Signed);
+    const auto shown = list.shown();
+    CHECK(names(shown) == std::vector<std::string>({"PS5"}));
+    CHECK(shown.front().over(ConsoleEntry::Route::Internet).facts().catalogName == "PS5 (Remote)");
+}
+
+TEST(console_list_folds_a_renamed_console_by_its_duid)
+{
+    ConsoleFacts ps5 = home("Living room", 'a');
+    ps5.remoteDuid = duid('1');
+    ConsoleList list({ps5, internet("Den (Remote)", '1', std::nullopt)}, ConsoleList::Profile::Signed);
+    const auto shown = list.shown();
+    CHECK(names(shown) == std::vector<std::string>({"Living room"}));
+    CHECK(shown.front().over(ConsoleEntry::Route::Internet).facts().catalogName == "Den (Remote)");
+}
+
+TEST(console_list_folds_a_disambiguated_console_by_its_hardware_id)
+{
+    ConsoleList list({home("PS5", 'a'), home("PS5 (bbbb)", 'b'), internet("PS5 (Remote)", '1', 'b')},
+                     ConsoleList::Profile::Signed);
+    const auto shown = list.shown();
+    CHECK(names(shown) == std::vector<std::string>({"PS5", "PS5 (bbbb)"}));
+    CHECK(shown.front().routes() == std::vector<ConsoleEntry::Route>({ConsoleEntry::Route::Home}));
+    CHECK(shown.back().over(ConsoleEntry::Route::Internet).facts().catalogName == "PS5 (Remote)");
+}
+
+TEST(console_list_keeps_same_named_consoles_on_their_own_cards)
+{
+    ConsoleFacts first = home("PS5", 'a');
+    first.remoteDuid = duid('1');
+    ConsoleFacts second = home("PS5 (bbbb)", 'b');
+    second.remoteDuid = duid('2');
+    ConsoleList list({first, second, internet("PS5 (Remote)", '2', std::nullopt),
+                      internet("PS5 (1111) (Remote)", '1', std::nullopt)},
+                     ConsoleList::Profile::Signed);
+    const auto shown = list.shown();
+    CHECK(names(shown) == std::vector<std::string>({"PS5", "PS5 (bbbb)"}));
+    CHECK(shown.front().over(ConsoleEntry::Route::Internet).facts().catalogName == "PS5 (1111) (Remote)");
+    CHECK(shown.back().over(ConsoleEntry::Route::Internet).facts().catalogName == "PS5 (Remote)");
+}
+
+TEST(console_list_never_folds_by_name_against_a_different_console)
+{
+    ConsoleFacts ps5 = home("PS5", 'a');
+    ps5.remoteDuid = duid('1');
+    ConsoleList byDuid({ps5, internet("PS5 (Remote)", '2', std::nullopt)}, ConsoleList::Profile::Signed);
+    CHECK(names(byDuid.shown()) == std::vector<std::string>({"PS5", "PS5 (Remote)"}));
+    ConsoleList byHardware({home("PS5", 'a'), internet("PS5 (Remote)", std::nullopt, 'b')}, ConsoleList::Profile::Signed);
+    CHECK(names(byHardware.shown()) == std::vector<std::string>({"PS5", "PS5 (Remote)"}));
+}
+
+TEST(console_list_keeps_the_primary_ps4_apart_from_the_ps4_it_borrows)
+{
+    ConsoleFacts living = homePs4("Living room");
+    living.hardwareId = hardware('a');
+    ConsoleFacts primary = primaryPs4();
+    primary.hardwareId = hardware('a');
+    primary.remoteDuid = libchiaking::consoles::DeviceUid::main_ps4();
+    ConsoleList list({living, homePs4("Bedroom"), primary}, ConsoleList::Profile::Signed);
+    CHECK(names(list.shown())
+        == std::vector<std::string>({"Living room", "Bedroom", "Main PS4 Console (Remote)"}));
 }

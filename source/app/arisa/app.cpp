@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <stop_token>
 #include <utility>
 
 #include "app/arisa/about_page.hpp"
@@ -205,7 +206,7 @@ void App::buildScreens()
     driver->watchFocus();
     if (couchBridge && couch)
         couchBridge->follow(CouchBridge::Events{
-            .joined = [this](play::PadId pad, std::uint8_t slot) { couch->joined(pad, slot); },
+            .joined = [this](play::PadId pad, libchiaking::controllers::SeatNumber slot) { couch->joined(pad, slot); },
             .arrived = [this](play::PadId pad) {
                 if (driver)
                     driver->padArrived(pad);
@@ -250,8 +251,11 @@ void App::checkSonyDns()
 {
     Services& services = graph->services();
     const bool legacy = services.accounts.isLegacyProfileActive();
-    services.dispatcher.runOnWorker([&dns = services.dns, &dispatcher = services.dispatcher, &shown = model, legacy] {
+    services.dispatcher.runOnWorker([&dns = services.dns, &dispatcher = services.dispatcher, &shown = model, legacy](
+                                         std::stop_token stop) {
         network::NetworkFacts facts = network::readNetworkFacts(dns);
+        if (stop.stop_requested())
+            return;
         if (legacy || facts.address.empty())
         {
             facts.psn = legacy ? network::NetworkFacts::Psn::Skipped : network::NetworkFacts::Psn::Unreachable;
@@ -259,6 +263,8 @@ void App::checkSonyDns()
             return;
         }
         const network::SonyDnsReport report = network::checkSonyDnsAtStartup(dns);
+        if (stop.stop_requested())
+            return;
         facts.psn = report.servers.empty() || report.failed() ? network::NetworkFacts::Psn::Unreachable
                                                               : network::NetworkFacts::Psn::Reachable;
         dispatcher.post([&shown, facts = std::move(facts)]() mutable { shown.learn(std::move(facts)); });
@@ -409,6 +415,7 @@ int App::run()
     if (!ran)
         log::error("[ARISA] the frame loop stopped: {}", ran.error().explanation());
 
+    dispatcher->drain();
     screenshotWatch.reset();
     screenshots.reset();
     trophyModel.reset();

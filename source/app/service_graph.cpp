@@ -209,6 +209,7 @@ void ServiceGraph::shutDown()
         }
     }
 
+    trophies->stop();
     http->stop();
 
     wireGuard->disconnect();

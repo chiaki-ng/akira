@@ -10,7 +10,7 @@ AudioWorker::AudioWorker(Play play, libchiaking::platform::ThreadingProvider& th
     : play(std::move(play))
 {
     auto started = libchiaking::platform::Thread::start(threading, "audio",
-        libchiaking::platform::ThreadRole::unspecified, [this](libchiaking::platform::StopToken) { run(); });
+        libchiaking::platform::ThreadRole::audio, [this](libchiaking::platform::StopToken) { run(); });
     if (!started)
         throw app::Exception("Failed to start the audio thread");
     thread = std::move(started).value();

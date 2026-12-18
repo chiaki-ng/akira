@@ -49,6 +49,16 @@ auto Screenshot::png() const -> std::optional<std::vector<std::byte>>
     return encoded;
 }
 
+auto Screenshot::freeTarget(const std::filesystem::path& folder, const std::string& name) -> std::filesystem::path
+{
+    const std::filesystem::path wanted = folder / name;
+    std::filesystem::path target = wanted;
+    std::error_code unreadable;
+    for (int copy = 2; std::filesystem::exists(target, unreadable); ++copy)
+        target = folder / akira::text::format("{}-{}{}", wanted.stem().string(), copy, wanted.extension().string());
+    return target;
+}
+
 auto Screenshot::save(const std::filesystem::path& folder, const std::string& name) const
     -> std::expected<std::filesystem::path, std::error_code>
 {
@@ -59,8 +69,8 @@ auto Screenshot::save(const std::filesystem::path& folder, const std::string& na
     const std::optional<std::vector<std::byte>> encoded = png();
     if (!encoded)
         return std::unexpected(std::make_error_code(std::errc::not_enough_memory));
-    const std::filesystem::path target = folder / name;
-    std::ofstream file(target, std::ios::binary | std::ios::trunc);
+    const std::filesystem::path target = freeTarget(folder, name);
+    std::ofstream file(target, std::ios::binary);
     file.write(reinterpret_cast<const char*>(encoded->data()), static_cast<std::streamsize>(encoded->size()));
     if (!file)
         return std::unexpected(std::make_error_code(std::errc::io_error));

@@ -43,15 +43,28 @@ TEST(discovery_gate_updates_only_while_shown_and_idle)
     CHECK(gate.hostsChanged(true));
     CHECK(!gate.hostsChanged(false));
 
-    gate.connectionStarted();
-    CHECK(gate.shown());
-    CHECK(gate.discovered(true, true) == DiscoveryGate::Discovered::Suspended);
-    CHECK(!gate.hostsChanged(true));
-
-    gate.connectionEnded();
+    {
+        const DiscoveryGate::Hold hold(gate);
+        CHECK(gate.shown());
+        CHECK(gate.discovered(true, true) == DiscoveryGate::Discovered::Suspended);
+        CHECK(!gate.hostsChanged(true));
+    }
     CHECK(gate.discovered(true, true) == DiscoveryGate::Discovered::Update);
     gate.disappeared();
     CHECK(gate.discovered(true, true) == DiscoveryGate::Discovered::Suspended);
+}
+
+TEST(discovery_gate_reopens_when_an_abandoned_attempt_drops_its_hold)
+{
+    DiscoveryGate gate;
+    gate.appeared();
+    std::optional<DiscoveryGate::Hold> attempt;
+    attempt.emplace(gate);
+    CHECK(!gate.open());
+    attempt.reset();
+    CHECK(gate.open());
+    attempt.emplace(gate);
+    CHECK(!gate.open());
 }
 
 TEST(remote_lookup_needs_a_linked_session)
@@ -85,9 +98,9 @@ TEST(debug_consoles_list_as_paired_ps5_cards)
     CHECK_EQ(facts.front().catalogName, std::string("PS5-Debug-1"));
     CHECK(facts.front().paired);
     CHECK(facts.front().ps5);
-    CHECK(facts.front().ready);
-    CHECK(facts[3].standby);
-    CHECK(!facts[3].ready);
+    CHECK(facts.front().ready());
+    CHECK(facts[3].standby());
+    CHECK(!facts[3].ready());
     CHECK(facts[1].type == HostType::Auto);
     const ConsoleList list(facts, ConsoleList::Profile::Signed);
     CHECK_EQ(list.shown().size(), facts.size());

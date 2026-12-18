@@ -27,7 +27,7 @@ class Mapping {
 public:
     struct Status {
         int revision = 0;
-        std::optional<std::uint32_t> capturing;
+        std::optional<RemapTarget> capturing;
         std::uint64_t peak = 0;
 
         friend bool operator==(const Status&, const Status&) = default;
@@ -44,10 +44,10 @@ public:
     auto board() const -> const ButtonBoard& { return buttons; }
     auto options() const -> settings::ui::ControlOptions& { return touch; }
 
-    void capture(std::uint32_t key);
+    void capture(RemapTarget key);
     void poll();
     void cancel();
-    void reset(std::uint32_t key);
+    void reset(RemapTarget key);
     void resetAll();
 
 private:

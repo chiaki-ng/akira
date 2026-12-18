@@ -61,8 +61,8 @@ auto livingRoom() -> FakeCouchTable
         FakeCouchTable::pad(0, "Pro Controller", CouchTable::PadKind::SwitchPro, false, false),
         FakeCouchTable::pad(1, "DualSense", CouchTable::PadKind::PlayStation, true, true),
     };
-    table.choices = { akira::play::CouchProfileChoice{ .profileId = 7, .label = "Couch guest" },
-        akira::play::CouchProfileChoice{ .profileId = 8, .label = "mika" } };
+    table.choices = { akira::play::CouchProfileChoice{ .profileId = FakeCouchTable::profile(7), .label = "Couch guest" },
+        akira::play::CouchProfileChoice{ .profileId = FakeCouchTable::profile(8), .label = "mika" } };
     return table;
 }
 
@@ -97,18 +97,18 @@ TEST(arisa_couch_invite_on_ps5_chooses_a_profile_then_claims_a_pad)
     couch.refresh();
     couch.invite();
     CHECK(couch.view().get().mode == Couch::Mode::ChoosingProfile);
-    CHECK(couch.view().get().profileSlot == 1);
+    CHECK(couch.view().get().profileSlot == FakeCouchTable::number(1));
     REQUIRE(couch.view().get().profiles.size() == 2);
-    couch.selectProfile(8);
+    couch.selectProfile(FakeCouchTable::profile(8));
     CHECK(couch.view().get().mode == Couch::Mode::Claiming);
     CHECK(table.claims == 1);
     REQUIRE(couch.view().get().candidates.size() == 1);
     CHECK(couch.view().get().candidates.front().label == "DualSense");
-    couch.joined(static_cast<PadId>(1), 1);
+    couch.joined(static_cast<PadId>(1), FakeCouchTable::number(1));
     CHECK(couch.view().get().mode == Couch::Mode::Roster);
     REQUIRE(table.added.size() == 1);
-    CHECK(table.added.front().first == 1);
-    CHECK(table.added.front().second == std::optional<std::int64_t>(8));
+    CHECK(table.added.front().first == FakeCouchTable::number(1));
+    CHECK(table.added.front().second == std::optional<akira::accounts::ProfileId>(FakeCouchTable::profile(8)));
 }
 
 TEST(arisa_couch_invite_on_ps4_claims_straight_away)
@@ -135,17 +135,17 @@ TEST(arisa_couch_refused_join_offers_another_profile)
     const tests::FakeStrings text = couchStrings();
     table.seatPad(1, 1, akira::play::CouchSeat{ .phase = SeatPhase::Failed,
         .refusal = libchiaking::play::SeatRefusal::account_not_on_console(libchiaking::controllers::SeatNumber::masked(1)),
-        .profileId = 7 });
+        .profileId = FakeCouchTable::profile(7) });
     Couch couch(table, text);
     couch.refresh();
     CHECK(couch.view().get().rows[1].action == SeatBoard::Action::ChooseProfile);
     CHECK(couch.view().get().rows[1].tone == SeatBoard::Tone::Failed);
-    couch.chooseProfile(1, true);
+    couch.chooseProfile(FakeCouchTable::number(1), true);
     CHECK(couch.view().get().rejected);
-    couch.selectProfile(8);
+    couch.selectProfile(FakeCouchTable::profile(8));
     REQUIRE(!table.removed.empty());
-    CHECK(table.removed.back() == 1);
-    CHECK(table.added.back().second == std::optional<std::int64_t>(8));
+    CHECK(table.removed.back() == FakeCouchTable::number(1));
+    CHECK(table.added.back().second == std::optional<akira::accounts::ProfileId>(FakeCouchTable::profile(8)));
     CHECK(couch.view().get().mode == Couch::Mode::Roster);
 }
 
@@ -160,7 +160,7 @@ TEST(arisa_couch_leave_releases_the_pad_and_the_seat)
     REQUIRE(table.released.size() == 1);
     CHECK(table.released.front() == static_cast<PadId>(1));
     REQUIRE(table.removed.size() == 1);
-    CHECK(table.removed.front() == 1);
+    CHECK(table.removed.front() == FakeCouchTable::number(1));
 }
 
 TEST(arisa_couch_picker_uses_the_pad_on_a_fresh_shoulder_press)
@@ -218,19 +218,19 @@ TEST(arisa_couch_arrival_and_passcode_report_back)
     CHECK(!couch.view().get().arrival);
 
     int closed = 0;
-    couch.askPasscode(2, true, [&] { ++closed; });
+    couch.askPasscode(FakeCouchTable::number(2), true, [&] { ++closed; });
     REQUIRE(couch.view().get().passcode.has_value());
     CHECK(couch.view().get().passcode->retry);
-    couch.askPasscode(3, false, [&] { ++closed; });
-    CHECK(couch.view().get().passcode->slot == 2);
+    couch.askPasscode(FakeCouchTable::number(3), false, [&] { ++closed; });
+    CHECK(couch.view().get().passcode->slot == FakeCouchTable::number(2));
     couch.submitPasscode(*libchiaking::AccessCode::parse("1234"));
     CHECK(closed == 1);
     REQUIRE(table.passcodes.size() == 1);
-    CHECK(table.passcodes.front() == std::make_pair(std::uint8_t{ 2 }, std::string("1234")));
-    couch.askPasscode(3, false, [&] { ++closed; });
+    CHECK(table.passcodes.front() == std::make_pair(FakeCouchTable::number(2), std::string("1234")));
+    couch.askPasscode(FakeCouchTable::number(3), false, [&] { ++closed; });
     couch.cancelPasscode();
     CHECK(closed == 2);
-    CHECK(table.removed.back() == 3);
+    CHECK(table.removed.back() == FakeCouchTable::number(3));
 }
 
 TEST(arisa_account_model_reloads_profiles_and_secrets)
@@ -243,7 +243,7 @@ TEST(arisa_account_model_reloads_profiles_and_secrets)
     const AccountModel::View& view = model.view().get();
     CHECK(view.entries.size() == 2);
     CHECK(view.identity.accountId == "****Js");
-    CHECK(view.credentials.size() == 8);
+    CHECK(view.credentials.size() == 7);
     REQUIRE(view.summary.has_value());
     CHECK(view.summary->trophies->level == 412);
     model.reveal(true);

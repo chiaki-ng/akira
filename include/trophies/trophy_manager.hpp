@@ -50,6 +50,7 @@ public:
     using PlayedGame = libchiaking::catalog::PlayedGame;
 
     TrophyManager(HttpPool& http, akira::art::Library& art, app::UiDispatcher& dispatcher, play::ChiakiCore& core);
+    ~TrophyManager();
 
     TrophyManager(const TrophyManager&) = delete;
     TrophyManager& operator=(const TrophyManager&) = delete;
@@ -63,6 +64,7 @@ public:
     std::optional<PlayedGame> playedGameFor(const libchiaking::trophies::NpCommunicationId& title) const;
 
     void onActiveProfileChanged();
+    void stop();
     void flushCache();
     void preferLanguage(std::string_view language);
 

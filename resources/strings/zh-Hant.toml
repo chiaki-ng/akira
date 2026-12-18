@@ -420,6 +420,7 @@
 "akira/hosts/title" = "PlayStation 主機"
 "akira/hosts/token_expired_refreshing" = "令牌已過期，正在刷新…"
 "akira/hosts/token_refresh_failed" = "令牌刷新失敗：{0}"
+"akira/hosts/unknown" = "未知"
 "akira/hosts/wake" = "喚醒"
 "akira/hosts/wake_and_play" = "喚醒並遊玩"
 "akira/hosts/wake_failed" = "喚醒 {0} 失敗"

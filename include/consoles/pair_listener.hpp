@@ -1,9 +1,12 @@
 #ifndef AKIRA_PAIR_LISTENER_HPP
 #define AKIRA_PAIR_LISTENER_HPP
 
+#include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <span>
 #include <string>
 
 #include <libchiaking/play_types.hpp>
@@ -52,7 +55,12 @@ public:
     static constexpr int kWindowSeconds = 60;
 
 private:
+    static constexpr std::chrono::seconds kClientWindow{10};
+    static constexpr std::chrono::milliseconds kReceiveSlice{250};
+
     void run(int port, const libchiaking::AccessCode& code, const libchiaking::platform::StopToken& stop);
+    static bool receive(int fd, std::span<std::byte> into, const libchiaking::platform::StopToken& stop,
+                        std::chrono::steady_clock::time_point deadline);
 
     play::ChiakiCore& core_;
     libchiaking::platform::Thread thread_;

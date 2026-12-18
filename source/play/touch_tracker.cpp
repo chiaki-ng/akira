@@ -26,6 +26,15 @@ void TouchTracker::update(libchiaking::controllers::ControllerInput& input, cons
     m_click.update(input, now);
 }
 
+void TouchTracker::forget()
+{
+    m_finger_touch_ids.clear();
+    m_pending_border_taps.clear();
+    for (SyntheticSwipe& swipe : m_swipes)
+        swipe.touchId.reset();
+    m_click.reset();
+}
+
 auto TouchTracker::startTouch(libchiaking::controllers::ControllerInput& input, uint16_t x, uint16_t y) noexcept
     -> std::optional<TouchId>
 {
@@ -154,14 +163,13 @@ void TouchTracker::releaseLiftedOverlay(const HidTouchScreenState& screen)
 
 auto TouchTracker::contact(const HidTouchState& touch) const -> Contact
 {
-    const float trackpadMaxX = m_is_ps5 ? 1919.0f : 1920.0f;
-    const float trackpadMaxY = m_is_ps5 ? 1079.0f : 942.0f;
+    const TouchpadArea::Point mapped = m_area.fromScreen(touch.x, touch.y, touchscreenMaxX, touchscreenMaxY);
     return Contact{
         .finger = touch.finger_id,
         .rawX = touch.x,
         .rawY = touch.y,
-        .x = static_cast<uint16_t>(touch.x * (trackpadMaxX / static_cast<float>(touchscreenMaxX))),
-        .y = static_cast<uint16_t>(touch.y * (trackpadMaxY / static_cast<float>(touchscreenMaxY))),
+        .x = mapped.x,
+        .y = mapped.y,
     };
 }
 
@@ -370,7 +378,7 @@ void TouchTracker::beginSwipe(libchiaking::controllers::ControllerInput& input, 
     SyntheticSwipe& swipe = m_swipes[direction];
     if (pressed && !swipe.buttonWasPressed)
     {
-        swipe.path = swipePath(direction);
+        swipe.path = m_area.swipe(direction);
         swipe.touchId = startTouch(input, swipe.path.startX, swipe.path.startY);
         if (swipe.touchId)
         {
@@ -404,21 +412,6 @@ void TouchTracker::advanceSwipe(libchiaking::controllers::ControllerInput& input
     const int16_t x = gesture::interpolate(swipe.path.startX, swipe.path.endX, elapsed, gesture::SwipeDuration);
     const int16_t y = gesture::interpolate(swipe.path.startY, swipe.path.endY, elapsed, gesture::SwipeDuration);
     input.move_touch(swipe.touchId->value(), x, y);
-}
-
-auto TouchTracker::swipePath(std::size_t direction) const -> SwipePath
-{
-    const int16_t padMaxX = m_is_ps5 ? 1919 : 1920;
-    const int16_t padMaxY = m_is_ps5 ? 1079 : 942;
-    const int16_t midX = static_cast<int16_t>(padMaxX / 2);
-    const int16_t midY = static_cast<int16_t>(padMaxY / 2);
-    const std::array<SwipePath, 4> paths{{
-        { midX, padMaxY, midX, 0 },
-        { midX, 0, midX, padMaxY },
-        { padMaxX, midY, 0, midY },
-        { 0, midY, padMaxX, midY },
-    }};
-    return paths[direction];
 }
 
 }

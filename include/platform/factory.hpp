@@ -1,7 +1,6 @@
 #pragma once
 
 #include <memory>
-#include <span>
 #include <vector>
 
 #include "platform/capability.hpp"
@@ -40,8 +39,6 @@ public:
     {
         return (info().capabilities & capability) == capability;
     }
-
-    virtual std::span<const char* const> helpFiles() const = 0;
 
     virtual DisplayProvider& display() = 0;
     virtual UpdateProvider& updates() = 0;

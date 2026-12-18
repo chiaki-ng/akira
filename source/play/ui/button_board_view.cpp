@@ -33,7 +33,6 @@
 
 #include "play/combo_capture.hpp"
 #include "play/remap_target.hpp"
-#include "play/swipe_direction.hpp"
 
 namespace akira::play::ui {
 
@@ -106,9 +105,9 @@ auto ButtonBoardView::callouts() const -> composition::Element
             .chip_spacing = chipSpacing });
 }
 
-auto ButtonBoardView::anchor(std::uint32_t key) -> motion::UnitPoint
+auto ButtonBoardView::anchor(RemapTarget key) -> motion::UnitPoint
 {
-    switch (static_cast<RemapTarget>(key))
+    switch (key)
     {
         case RemapTarget::Cross: return { 0.809F, 0.407F };
         case RemapTarget::Moon: return { 0.884F, 0.296F };
@@ -128,6 +127,10 @@ auto ButtonBoardView::anchor(std::uint32_t key) -> motion::UnitPoint
         case RemapTarget::DpadRight: return { 0.243F, 0.295F };
         case RemapTarget::DpadUp: return { 0.186F, 0.212F };
         case RemapTarget::DpadDown: return { 0.186F, 0.376F };
+        case RemapTarget::SwipeUp:
+        case RemapTarget::SwipeDown:
+        case RemapTarget::SwipeLeft:
+        case RemapTarget::SwipeRight: break;
     }
     return { 0.5F, 0.5F };
 }
@@ -171,7 +174,7 @@ auto ButtonBoardView::glyphs(const app::Strings& strings, const std::vector<std:
 auto ButtonBoardView::chip(const ButtonBoard::Target& target, bool leading) const -> composition::Element
 {
     Mapping* held = mapping;
-    const std::uint32_t key = target.key;
+    const RemapTarget key = target.key;
     const bool clash = mapping->board().conflicts(key);
     const bool changed = !mapping->board().isDefault(key);
     composition::Element action = components::HStack(components::HStackOptions{ .spacing = theme::Space{ 6.0F } },
@@ -204,40 +207,40 @@ auto ButtonBoardView::chip(const ButtonBoard::Target& target, bool leading) cons
         .id(composition::ElementKey{ "board.chip." + std::string(target.name) });
 }
 
-auto ButtonBoardView::enabled(std::uint32_t key, const settings::ui::ControlOptions::Values& values) const -> bool
+auto ButtonBoardView::enabled(RemapTarget key, const settings::ui::ControlOptions::Values& values) const -> bool
 {
-    if (key == SWIPE_TOUCHPAD_UP)
+    if (key == RemapTarget::SwipeUp)
         return values.swipeUp;
-    if (key == SWIPE_TOUCHPAD_DOWN)
+    if (key == RemapTarget::SwipeDown)
         return values.swipeDown;
-    if (key == SWIPE_TOUCHPAD_LEFT)
+    if (key == RemapTarget::SwipeLeft)
         return values.swipeLeft;
-    if (key == SWIPE_TOUCHPAD_RIGHT)
+    if (key == RemapTarget::SwipeRight)
         return values.swipeRight;
     return values.touchpad;
 }
 
-auto ButtonBoardView::toggle(std::uint32_t key, const std::string& label, bool on) const -> composition::Element
+auto ButtonBoardView::toggle(RemapTarget key, const std::string& label, bool on) const -> composition::Element
 {
     using Swipe = settings::ui::ControlOptions::Swipe;
     settings::ui::ControlOptions* options = &mapping->options();
     return controls::Toggle(label,
         composition::Binding<bool>([on] { return on; },
             [options, key](bool value) {
-                if (key == SWIPE_TOUCHPAD_UP)
+                if (key == RemapTarget::SwipeUp)
                     options->setSwipe(Swipe::Up, value);
-                else if (key == SWIPE_TOUCHPAD_DOWN)
+                else if (key == RemapTarget::SwipeDown)
                     options->setSwipe(Swipe::Down, value);
-                else if (key == SWIPE_TOUCHPAD_LEFT)
+                else if (key == RemapTarget::SwipeLeft)
                     options->setSwipe(Swipe::Left, value);
-                else if (key == SWIPE_TOUCHPAD_RIGHT)
+                else if (key == RemapTarget::SwipeRight)
                     options->setSwipe(Swipe::Right, value);
                 else
                     options->setTouchpad(value);
             }))
         .padding(theme::Insets{ .top = theme::Space{ 10.0F }, .leading = theme::Space{ 16.0F },
             .bottom = theme::Space{ 10.0F }, .trailing = theme::Space{ 16.0F } })
-        .id(composition::ElementKey{ "board.enabled." + std::to_string(key) });
+        .id(composition::ElementKey{ "board.enabled." + std::to_string(remapKey(key)) });
 }
 
 auto ButtonBoardView::touchpad(const settings::ui::ControlOptions::Values&) const -> composition::Element

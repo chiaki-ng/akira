@@ -202,14 +202,13 @@ void Connection::setInputSuppressed(bool suppressed)
     inputSuppressed.store(suppressed, std::memory_order_release);
 }
 
-bool Connection::addPlayer(uint8_t slot, std::optional<int64_t> profileId)
+bool Connection::addPlayer(libchiaking::controllers::SeatNumber seat, std::optional<accounts::ProfileId> profileId)
 {
     if (!this->platform.supplies(akira::platform::PlatformCapability::couch_seats))
         return false;
 
-    const auto seat = libchiaking::controllers::SeatNumber::create(slot);
     const auto running = session();
-    if (!seat || seat->is_first() || !running)
+    if (seat.is_first() || !running)
         return false;
 
     std::optional<libchiaking::AccountId> account;
@@ -222,75 +221,72 @@ bool Connection::addPlayer(uint8_t slot, std::optional<int64_t> profileId)
         account = profile->account;
         if (!account)
         {
-            log::error("Couch: profile {} has an invalid account id", *profileId);
+            log::error("Couch: profile {} has an invalid account id", profileId->value());
             return false;
         }
         label = profile->label();
     }
 
     const auto kind = ps5 ? libchiaking::controllers::ControllerKind::console_default : libchiaking::controllers::ControllerKind::dualshock4;
-    const auto added = running->seats().add_player(*seat, kind, account);
-    CouchSeat& entry = seats[slot];
+    const auto added = running->seats().add_player(seat, kind, account);
+    CouchSeat& entry = seats[seat.index()];
     entry = CouchSeat{};
     entry.accountLabel = label;
-    entry.profileId = profileId.value_or(0);
+    entry.profileId = profileId;
     if (!added)
     {
-        log::error("Couch: join for player {} refused: {}", slot + 1, static_cast<int>(added.error()));
+        log::error("Couch: join for player {} refused: {}", seat.index() + 1, static_cast<int>(added.error()));
         entry.phase = SeatPhase::Failed;
-        entry.refusal = play::SeatRefusal::not_sent(*seat, play::EndReason::Cause::invalid_state);
+        entry.refusal = play::SeatRefusal::not_sent(seat, play::EndReason::Cause::invalid_state);
         return false;
     }
-    log::info("Couch: requesting player {}", slot + 1);
+    log::info("Couch: requesting player {}", seat.index() + 1);
     entry.phase = SeatPhase::Joining;
     return true;
 }
 
-void Connection::removePlayer(uint8_t slot)
+void Connection::removePlayer(libchiaking::controllers::SeatNumber seat)
 {
-    const auto seat = libchiaking::controllers::SeatNumber::create(slot);
-    if (!seat || seat->is_first())
+    if (seat.is_first())
         return;
-    seats[slot] = CouchSeat{};
+    seats[seat.index()] = CouchSeat{};
     if (const auto running = session())
     {
-        log::info("Couch: closing pad for player {}", slot + 1);
-        static_cast<void>(running->seats().remove_player(*seat));
+        log::info("Couch: closing pad for player {}", seat.index() + 1);
+        static_cast<void>(running->seats().remove_player(seat));
     }
 }
 
-void Connection::sendSeatPasscode(uint8_t slot, libchiaking::AccessCode passcode)
+void Connection::sendSeatPasscode(libchiaking::controllers::SeatNumber seat, libchiaking::AccessCode passcode)
 {
-    const auto seat = libchiaking::controllers::SeatNumber::create(slot);
     const auto running = session();
-    if (!seat || !running)
+    if (!running)
         return;
-    seats[slot].phase = SeatPhase::Joining;
-    const auto entered = running->seats().enter_passcode(*seat, std::move(passcode));
+    seats[seat.index()].phase = SeatPhase::Joining;
+    const auto entered = running->seats().enter_passcode(seat, std::move(passcode));
     if (entered)
         return;
-    log::warning("Couch: passcode for player {} refused: {}", slot + 1, static_cast<int>(entered.error()));
+    log::warning("Couch: passcode for player {} refused: {}", seat.index() + 1, static_cast<int>(entered.error()));
     if (entered.error() == play::InputRefusal::invalid)
     {
-        askPasscodeAgain(slot);
+        askPasscodeAgain(seat);
         return;
     }
-    seats[slot].phase = SeatPhase::Failed;
-    seats[slot].refusal = play::SeatRefusal::not_sent(*seat, play::EndReason::Cause::invalid_state);
+    seats[seat.index()].phase = SeatPhase::Failed;
+    seats[seat.index()].refusal = play::SeatRefusal::not_sent(seat, play::EndReason::Cause::invalid_state);
 }
 
-void Connection::askPasscodeAgain(uint8_t slot)
+void Connection::askPasscodeAgain(libchiaking::controllers::SeatNumber seat)
 {
-    post([slot](Connection& self, ConnectionListener& to) {
-        self.seats[slot].phase = SeatPhase::Passcode;
-        to.onSeatPasscodeNeeded(slot, true);
+    post([seat](Connection& self, ConnectionListener& to) {
+        self.seats[seat.index()].phase = SeatPhase::Passcode;
+        to.onSeatPasscodeNeeded(seat, true);
     });
 }
 
-auto Connection::couchSeat(uint8_t slot) const -> const CouchSeat&
+auto Connection::couchSeat(libchiaking::controllers::SeatNumber seat) const -> const CouchSeat&
 {
-    static const CouchSeat empty;
-    return slot < seatCount ? seats[slot] : empty;
+    return seats[seat.index()];
 }
 
 bool Connection::couchSlotAvailable() const
@@ -305,28 +301,28 @@ bool Connection::couchSlotAvailable() const
     return false;
 }
 
-bool Connection::seatPlaying(uint8_t slot) const
+bool Connection::seatPlaying(libchiaking::controllers::SeatNumber seat) const
 {
-    const auto seat = libchiaking::controllers::SeatNumber::create(slot);
     const auto running = session();
-    return seat && running && running->seats().seat(*seat).state() == play::SeatState::playing;
+    return running && running->seats().seat(seat).state() == play::SeatState::playing;
 }
 
-auto Connection::couchProfileChoices(uint8_t slot) const -> std::vector<CouchProfileChoice>
+auto Connection::couchProfileChoices(libchiaking::controllers::SeatNumber seat) const -> std::vector<CouchProfileChoice>
 {
     std::vector<CouchProfileChoice> choices;
-    if (!ps5 || slot == 0 || slot >= seatCount)
+    if (!ps5 || seat.is_first())
         return choices;
 
     const int64_t activeProfileId = this->accounts.activeProfileId();
     for (const accounts::Profile& profile : this->accounts.profiles())
     {
-        if (profile.id == activeProfileId || !profile.account)
+        const std::optional<accounts::ProfileId> id = accounts::ProfileId::create(profile.id);
+        if (!id || profile.id == activeProfileId || !profile.account)
             continue;
         const bool assignedElsewhere = std::ranges::any_of(std::views::iota(uint8_t{1}, seatCount),
-            [&](uint8_t other) { return other != slot && seats[other].phase != SeatPhase::Empty && seats[other].profileId == profile.id; });
+            [&](uint8_t other) { return other != seat.index() && seats[other].phase != SeatPhase::Empty && seats[other].profileId == id; });
         if (!assignedElsewhere)
-            choices.push_back({profile.id, profile.label(), profile.accountText(), profile.avatarUrl});
+            choices.push_back({*id, profile.label(), profile.accountText(), profile.avatarUrl});
     }
     return choices;
 }
@@ -338,7 +334,13 @@ void Connection::on_stream_description(const libchiaking::media::StreamDescripti
 
 auto Connection::on_video(const libchiaking::media::VideoUnit& unit) -> libchiaking::media::VideoResult
 {
-    return media.submitVideo(unit);
+    const libchiaking::media::VideoResult result = media.submitVideo(unit);
+    if (!streamShown && media.hasReceivedFirstFrame())
+    {
+        streamShown = true;
+        post([](Connection& self, ConnectionListener&) { self.media.markStreamActive(); });
+    }
+    return result;
 }
 
 void Connection::on_video_gap()
@@ -385,10 +387,9 @@ void Connection::on_feedback(const libchiaking::controllers::ControllerFeedback&
 
 void Connection::routeCouchFeedback(const libchiaking::controllers::ControllerFeedback& feedback)
 {
-    const uint8_t slot = feedback.seat.index();
-    if (!seatPlaying(slot))
+    if (!seatPlaying(feedback.seat))
         return;
-    this->platform.pads().routeSeatFeedback(slot, feedback);
+    this->platform.pads().routeSeatFeedback(feedback.seat.index(), feedback);
 }
 
 void Connection::on_state(play::SessionState state)
@@ -414,9 +415,9 @@ void Connection::on_login_pin_needed(bool previousWasWrong)
 
 void Connection::on_seat_passcode_needed(libchiaking::controllers::SeatNumber seat, bool retry)
 {
-    post([slot = seat.index(), retry](Connection& self, ConnectionListener& to) {
-        self.seats[slot].phase = SeatPhase::Passcode;
-        to.onSeatPasscodeNeeded(slot, retry);
+    post([seat, retry](Connection& self, ConnectionListener& to) {
+        self.seats[seat.index()].phase = SeatPhase::Passcode;
+        to.onSeatPasscodeNeeded(seat, retry);
     });
 }
 
@@ -432,13 +433,13 @@ void Connection::on_seat_joined(libchiaking::controllers::SeatNumber seat, libch
 
 void Connection::on_seat_left(libchiaking::controllers::SeatNumber seat)
 {
-    post([slot = seat.index()](Connection& self, ConnectionListener& to) {
-        if (self.seats[slot].phase == SeatPhase::Empty)
+    post([seat](Connection& self, ConnectionListener& to) {
+        if (self.seats[seat.index()].phase == SeatPhase::Empty)
             return;
-        log::info("Couch: console dropped player {}", slot + 1);
-        self.seats[slot].phase = SeatPhase::Failed;
-        self.seats[slot].dropped = true;
-        to.onSeatDropped(slot);
+        log::info("Couch: console dropped player {}", seat.index() + 1);
+        self.seats[seat.index()].phase = SeatPhase::Failed;
+        self.seats[seat.index()].dropped = true;
+        to.onSeatDropped(seat);
     });
 }
 
@@ -450,13 +451,13 @@ void Connection::on_seat_refused(const play::SeatRefusal& refusal)
             log::error("Couch: no free seat on the console");
             return;
         }
-        const uint8_t slot = refusal.seat()->index();
-        log::error("Couch: join for player {} refused, kind {}", slot + 1, static_cast<int>(refusal.kind()));
-        if (self.seats[slot].phase == SeatPhase::Empty)
+        const libchiaking::controllers::SeatNumber seat = *refusal.seat();
+        log::error("Couch: join for player {} refused, kind {}", seat.index() + 1, static_cast<int>(refusal.kind()));
+        if (self.seats[seat.index()].phase == SeatPhase::Empty)
             return;
-        self.seats[slot].phase = SeatPhase::Failed;
-        self.seats[slot].refusal = refusal;
-        to.onSeatRefused(slot, refusal);
+        self.seats[seat.index()].phase = SeatPhase::Failed;
+        self.seats[seat.index()].refusal = refusal;
+        to.onSeatRefused(seat, refusal);
     });
 }
 

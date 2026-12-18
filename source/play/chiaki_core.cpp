@@ -6,6 +6,8 @@
 #include "settings/settings_store.hpp"
 #include "app/boot_trace.hpp"
 
+#include <switch.h>
+
 #include <chrono>
 #include <cstdint>
 
@@ -20,12 +22,24 @@ auto ChiakiCore::threadPlacement() noexcept -> platform::horizon::ThreadPlacemen
     if (const auto background = platform::horizon::ThreadPlacement::make(
             base.core(), static_cast<std::uint8_t>(base.priority() + 1), base.stack_size()))
         policy.place(platform::ThreadRole::unspecified, *background);
+    const auto session = policy.placement(platform::ThreadRole::session);
+    if (const auto audio = platform::horizon::ThreadPlacement::make(session.core(), audioPriority, session.stack_size()))
+        policy.place(platform::ThreadRole::audio, *audio);
     if constexpr (AKIRA_PLATFORM_OUNCE) {
         const auto link = policy.placement(platform::ThreadRole::transport);
         if (const auto transport = platform::horizon::ThreadPlacement::make(3, link.priority(), link.stack_size()))
             policy.place(platform::ThreadRole::transport, *transport);
     }
     return policy;
+}
+
+void ChiakiCore::placeCurrentThread(platform::ThreadRole role) noexcept
+{
+    const auto placement = threadPlacement().placement(role);
+    if (R_FAILED(svcSetThreadCoreMask(CUR_THREAD_HANDLE, placement.core(), 1u << placement.core())))
+        log::warning("[CORE] could not move a thread to core {}", static_cast<unsigned>(placement.core()));
+    if (R_FAILED(svcSetThreadPriority(CUR_THREAD_HANDLE, placement.priority())))
+        log::warning("[CORE] could not give a thread priority 0x{:x}", static_cast<unsigned>(placement.priority()));
 }
 
 ChiakiCore::ChiakiCore(Settings settings, app::UiDispatcher& dispatcher, std::function<void()> signInRenewed)

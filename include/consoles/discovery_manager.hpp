@@ -95,7 +95,7 @@ private:
 
     struct SeenAccount {
         std::string name;
-        std::string deviceUid;
+        libchiaking::consoles::DeviceUid deviceUid;
         libchiaking::consoles::Generation generation;
         bool remotePlayEnabled = false;
     };

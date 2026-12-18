@@ -74,3 +74,25 @@ TEST(dns_client_returns_no_records_for_an_empty_answer)
     REQUIRE(records.has_value());
     CHECK(records->empty());
 }
+
+TEST(dns_client_accepts_only_the_answer_to_its_own_question)
+{
+    const auto query = DnsClient::encodeQuery(0x1234, "mnp.com");
+    REQUIRE(query.has_value());
+    const auto answer = answerPacket(0x8180, {{{1, 2, 3, 4}, 30}});
+    CHECK(DnsClient::answers(answer, *query));
+
+    auto shouted = answer;
+    shouted[13] = 'M';
+    CHECK(DnsClient::answers(shouted, *query));
+
+    auto otherName = answer;
+    otherName[14] = 'x';
+    CHECK(!DnsClient::answers(otherName, *query));
+
+    auto otherId = answer;
+    otherId[1] = 0x35;
+    CHECK(!DnsClient::answers(otherId, *query));
+
+    CHECK(!DnsClient::answers(std::span(answer).first(12), *query));
+}

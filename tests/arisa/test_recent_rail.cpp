@@ -27,10 +27,8 @@ auto console(std::string name, bool ps5, bool standby) -> ConsoleFacts
     made.ps5 = ps5;
     made.paired = true;
     made.discovered = true;
-    made.standby = standby;
-    made.ready = !standby;
     made.hasAddress = true;
-    made.presence = standby ? "Standby" : "Ready";
+    made.presence = standby ? libchiaking::consoles::Presence::rest_mode : libchiaking::consoles::Presence::ready;
     return made;
 }
 

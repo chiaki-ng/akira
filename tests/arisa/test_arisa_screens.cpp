@@ -117,9 +117,8 @@ auto facts(std::string name, bool paired, bool discovered) -> ConsoleFacts
     made.ps5 = true;
     made.paired = paired;
     made.discovered = discovered;
-    made.ready = true;
     made.hasAddress = true;
-    made.presence = "Ready";
+    made.presence = libchiaking::consoles::Presence::ready;
     return made;
 }
 

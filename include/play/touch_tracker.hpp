@@ -14,9 +14,10 @@
 #include "app/ui_window.hpp"
 #include "play/controller_settings.hpp"
 #include "play/gesture_timing.hpp"
-#include "play/swipe_direction.hpp"
+#include "play/remap_target.hpp"
 #include "play/touch_claim.hpp"
 #include "play/touch_id.hpp"
+#include "play/touchpad_area.hpp"
 #include "play/touchpad_click.hpp"
 #include "platform/pads/pad.hpp"
 
@@ -26,17 +27,17 @@ class Session;
 
 class TouchTracker {
 public:
-    static constexpr std::array<std::uint32_t, 4> swipeButtons{
-        SWIPE_TOUCHPAD_UP, SWIPE_TOUCHPAD_DOWN,
-        SWIPE_TOUCHPAD_LEFT, SWIPE_TOUCHPAD_RIGHT
+    static constexpr std::array<RemapTarget, 4> swipeButtons{
+        RemapTarget::SwipeUp, RemapTarget::SwipeDown,
+        RemapTarget::SwipeLeft, RemapTarget::SwipeRight
     };
 
     TouchTracker(Session& session, const ControllerSettings& controllers, app::UiWindow& window);
 
-    void setTargetPS5(bool ps5) { m_is_ps5 = ps5; }
+    void setTargetPS5(bool ps5) { m_area = TouchpadArea::forConsole(ps5); }
     void update(libchiaking::controllers::ControllerInput& input, const akira::platform::Pad& pad, u64 buttons,
         gesture::TimePoint now);
-    void forgetFingers() { m_finger_touch_ids.clear(); }
+    void forget();
     void dropOverlayDrag() { m_overlay_drag_finger.reset(); }
     auto swiping(std::size_t direction) const -> bool { return m_swipes[direction].touchId.has_value(); }
 
@@ -61,16 +62,9 @@ private:
         static constexpr int TAP_MAX_MOVE = 80;
     };
 
-    struct SwipePath {
-        int16_t startX;
-        int16_t startY;
-        int16_t endX;
-        int16_t endY;
-    };
-
     struct SyntheticSwipe {
         std::optional<TouchId> touchId;
-        SwipePath path{};
+        TouchpadArea::Stroke path{};
         gesture::TimePoint startedAt{};
         bool buttonWasPressed = false;
     };
@@ -124,13 +118,12 @@ private:
         gesture::TimePoint now);
     void advanceSwipe(libchiaking::controllers::ControllerInput& input, std::size_t direction, bool pressed,
         gesture::TimePoint now);
-    auto swipePath(std::size_t direction) const -> SwipePath;
 
     Session& m_session;
     const ControllerSettings& m_controllers;
     app::UiWindow& m_window;
 
-    bool m_is_ps5 = false;
+    TouchpadArea m_area = TouchpadArea::dualShock4();
     std::map<uint32_t, std::optional<TouchId>> m_finger_touch_ids;
     std::map<uint32_t, PendingBorderTap> m_pending_border_taps;
     std::optional<uint32_t> m_overlay_drag_finger;

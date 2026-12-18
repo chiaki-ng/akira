@@ -11,6 +11,7 @@
 
 #include "consoles/host_type.hpp"
 #include "consoles/registration.hpp"
+#include "consoles/remote_duid.hpp"
 
 namespace akira::consoles {
 
@@ -26,7 +27,7 @@ struct HostRecord {
     int haptic = -1;
     std::optional<std::uint32_t> pinnedTakionVersion;
     std::optional<libchiaking::media::VideoCodec> codec;
-    std::string remoteDuid;
+    RemoteDuid remoteDuid;
     std::vector<Registration> legacyRegistrations;
 };
 

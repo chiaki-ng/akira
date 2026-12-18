@@ -2,6 +2,7 @@
 
 #include <toml++/toml.hpp>
 
+#include <stdexcept>
 #include <string>
 #include <string_view>
 
@@ -760,4 +761,22 @@ TEST(m011_makes_drako3d_the_renderer)
     toml::table fresh = toml::parse("version = 11\n").table();
     akira::settings::migrations::buildSettingsMigrator().migrate(fresh);
     CHECK(!fresh.contains("video"));
+}
+
+TEST(migrator_leaves_the_document_untouched_when_a_step_throws)
+{
+    akira::settings::tomlmigrate::Migrator m;
+    m.step(0, "rename", [](toml::table& doc) { doc.insert_or_assign("renamed", true); doc.erase("kept"); });
+    m.step(1, "explode", [](toml::table&) { throw std::runtime_error("boom"); });
+
+    toml::table doc = toml::parse("version = 0\nkept = 1\n").table();
+    const toml::table original = doc;
+    bool threw = false;
+    try {
+        m.migrate(doc);
+    } catch (const akira::settings::tomlmigrate::MigrationError&) {
+        threw = true;
+    }
+    CHECK(threw);
+    CHECK(doc == original);
 }

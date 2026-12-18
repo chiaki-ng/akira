@@ -17,6 +17,10 @@
 #include "network/routing_network_provider.hpp"
 #include "network/wireguard_tunnel.hpp"
 
+extern "C" {
+#include <wg_thread.h>
+}
+
 namespace akira::play {
 class ChiakiCore;
 }
@@ -49,6 +53,7 @@ public:
 
 private:
     static void forwardLibraryLog(const char* message);
+    static void placeLibraryThread(WgThreadName name, void* user);
 
     static inline std::atomic<const settings::DeveloperSettings*> libraryLogSettings{nullptr};
 

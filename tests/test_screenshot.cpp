@@ -73,6 +73,26 @@ TEST(screenshot_saves_into_a_new_folder)
     std::filesystem::remove_all(folder.parent_path());
 }
 
+TEST(screenshot_in_the_same_second_keeps_the_earlier_file)
+{
+    const std::filesystem::path folder = std::filesystem::temp_directory_path()
+        / std::format("akira-shots-{}", std::chrono::steady_clock::now().time_since_epoch().count()) / "screenshots";
+    const std::optional<Screenshot> first = Screenshot::create(2, 2, std::vector<std::byte>(16, std::byte{ 0xff }));
+    const std::optional<Screenshot> second = Screenshot::create(4, 4, std::vector<std::byte>(64, std::byte{ 0x10 }));
+    REQUIRE(first.has_value() && second.has_value());
+    const auto one = first->save(folder, "2026-11-20_09-05-07.png");
+    const auto two = second->save(folder, "2026-11-20_09-05-07.png");
+    const auto three = first->save(folder, "2026-11-20_09-05-07.png");
+    REQUIRE(one.has_value() && two.has_value() && three.has_value());
+    CHECK(*one != *two);
+    CHECK(*two != *three);
+    CHECK_EQ(two->filename().string(), std::string("2026-11-20_09-05-07-2.png"));
+    CHECK_EQ(three->filename().string(), std::string("2026-11-20_09-05-07-3.png"));
+    CHECK_EQ(std::filesystem::file_size(*one), std::filesystem::file_size(*three));
+    CHECK(std::filesystem::file_size(*one) != std::filesystem::file_size(*two));
+    std::filesystem::remove_all(folder.parent_path());
+}
+
 TEST(screenshot_chord_fires_once_per_press_and_swallows_the_stick)
 {
     ScreenshotChord chord;

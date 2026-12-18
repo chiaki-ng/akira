@@ -4,6 +4,7 @@
 #include <chrono>
 #include <functional>
 #include <memory>
+#include <stop_token>
 
 namespace akira::app {
 
@@ -19,6 +20,7 @@ public:
     virtual void post(std::function<void()> work) = 0;
     virtual void postAfter(std::chrono::milliseconds delay, std::function<void()> work) = 0;
     virtual void runOnWorker(std::function<void()> work) = 0;
+    virtual void runOnWorker(std::function<void(std::stop_token)> work) = 0;
     virtual auto repeatEvery(std::chrono::milliseconds interval, std::function<void()> work)
         -> std::unique_ptr<Repeating> = 0;
 

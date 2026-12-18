@@ -90,10 +90,10 @@ auto AccountSettings::entry(int64_t id) const -> const Profile*
     return found == entries.end() ? nullptr : &*found;
 }
 
-auto AccountSettings::findProfile(int64_t id) const -> std::optional<Profile>
+auto AccountSettings::findProfile(ProfileId id) const -> std::optional<Profile>
 {
     std::lock_guard<std::recursive_mutex> lock(mutex);
-    const Profile* found = entry(id);
+    const Profile* found = entry(id.value());
     return found ? std::optional(*found) : std::nullopt;
 }
 

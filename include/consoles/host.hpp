@@ -105,7 +105,7 @@ private:
     std::string serverNickname;
 
     // Remote connection info
-    std::string remoteDuid;  // DUID for matching remote hosts
+    RemoteDuid remoteDuid;  // DUID for matching remote hosts
 
     // Target console type
     std::optional<Firmware> firmware;
@@ -200,8 +200,9 @@ public:
     void setConsolePin(std::optional<libchiaking::AccessCode> pin) { consolePIN = std::move(pin); }
 
     // Remote DUID for matching remote hosts
-    std::string getRemoteDuid() const { return remoteDuid; }
-    void setRemoteDuid(const std::string& duid) { remoteDuid = duid; }
+    std::optional<libchiaking::consoles::DeviceUid> getRemoteDuid() const { return remoteDuid.uid(); }
+    void setRemoteDuid(libchiaking::consoles::DeviceUid duid) { remoteDuid = RemoteDuid(duid); }
+    void copyRemoteDuidFrom(const Host& other) { remoteDuid = other.remoteDuid; }
 
     // Per-host haptic setting (-1=inherit, 0=disabled, 1=weak, 2=strong)
     int getHapticRaw() const { return haptic; }

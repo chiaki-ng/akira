@@ -6,6 +6,8 @@
 
 #include <libchiaking/play_types.hpp>
 
+#include "accounts/profile_id.hpp"
+
 namespace akira::play {
 
 enum class SeatPhase : uint8_t {
@@ -21,11 +23,11 @@ struct CouchSeat {
     std::optional<libchiaking::play::SeatRefusal> refusal;
     bool dropped = false;
     std::string accountLabel;
-    int64_t profileId = 0;
+    std::optional<accounts::ProfileId> profileId;
 };
 
 struct CouchProfileChoice {
-    int64_t profileId = 0;
+    accounts::ProfileId profileId;
     std::string label;
     std::string accountId;
     std::string avatarUrl;

@@ -17,7 +17,7 @@ public:
     enum class Option { ConsolePin, AddAddress, SetAddress, TakionVersion, Delete };
     enum class Route { Home, Internet };
 
-    static constexpr std::string_view remoteSuffix = " (Remote)";
+    static auto remoteName(std::string_view home) -> std::string;
 
     ConsoleEntry(ConsoleFacts facts, bool linkTargetsExist, std::optional<ConsoleFacts> internet = std::nullopt);
 
@@ -33,6 +33,7 @@ public:
     std::vector<Option> options() const;
 
 private:
+    static constexpr std::string_view remoteSuffix = " (Remote)";
 
     bool remote() const { return known.type == HostType::Remote; }
     bool usesInternetPairing() const { return remote() && !known.ps5; }

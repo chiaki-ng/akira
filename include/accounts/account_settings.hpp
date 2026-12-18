@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "accounts/profile.hpp"
+#include "accounts/profile_id.hpp"
 #include "accounts/sign_in_store.hpp"
 #include "settings/section.hpp"
 
@@ -30,7 +31,7 @@ public:
     void write(toml::table& config) const override;
 
     auto profiles() const -> std::vector<Profile>;
-    auto findProfile(int64_t id) const -> std::optional<Profile>;
+    auto findProfile(ProfileId id) const -> std::optional<Profile>;
     auto activeProfile() const -> std::optional<Profile>;
     auto activeProfileId() const -> int64_t;
     void setActiveProfileId(int64_t id);
