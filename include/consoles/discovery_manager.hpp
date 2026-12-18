@@ -1,6 +1,7 @@
 #ifndef AKIRA_DISCOVERY_MANAGER_HPP
 #define AKIRA_DISCOVERY_MANAGER_HPP
 
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -109,8 +110,10 @@ private:
         uint64_t generation;
     };
 
-    static constexpr int PSN_REMOTE_COOLDOWN_S = 15;
-    static constexpr int PSN_FAILED_COOLDOWN_S = 5;
+    static constexpr std::chrono::seconds remoteRefreshCooldown{15};
+    static constexpr std::chrono::seconds failedRemoteRefreshCooldown{5};
+
+    enum class RemoteRefresh { idle, running, runningForUser };
 
     void startSearch();
     void stopSearch();
@@ -156,10 +159,9 @@ private:
     mutable std::mutex remoteRefreshMutex;
     uint64_t remoteGeneration = 0;
     uint64_t remoteCancelledThrough = 0;
-    bool remoteRefreshInFlight = false;
-    bool remoteRefreshUserRequested = false;
+    RemoteRefresh remoteRefresh = RemoteRefresh::idle;
     std::vector<RemoteRefreshCallback> remoteRefreshWaiters;
-    uint64_t remoteRefreshReadyAtMicroseconds = 0;
+    accounts::Cooldown remoteRefreshCooldownGate{remoteRefreshCooldown, failedRemoteRefreshCooldown};
     libchiaking::platform::Thread remoteThread;
 };
 

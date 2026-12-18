@@ -131,10 +131,9 @@ TEST(stream_recovery_login_pin)
 
 TEST(stream_recovery_focus_prompts_only_for_a_dead_console_session)
 {
-    CHECK(StreamRecovery::watchesFocus(false, true, true));
-    CHECK(!StreamRecovery::watchesFocus(true, true, true));
-    CHECK(!StreamRecovery::watchesFocus(false, false, true));
-    CHECK(!StreamRecovery::watchesFocus(false, true, false));
+    CHECK(StreamRecovery::watchesFocus(true, true));
+    CHECK(!StreamRecovery::watchesFocus(false, true));
+    CHECK(!StreamRecovery::watchesFocus(true, false));
 
     using libchiaking::play::SessionState;
     CHECK(StreamRecovery::sessionAlive(SessionState::playing));

@@ -1,3 +1,4 @@
+#include "network/nifm_session.hpp"
 #include "util/http.hpp"
 #include "log/log.hpp"
 
@@ -111,11 +112,11 @@ static void logNetworkStateThrottled(const std::string& host)
         lastLog = now;
     }
 
-    const Result initRc = nifmInitialize(NifmServiceType_User);
-    if (R_FAILED(initRc))
+    const auto nifm = akira::network::NifmSession::open();
+    if (!nifm)
     {
         akira::log::warning("[NET] state host={} nifm_init=0x{:08x}", host,
-            static_cast<unsigned int>(initRc));
+            static_cast<unsigned int>(nifm.error()));
         return;
     }
 
@@ -130,7 +131,6 @@ static void logNetworkStateThrottled(const std::string& host)
 
     const Result statusRc = nifmGetInternetConnectionStatus(&type, &strength, &status);
     const Result configRc = nifmGetCurrentIpConfigInfo(&address, &mask, &gateway, &dns1, &dns2);
-    nifmExit();
 
     akira::log::warning(
         "[NET] state host={} status_rc=0x{:08x} config_rc=0x{:08x} type={} status={} strength={} "
@@ -277,11 +277,11 @@ HttpResponse httpPerform(const HttpRequest& request)
     }
 
     CurlHandle ownHandle;
-    CURL* curl = static_cast<CURL*>(request.reuseHandle);
+    CURL* curl = request.reuseHandle;
     if (curl)
         curl_easy_reset(curl);
     else
-        curl = ownHandle.handle;
+        curl = ownHandle.get();
 
     if (!curl)
     {
@@ -305,9 +305,9 @@ HttpResponse httpPerform(const HttpRequest& request)
     }
 
     curl_easy_setopt(curl, CURLOPT_URL, request.url.c_str());
-    if (static_cast<curl_slist*>(headers))
+    if (headers.get())
     {
-        curl_easy_setopt(curl, CURLOPT_HTTPHEADER, static_cast<curl_slist*>(headers));
+        curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers.get());
     }
     if (!request.basicUser.empty())
     {
@@ -369,17 +369,6 @@ HttpResponse httpGet(const std::string& url, const std::string& bearer, long tim
     return httpPerform(request);
 }
 
-HttpSession::HttpSession()
-    : handle(curl_easy_init())
-{
-}
-
-HttpSession::~HttpSession()
-{
-    if (handle)
-        curl_easy_cleanup(static_cast<CURL*>(handle));
-}
-
 HttpResponse HttpSession::perform(HttpRequest request)
 {
     unsigned long long current = g_httpEpoch.load(std::memory_order_relaxed);
@@ -388,7 +377,7 @@ HttpResponse HttpSession::perform(HttpRequest request)
         request.freshConnect = true;
         epoch = current;
     }
-    request.reuseHandle = handle;
+    request.reuseHandle = handle.get();
     return httpPerform(request);
 }
 

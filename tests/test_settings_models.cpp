@@ -70,6 +70,9 @@ TEST(config_listing_masks_secrets_and_colours_tokens)
 {
     CHECK_EQ(ConfigListing::censored("refresh_token = 'abcdefghijk'"), std::string("refresh_token = '****ghijk'"));
     CHECK_EQ(ConfigListing::censored("name = 'Living room'"), std::string("name = 'Living room'"));
+    CHECK_EQ(ConfigListing::censored("app_token = 'abcdefghijk'"), std::string("app_token = '****ghijk'"));
+    CHECK_EQ(ConfigListing::censored("remote_play_token = 'abcdefghijk'"), std::string("remote_play_token = '****ghijk'"));
+    CHECK_EQ(ConfigListing::censored("console_pin = '1234'"), std::string("console_pin = '****'"));
     const ConfigListing::Line header = ConfigListing::parse("[stream.local]");
     CHECK(header.header);
     CHECK_EQ(header.pieces.size(), std::size_t{ 5 });

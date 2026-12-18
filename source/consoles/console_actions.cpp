@@ -6,7 +6,6 @@
 #include "accounts/account_settings.hpp"
 #include "consoles/console_address.hpp"
 #include "consoles/console_entry.hpp"
-#include "consoles/console_pin.hpp"
 #include "consoles/host_catalog.hpp"
 #include "log/log.hpp"
 #include "play/chiaki_core.hpp"
@@ -40,7 +39,10 @@ bool ConsoleActions::wake(Host& host)
 
 HostRegisterError ConsoleActions::registerWithPin(Host& host, const std::string& pin, Host::PairingCallback done)
 {
-    return host.registerHost(std::atoi(pin.c_str()), keepingPairing(host, std::move(done)));
+    auto parsed = libchiaking::consoles::PairingPin::parse(pin);
+    if (!parsed)
+        return HOST_REGISTER_ERROR_INVALID_PIN;
+    return host.registerHost(std::move(*parsed), keepingPairing(host, std::move(done)));
 }
 
 HostRegisterError ConsoleActions::registerOverInternet(Host& host, Host::PairingStageCallback stage,
@@ -67,10 +69,9 @@ Host::PairingCallback ConsoleActions::keepingPairing(Host& host, Host::PairingCa
 
 std::expected<std::string, ConsoleActions::LinkRefusal> ConsoleActions::link(Host& remote, const std::string& localName)
 {
-    const auto found = hosts.entries().find(localName);
-    if (found == hosts.entries().end() || !found->second)
+    Host* local = hosts.find(localName);
+    if (!local)
         return std::unexpected(LinkRefusal::NoLocal);
-    Host* local = found->second.get();
 
     const std::string remoteName = ConsoleEntry(remote.facts(), false).displayName();
     if (auto renamed = hosts.rename(localName, remoteName); !renamed)
@@ -85,10 +86,16 @@ std::expected<std::string, ConsoleActions::LinkRefusal> ConsoleActions::link(Hos
 
 bool ConsoleActions::setConsolePin(Host& host, std::string text)
 {
-    const auto pin = ConsolePin::parse(std::move(text));
+    if (text.empty())
+    {
+        host.setConsolePIN(std::string());
+        store.save();
+        return true;
+    }
+    const auto pin = libchiaking::AccessCode::parse(text);
     if (!pin)
         return false;
-    host.setConsolePIN(pin->text());
+    host.setConsolePIN(std::string(pin->text()));
     store.save();
     return true;
 }
@@ -128,10 +135,10 @@ void ConsoleActions::chooseCodec(Host& host, std::optional<libchiaking::media::V
 void ConsoleActions::remove(const std::string& name)
 {
     auto* signedIn = core.accounts();
-    auto hostIt = hosts.entries().find(name);
-    if (signedIn && hostIt != hosts.entries().end() && hostIt->second->getConsole()) {
+    Host* const target = hosts.find(name);
+    if (signedIn && target && target->getConsole()) {
         if (const auto user = signedIn->activeUser()) {
-            if (!core.chiaki().consoles().unpair(user->account_id(), *hostIt->second->getConsole()))
+            if (!core.chiaki().consoles().unpair(user->account_id(), *target->getConsole()))
                 log::error("Could not forget the pairing with {}", name);
         }
     }

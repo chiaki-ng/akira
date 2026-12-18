@@ -305,10 +305,8 @@ void TrophyManager::fetchSummary(bool forceRefresh, Callback<Summary> onSuccess,
     });
 }
 
-void TrophyManager::fetchProfile(bool forceRefresh, Callback<Profile> onSuccess, ErrorCallback onError)
+void TrophyManager::fetchProfile(Callback<Profile> onSuccess, ErrorCallback onError)
 {
-    static_cast<void>(forceRefresh);
-
     std::optional<Request> pending = begin();
     if (!pending)
     {
@@ -330,31 +328,6 @@ void TrophyManager::fetchProfile(bool forceRefresh, Callback<Profile> onSuccess,
         log::info("PSN profile: {} plus={} avatar={}", profile->online_id,
             profile->membership.is_ps_plus_member().value_or(false), profile->avatar_url.has_value());
 
-        deliver(request, std::move(profile).value(), onSuccess);
-    });
-}
-
-void TrophyManager::fetchProfileForAccount(const std::string& accountId,
-    Callback<Profile> onSuccess, ErrorCallback onError)
-{
-    const auto account = libchiaking::AccountId::from_base64(accountId);
-    accounts::Accounts::User user = core.opened() && account ? core.chiaki().users().find(*account) : nullptr;
-    if (!user || !user->has_psn_account())
-    {
-        deliverNotLinked(onError);
-        return;
-    }
-
-    http.submit([this, request = requestFor(std::move(user)), onSuccess, onError](HttpSession&) {
-        if (!current(request))
-            return;
-
-        auto profile = request.user->get_my_profile(request.stop);
-        if (!profile)
-        {
-            deliverFailure(request, profile.error(), "profile lookup", onError);
-            return;
-        }
         deliver(request, std::move(profile).value(), onSuccess);
     });
 }

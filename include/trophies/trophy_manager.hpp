@@ -53,8 +53,7 @@ public:
     TrophyManager& operator=(const TrophyManager&) = delete;
 
     void fetchSummary(bool forceRefresh, Callback<Summary> onSuccess, ErrorCallback onError);
-    void fetchProfile(bool forceRefresh, Callback<Profile> onSuccess, ErrorCallback onError);
-    void fetchProfileForAccount(const std::string& accountId, Callback<Profile> onSuccess, ErrorCallback onError);
+    void fetchProfile(Callback<Profile> onSuccess, ErrorCallback onError);
     void fetchLibrary(bool forceRefresh, Callback<std::vector<Title>> onSuccess, ErrorCallback onError);
     void fetchTitleDetail(const Title& title, bool forceRefresh, Callback<TitleTrophies> onSuccess,
                           ErrorCallback onError);

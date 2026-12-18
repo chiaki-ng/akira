@@ -532,7 +532,7 @@ TEST(settings_round_trip_reads_every_typed_value)
     REQUIRE(accounts.profiles().size() == 2);
     CHECK_EQ(accounts.activeProfileId(), int64_t{2});
     CHECK_EQ(accounts.psnOnlineId(), std::string("RemotePlayer"));
-    CHECK_EQ(accounts.psnAccountId(), std::string("CQoLDA0ODxA="));
+    CHECK(accounts.psnAccountId() == libchiaking::AccountId::from_base64("CQoLDA0ODxA="));
     CHECK(!accounts.isLegacyProfileActive());
     CHECK(settings.legacyGate == std::optional<bool>{false});
     const accounts::Profile* home = accounts.findProfile(1);
@@ -651,18 +651,18 @@ TEST(account_settings_tell_which_account_and_name_another_profile_holds)
     ScratchDirectory directory;
     LoadedSettings settings(directory.path());
     akira::accounts::Profile signedIn;
-    signedIn.accountId = "AQIDBAUGBwg=";
+    signedIn.account = libchiaking::AccountId::from_base64("AQIDBAUGBwg=");
     signedIn.onlineId = "kid_player";
     const int64_t signedInId = settings.accounts.addProfile(signedIn);
     akira::accounts::Profile legacy;
     legacy.legacy = true;
-    legacy.accountId = "CAcGBQQDAgE=";
+    legacy.account = libchiaking::AccountId::from_base64("CAcGBQQDAgE=");
     legacy.onlineId = "Living Room";
     const int64_t legacyId = settings.accounts.addProfile(legacy);
 
-    CHECK(settings.accounts.profileHolding("CAcGBQQDAgE=", signedInId) == legacyId);
-    CHECK(!settings.accounts.profileHolding("CAcGBQQDAgE=", legacyId));
-    CHECK(!settings.accounts.profileHolding("AAAAAAAAAAE=", 0));
+    CHECK(settings.accounts.profileHolding(*libchiaking::AccountId::from_base64("CAcGBQQDAgE="), signedInId) == legacyId);
+    CHECK(!settings.accounts.profileHolding(*libchiaking::AccountId::from_base64("CAcGBQQDAgE="), legacyId));
+    CHECK(!settings.accounts.profileHolding(*libchiaking::AccountId::from_base64("AAAAAAAAAAE="), 0));
     CHECK(settings.accounts.nameTaken("kid_player", 0));
     CHECK(!settings.accounts.nameTaken("kid_player", signedInId));
 }
@@ -732,4 +732,20 @@ TEST(pairing_store_keeps_one_pairing_when_two_profiles_share_an_account)
         REQUIRE(pairings != nullptr);
         CHECK_EQ(pairings->size(), size_t{1});
     }
+}
+
+TEST(settings_store_restores_the_previous_config_after_an_interrupted_save)
+{
+    ScratchDirectory directory;
+    directory.write("akira.toml.previous", fixture());
+    {
+        LoadedSettings settings(directory.path());
+        CHECK_EQ(settings.accounts.profiles().size(), size_t{2});
+        CHECK(std::filesystem::exists(directory.path() / "akira.toml"));
+        CHECK(!std::filesystem::exists(directory.path() / "akira.toml.previous"));
+        settings.app.setUiTheme("cobalt");
+        CHECK(settings.store.saveLive());
+    }
+    CHECK(std::filesystem::exists(directory.path() / "akira.toml"));
+    CHECK(!std::filesystem::exists(directory.path() / "akira.toml.previous"));
 }

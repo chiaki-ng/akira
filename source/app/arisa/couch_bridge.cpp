@@ -149,7 +149,7 @@ auto CouchBridge::accountLabel(std::uint8_t slot) const -> std::string
     std::string account;
     if (slot == 0)
     {
-        if (const accounts::Profile* active = accounts.activeProfile(); active && !active->accountId.empty())
+        if (const accounts::Profile* active = accounts.activeProfile(); active && active->account)
             account = active->label();
     }
     else if (const auto live = connection())

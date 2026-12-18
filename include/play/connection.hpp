@@ -76,7 +76,7 @@ public:
     [[nodiscard]] bool open(Starter starter);
 
     auto state() const -> std::optional<libchiaking::play::SessionState>;
-    bool submitLoginPin(std::string_view pin);
+    bool submitLoginPin(libchiaking::AccessCode pin);
     void leave(bool restConsole);
     void setInputSuppressed(bool suppressed);
 
@@ -89,6 +89,7 @@ public:
     auto couchProfileChoices(uint8_t slot) const -> std::vector<CouchProfileChoice>;
 
 private:
+    void askPasscodeAgain(uint8_t slot);
     void run(const libchiaking::platform::StopToken& stop);
     void feed(libchiaking::play::Session& active, const libchiaking::platform::StopToken& stop);
     void sendInput(libchiaking::play::Session& active);

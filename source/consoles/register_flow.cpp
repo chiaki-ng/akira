@@ -45,6 +45,7 @@ std::optional<RegisterFlow::Refusal> RegisterFlow::pinRefused(HostRegisterError 
         case HOST_REGISTER_ERROR_SETTING_PSNACCOUNTID: return Refusal::AccountId;
         case HOST_REGISTER_ERROR_SETTING_PSNONLINEID: return Refusal::OnlineId;
         case HOST_REGISTER_ERROR_UNDEFINED_TARGET: return Refusal::ConsoleType;
+        case HOST_REGISTER_ERROR_INVALID_PIN: return Refusal::Pin;
         default: return Refusal::Failed;
     }
 }

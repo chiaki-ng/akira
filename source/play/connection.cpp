@@ -179,13 +179,12 @@ auto Connection::state() const -> std::optional<play::SessionState>
     return running->state();
 }
 
-bool Connection::submitLoginPin(std::string_view pin)
+bool Connection::submitLoginPin(libchiaking::AccessCode pin)
 {
     const auto running = session();
-    auto code = libchiaking::AccessCode::parse(pin);
-    if (!running || !code)
+    if (!running)
         return false;
-    const auto submitted = running->login_pin().submit(std::move(*code));
+    const auto submitted = running->login_pin().submit(std::move(pin));
     if (!submitted)
         log::error("Login PIN refused: {}", static_cast<int>(submitted.error()));
     return submitted.has_value();
@@ -219,7 +218,7 @@ bool Connection::addPlayer(uint8_t slot, std::optional<int64_t> profileId)
         const accounts::Profile* profile = profileId ? this->accounts.findProfile(*profileId) : nullptr;
         if (!profile)
             return false;
-        account = libchiaking::AccountId::from_base64(profile->accountId);
+        account = profile->account;
         if (!account)
         {
             log::error("Couch: profile {} has an invalid account id", *profileId);
@@ -263,11 +262,34 @@ void Connection::sendSeatPasscode(uint8_t slot, std::string_view passcode)
 {
     const auto seat = libchiaking::controllers::SeatNumber::create(slot);
     const auto running = session();
-    auto code = libchiaking::AccessCode::parse(passcode);
-    if (!seat || !running || !code)
+    if (!seat || !running)
         return;
+    auto code = libchiaking::AccessCode::parse(passcode);
+    if (!code)
+    {
+        askPasscodeAgain(slot);
+        return;
+    }
     seats[slot].phase = SeatPhase::Joining;
-    static_cast<void>(running->seats().enter_passcode(*seat, std::move(*code)));
+    const auto entered = running->seats().enter_passcode(*seat, std::move(*code));
+    if (entered)
+        return;
+    log::warning("Couch: passcode for player {} refused: {}", slot + 1, static_cast<int>(entered.error()));
+    if (entered.error() == play::InputRefusal::invalid)
+    {
+        askPasscodeAgain(slot);
+        return;
+    }
+    seats[slot].phase = SeatPhase::Failed;
+    seats[slot].refusal = play::SeatRefusal::not_sent(*seat, play::EndReason::Cause::invalid_state);
+}
+
+void Connection::askPasscodeAgain(uint8_t slot)
+{
+    post([slot](Connection& self, ConnectionListener& to) {
+        self.seats[slot].phase = SeatPhase::Passcode;
+        to.onSeatPasscodeNeeded(slot, true);
+    });
 }
 
 auto Connection::couchSeat(uint8_t slot) const -> const CouchSeat&
@@ -304,12 +326,12 @@ auto Connection::couchProfileChoices(uint8_t slot) const -> std::vector<CouchPro
     const int64_t activeProfileId = this->accounts.activeProfileId();
     for (const accounts::Profile& profile : this->accounts.profiles())
     {
-        if (profile.id == activeProfileId || profile.accountId.empty())
+        if (profile.id == activeProfileId || !profile.account)
             continue;
         const bool assignedElsewhere = std::ranges::any_of(std::views::iota(uint8_t{1}, seatCount),
             [&](uint8_t other) { return other != slot && seats[other].phase != SeatPhase::Empty && seats[other].profileId == profile.id; });
         if (!assignedElsewhere)
-            choices.push_back({profile.id, profile.label(), profile.accountId, profile.avatarUrl});
+            choices.push_back({profile.id, profile.label(), profile.accountText(), profile.avatarUrl});
     }
     return choices;
 }

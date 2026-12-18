@@ -44,10 +44,9 @@ auto SignInStore::load_home_users() -> libchiaking::Expected<std::vector<SavedHo
     for (const Profile& profile : accounts.profilesSnapshot()) {
         if (!profile.legacy || profile.onlineId.empty())
             continue;
-        const auto account = libchiaking::AccountId::from_base64(profile.accountId);
-        if (!account)
+        if (!profile.account)
             continue;
-        users.push_back(SavedHomeUser{*account, profile.onlineId});
+        users.push_back(SavedHomeUser{*profile.account, profile.onlineId});
     }
     return users;
 }

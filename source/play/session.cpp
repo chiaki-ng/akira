@@ -84,7 +84,7 @@ Session::Session(akira::platform::PlatformFactory& platform, StreamState& stream
 
 Session::~Session()
 {
-    FreeVideo();
+    freeVideo();
 }
 
 
@@ -193,7 +193,7 @@ libchiaking::media::AudioResult Session::submitAudio(const libchiaking::media::A
     m_audio_worker->submit(unit.bytes);
 
     if (m_haptic_manager && m_haptic_manager->isLocked())
-        CleanUpHaptic();
+        cleanUpHaptic();
 
     return {};
 }
@@ -216,9 +216,9 @@ void Session::playAudio(std::span<const std::byte> packet)
     }
 }
 
-bool Session::InitVideo(int video_width, int video_height)
+bool Session::initVideo(int video_width, int video_height)
 {
-    log::info("load InitVideo");
+    log::info("load initVideo");
     app::CrashReport::stage("stream video");
     std::lock_guard lock(m_media_mutex);
     this->quit = false;
@@ -273,7 +273,7 @@ void Session::checkForStall(akira::platform::VideoDecoder& decoder)
     decoder.stalled(episode);
 }
 
-bool Session::FreeVideo()
+bool Session::freeVideo()
 {
     this->quit = true;
     app::CrashReport::stage("stream teardown");
@@ -323,7 +323,7 @@ void Session::HapticCB(std::span<const std::byte> pcm)
     }
 }
 
-void Session::CleanUpHaptic()
+void Session::cleanUpHaptic()
 {
     if (m_haptic_manager)
     {
@@ -346,18 +346,18 @@ void Session::updateActualResolution(int width, int height)
         renderer->updateResolution(width, height);
 }
 
-bool Session::InitAVCodec(bool hevc, bool ps5, int video_width, int video_height)
+bool Session::initAVCodec(bool hevc, bool ps5, int video_width, int video_height)
 {
     std::lock_guard lock(m_media_mutex);
     return m_video->ensureDecoderFor(hevc).initCodec(hevc, ps5, video_width, video_height);
 }
 
-bool Session::InitController()
+bool Session::initController()
 {
     return m_input_manager && m_input_manager->init();
 }
 
-bool Session::FreeController()
+bool Session::freeController()
 {
     if (m_input_manager)
         m_input_manager->cleanup();
@@ -380,7 +380,7 @@ void Session::UpdateSecondaryPads(std::span<libchiaking::controllers::Controller
     }
 }
 
-bool Session::MainLoop()
+bool Session::mainLoop()
 {
     akira::platform::VideoRenderer* renderer = m_video->renderer();
     if (renderer && renderer->isInitialized() && m_video->decoder())

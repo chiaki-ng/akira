@@ -48,6 +48,8 @@ TEST(register_flow_pin_refusals_map_each_error)
     CHECK(flow.pinRefused(akira::consoles::HOST_REGISTER_ERROR_SETTING_PSNONLINEID) == RegisterFlow::Refusal::OnlineId);
     CHECK(flow.pinRefused(akira::consoles::HOST_REGISTER_ERROR_UNDEFINED_TARGET) == RegisterFlow::Refusal::ConsoleType);
     CHECK(flow.pinRefused(akira::consoles::HOST_REGISTER_ERROR_HOLEPUNCH) == RegisterFlow::Refusal::Failed);
+    CHECK(flow.pinRefused(akira::consoles::HOST_REGISTER_ERROR_INVALID_PIN) == RegisterFlow::Refusal::Pin);
+    CHECK(flow.pinRefused(akira::consoles::HOST_REGISTER_ERROR_NO_THREAD) == RegisterFlow::Refusal::Failed);
 }
 
 TEST(register_flow_internet_refuses_a_second_start)

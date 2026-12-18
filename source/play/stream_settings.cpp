@@ -159,7 +159,7 @@ int StreamSettings::maxBitrate(VideoResolution resolution) const
 {
     if (bitrateUnlocked) {
         switch (resolution) {
-            case VideoResolution::P2160: return 120000;
+            case VideoResolution::P2160: return maximumBitrate;
             case VideoResolution::P1440: return 80000;
             case VideoResolution::P1080: return 50000;
             case VideoResolution::P720: return 40000;
@@ -187,12 +187,12 @@ int StreamSettings::minBitrate(VideoResolution resolution) const
             case VideoResolution::P1440: return 5000;
             case VideoResolution::P1080: return 5000;
             case VideoResolution::P720: return 5000;
-            case VideoResolution::P540: return 1000;
-            case VideoResolution::P360: return 1000;
-            default: return 1000;
+            case VideoResolution::P540: return minimumBitrate;
+            case VideoResolution::P360: return minimumBitrate;
+            default: return minimumBitrate;
         }
     }
-    return 1000;
+    return minimumBitrate;
 }
 
 bool StreamSettings::fsrEnabled(StreamProfile profile) const

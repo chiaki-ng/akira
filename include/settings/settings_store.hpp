@@ -42,6 +42,7 @@ private:
     void parseToml();
     void parseLegacy();
     void backup(int64_t version) const;
+    auto previousFile() const -> std::filesystem::path;
     void ensureDirectory() const;
     toml::table snapshot() const;
     bool persist(toml::table snapshot);

@@ -2,7 +2,7 @@
 
 #include <settings/tomlmigrate.hpp>
 
-#include <json-c/json.h>
+#include "util/json_document.hpp"
 
 #include <string>
 
@@ -10,9 +10,10 @@ namespace akira::settings::migrations {
 
 inline toml::array datacenter_rows_from_json(const std::string& json) {
     toml::array rows;
-    json_object* root = json_tokener_parse(json.c_str());
-    if (!root)
+    const std::optional<akira::json::Document> document = akira::json::Document::parse(json);
+    if (!document)
         return rows;
+    json_object* root = document->root();
 
     if (json_object_is_type(root, json_type_array)) {
         auto str_field = [](json_object* obj, const char* key) -> std::string {
@@ -72,7 +73,6 @@ inline toml::array datacenter_rows_from_json(const std::string& json) {
         }
     }
 
-    json_object_put(root);
     return rows;
 }
 

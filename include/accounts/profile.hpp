@@ -2,7 +2,12 @@
 #define AKIRA_PROFILE_HPP
 
 #include <cstdint>
+#include <optional>
 #include <string>
+
+#include <libchiaking/users_types.hpp>
+
+#include "util/base64.hpp"
 
 namespace akira::accounts {
 
@@ -10,7 +15,7 @@ struct Profile {
     int64_t id = 0;
 
     std::string onlineId;
-    std::string accountId;
+    std::optional<libchiaking::AccountId> account;
 
     std::string avatarUrl;
     bool isPlus = false;
@@ -20,14 +25,17 @@ struct Profile {
 
     bool legacy = false;
 
-    bool isRemote() const { return !legacy && !accountId.empty(); }
+    bool isRemote() const { return !legacy && account.has_value(); }
     bool isLegacy() const { return legacy; }
-    bool hasIdentity() const { return !accountId.empty() || !onlineId.empty(); }
+    bool hasIdentity() const { return account.has_value() || !onlineId.empty(); }
+
+    std::string accountText() const {
+        return account ? akira::base64::encode(account->bytes()) : std::string();
+    }
 
     std::string label() const {
         if (!onlineId.empty()) return onlineId;
-        if (!accountId.empty()) return accountId;
-        return "";
+        return accountText();
     }
 };
 

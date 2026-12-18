@@ -366,10 +366,10 @@ void AccountModel::refreshToken()
     if (status.state != AccountDesk::RefreshState::Ready)
         return;
     held.notifier.notify(held.strings.text("akira/settings/refreshing_token"));
-    held.desk.refresh([this, guard = alive](bool) {
+    held.desk.refresh([this, guard = alive](bool refreshed) {
         if (!*guard)
             return;
-        held.notifier.notify(held.strings.text("akira/settings/token_refreshed"));
+        held.notifier.notify(held.strings.text(refreshed ? "akira/settings/token_refreshed" : "akira/settings/token_refresh_failed"));
         reload();
     });
     state.write(&View::refresh, held.desk.refreshState());

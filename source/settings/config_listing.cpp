@@ -19,8 +19,10 @@ auto ConfigListing::read(const std::filesystem::path& file, bool revealed) -> st
 
 auto ConfigListing::masked(std::string_view value) -> std::string
 {
+    if (value.empty())
+        return {};
     if (value.size() <= 5)
-        return std::string(value);
+        return "****";
     return "****" + std::string(value.substr(value.size() - 5));
 }
 

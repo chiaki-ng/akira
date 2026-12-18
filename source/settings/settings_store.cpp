@@ -51,6 +51,13 @@ toml::table& SettingsStore::table(toml::table& config, std::string_view key)
     return *config.insert_or_assign(key, toml::table{}).first->second.as_table();
 }
 
+auto SettingsStore::previousFile() const -> std::filesystem::path
+{
+    std::filesystem::path previous = file;
+    previous += ".previous";
+    return previous;
+}
+
 void SettingsStore::ensureDirectory() const
 {
     mkdir(directory.c_str(), 0755);
@@ -59,6 +66,10 @@ void SettingsStore::ensureDirectory() const
 void SettingsStore::load()
 {
     struct stat buffer;
+    if (stat(file.c_str(), &buffer) != 0 && stat(previousFile().c_str(), &buffer) == 0) {
+        log::warning("Config was not replaced cleanly; restoring the previous one");
+        std::rename(previousFile().c_str(), file.c_str());
+    }
     if (stat(file.c_str(), &buffer) == 0) {
         parseToml();
     } else if (stat(legacyFile.c_str(), &buffer) == 0) {
@@ -410,12 +421,17 @@ bool SettingsStore::persist(toml::table snapshot)
         }
     }
 
-    std::remove(target.c_str());
+    const std::string previous = previousFile().string();
+    std::remove(previous.c_str());
+    const bool kept = std::rename(target.c_str(), previous.c_str()) == 0;
     if (std::rename(tmpPath.c_str(), target.c_str()) != 0) {
         log::error("Failed to move config into place");
         std::remove(tmpPath.c_str());
+        if (kept)
+            std::rename(previous.c_str(), target.c_str());
         return false;
     }
+    std::remove(previous.c_str());
     return true;
 }
 

@@ -130,12 +130,12 @@ public:
     void describeStream(const libchiaking::media::StreamDescription& description);
     libchiaking::media::VideoResult submitVideo(const libchiaking::media::VideoUnit& unit);
     libchiaking::media::AudioResult submitAudio(const libchiaking::media::AudioUnit& unit);
-    bool InitVideo(int video_width, int video_height);
-    bool InitAVCodec(bool hevc, bool ps5, int video_width = 0, int video_height = 0);
-    bool FreeVideo();
-    bool InitController();
-    bool FreeController();
-    bool MainLoop();
+    bool initVideo(int video_width, int video_height);
+    bool initAVCodec(bool hevc, bool ps5, int video_width = 0, int video_height = 0);
+    bool freeVideo();
+    bool initController();
+    bool freeController();
+    bool mainLoop();
     void UpdateControllerState(libchiaking::controllers::ControllerInput& input, std::map<uint32_t, int8_t>* finger_id_touch_id);
 
     void UpdateSecondaryPads(std::span<libchiaking::controllers::ControllerInput> states, uint8_t& count);
@@ -143,7 +143,7 @@ public:
 
     void ApplyPadFeedback(const libchiaking::controllers::ControllerFeedback& feedback);
     void HapticCB(std::span<const std::byte> pcm);
-    void CleanUpHaptic();
+    void cleanUpHaptic();
 
     StreamStats getStreamStats();
     StatsOverlayMode getStatsOverlayMode() const { return m_stats_overlay_mode; }

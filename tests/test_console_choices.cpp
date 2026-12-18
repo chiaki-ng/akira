@@ -1,26 +1,13 @@
 #include "test_util.hpp"
 
-#include "consoles/console_pin.hpp"
 #include "consoles/psn_identity.hpp"
 #include "consoles/takion_pin_choice.hpp"
 
 #include <array>
 #include <cstdint>
 
-using akira::consoles::ConsolePin;
 using akira::consoles::PsnIdentity;
 using akira::consoles::TakionPinChoice;
-
-TEST(console_pin_takes_four_digits_or_nothing)
-{
-    CHECK(ConsolePin::parse("1234").has_value());
-    CHECK(ConsolePin::parse("0000").has_value());
-    CHECK(ConsolePin::parse("").has_value());
-    CHECK(!ConsolePin::parse("123").has_value());
-    CHECK(!ConsolePin::parse("12345").has_value());
-    CHECK(!ConsolePin::parse("12a4").has_value());
-    CHECK_EQ(ConsolePin::parse("0420")->text(), std::string("0420"));
-}
 
 TEST(takion_pin_choice_selects_the_pinned_version)
 {
@@ -54,8 +41,8 @@ TEST(takion_pin_choice_reports_the_configured_fallback)
 
 TEST(psn_identity_names_what_a_console_lacks)
 {
-    CHECK(PsnIdentity("", "player").missingFor(true) == PsnIdentity::Missing::AccountId);
-    CHECK(!PsnIdentity("abc=", "").missingFor(true).has_value());
-    CHECK(PsnIdentity("abc=", "").missingFor(false) == PsnIdentity::Missing::OnlineId);
-    CHECK(!PsnIdentity("", "player").missingFor(false).has_value());
+    CHECK(PsnIdentity(std::nullopt, "player").missingFor(true) == PsnIdentity::Missing::AccountId);
+    CHECK(!PsnIdentity(libchiaking::AccountId{1}, "").missingFor(true).has_value());
+    CHECK(PsnIdentity(libchiaking::AccountId{1}, "").missingFor(false) == PsnIdentity::Missing::OnlineId);
+    CHECK(!PsnIdentity(std::nullopt, "player").missingFor(false).has_value());
 }

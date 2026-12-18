@@ -44,7 +44,9 @@ enum HostRegisterError {
     HOST_REGISTER_ERROR_SETTING_PSNACCOUNTID = 1,
     HOST_REGISTER_ERROR_SETTING_PSNONLINEID = 2,
     HOST_REGISTER_ERROR_UNDEFINED_TARGET = 3,
-    HOST_REGISTER_ERROR_HOLEPUNCH = 4
+    HOST_REGISTER_ERROR_HOLEPUNCH = 4,
+    HOST_REGISTER_ERROR_INVALID_PIN = 5,
+    HOST_REGISTER_ERROR_NO_THREAD = 6
 };
 
 class Host {
@@ -214,7 +216,7 @@ public:
 
     [[nodiscard]] libchiaking::Expected<void, WakeRefusal> wake(network::WireGuardManager& wireGuard);
     libchiaking::consoles::HomeNetwork homeNetwork(network::WireGuardManager& wireGuard) const;
-    [[nodiscard]] HostRegisterError registerHost(int pin, PairingCallback done);
+    [[nodiscard]] HostRegisterError registerHost(libchiaking::consoles::PairingPin pin, PairingCallback done);
     [[nodiscard]] HostRegisterError registerOverInternet(PairingStageCallback stage, PairingCallback done);
     bool canPairOverInternet() const;
     void cancelRegistration();

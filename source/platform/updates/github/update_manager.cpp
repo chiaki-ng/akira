@@ -2,11 +2,14 @@
 #include "log/log.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <format>
+#include <fstream>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -39,7 +42,9 @@ struct ProgressCtx {
 };
 
 size_t writeToFile(char* ptr, size_t size, size_t nmemb, void* stream) {
-    return std::fwrite(ptr, size, nmemb, static_cast<FILE*>(stream));
+    auto& file = *static_cast<std::ofstream*>(stream);
+    file.write(ptr, static_cast<std::streamsize>(size * nmemb));
+    return file ? size * nmemb : 0;
 }
 
 int xferTrampoline(void* p, curl_off_t dltotal, curl_off_t dlnow, curl_off_t, curl_off_t) {
@@ -220,17 +225,18 @@ std::expected<std::string, std::string> UpdateManager::download(const UpdateInfo
     }
 
     std::string tmp = resolveInstallPath() + ".new";
-    FILE* file = std::fopen(tmp.c_str(), "wb");
+    std::ofstream file(tmp, std::ios::binary | std::ios::trunc);
     if (!file) {
         return std::unexpected("Cannot open temp file");
     }
 
-    CurlHandle curl;
-    if (!curl) {
-        std::fclose(file);
+    CurlHandle handle;
+    if (!handle) {
+        file.close();
         std::remove(tmp.c_str());
         return std::unexpected("curl init failed");
     }
+    CURL* curl = handle.get();
 
     ProgressCtx ctx{ &progress, false };
     char errbuf[CURL_ERROR_SIZE];
@@ -238,7 +244,7 @@ std::expected<std::string, std::string> UpdateManager::download(const UpdateInfo
 
     curl_easy_setopt(curl, CURLOPT_URL, info.nroUrl.c_str());
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeToFile);
-    curl_easy_setopt(curl, CURLOPT_WRITEDATA, file);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &file);
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
     curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
     curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, xferTrampoline);
@@ -249,8 +255,10 @@ std::expected<std::string, std::string> UpdateManager::download(const UpdateInfo
     curl_easy_setopt(curl, CURLOPT_USERAGENT, "akira-updater");
 
     CURLcode res = curl_easy_perform(curl);
-    std::fclose(file);
+    file.close();
 
+    if (res == CURLE_OK && !file)
+        res = CURLE_WRITE_ERROR;
     if (res != CURLE_OK) {
         std::remove(tmp.c_str());
         return std::unexpected(ctx.canceled ? "Canceled"
@@ -265,26 +273,21 @@ std::expected<void, std::string> UpdateManager::verify(const std::string& path, 
         return std::unexpected("No checksum to verify against");
     }
 
-    FILE* file = std::fopen(path.c_str(), "rb");
-    if (!file) {
+    std::ifstream file(path, std::ios::binary);
+    std::error_code sizeError;
+    const std::uintmax_t size = std::filesystem::file_size(path, sizeError);
+    if (!file || sizeError) {
         return std::unexpected("Cannot open downloaded file");
     }
-
-    std::fseek(file, 0, SEEK_END);
-    long size = std::ftell(file);
-    std::fseek(file, 0, SEEK_SET);
-    if (expectedSize > 0 && size != expectedSize) {
-        std::fclose(file);
+    if (expectedSize > 0 && size != static_cast<std::uintmax_t>(expectedSize)) {
         return std::unexpected("Size mismatch");
     }
 
     akira::sha256::Ctx state;
     akira::sha256::init(state);
-    unsigned char buffer[65536];
-    size_t n;
-    while ((n = std::fread(buffer, 1, sizeof(buffer), file)) > 0)
-        akira::sha256::update(state, buffer, n);
-    std::fclose(file);
+    std::array<unsigned char, 65536> buffer{};
+    while (file.read(reinterpret_cast<char*>(buffer.data()), static_cast<std::streamsize>(buffer.size())) || file.gcount() > 0)
+        akira::sha256::update(state, buffer.data(), static_cast<size_t>(file.gcount()));
 
     unsigned char digest[32];
     akira::sha256::final(state, digest);
@@ -301,11 +304,8 @@ std::expected<void, std::string> UpdateManager::applyDownloaded(const std::strin
     std::string bak = target + ".bak";
     log::info("Update apply: self='{}' target='{}' temp='{}'", selfPath, target, tempPath);
 
-    bool hadTarget = false;
-    if (FILE* t = std::fopen(target.c_str(), "rb")) {
-        hadTarget = true;
-        std::fclose(t);
-    }
+    std::error_code existsError;
+    const bool hadTarget = std::filesystem::exists(target, existsError);
 
     romfsExit();
 

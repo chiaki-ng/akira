@@ -60,10 +60,16 @@ auto ProfileDesk::entries() const -> std::vector<Entry>
     return listed;
 }
 
+auto ProfileDesk::activeAccountText() const -> std::string
+{
+    const accounts::Profile* active = services.accounts.activeProfile();
+    return active ? active->accountText() : std::string();
+}
+
 auto ProfileDesk::identity(bool revealed) const -> Identity
 {
     return Identity{
-        .accountId = masked(services.accounts.psnAccountId(), revealed),
+        .accountId = masked(activeAccountText(), revealed),
         .onlineId = masked(services.accounts.psnOnlineId(), revealed),
         .legacy = services.accounts.isLegacyProfileActive(),
         .trophies = services.accounts.activeProfileTrophiesEnabled(),
@@ -145,7 +151,7 @@ void ProfileDesk::summary(std::function<void(Summary)> shown)
     shown(*made);
     if (active->legacy)
         return;
-    services.trophies.fetchProfile(false,
+    services.trophies.fetchProfile(
         [this, guard = alive, made, shown](const trophies::TrophyManager::Profile& profile) {
             if (!*guard)
                 return;
@@ -187,33 +193,29 @@ auto ProfileDesk::signInExpired() const -> bool
 
 void ProfileDesk::remove(std::int64_t id)
 {
-    std::string account;
-    services.accounts.readProfile(id, [&account](const accounts::Profile& profile) { account = profile.accountId; });
+    std::optional<libchiaking::AccountId> account;
+    services.accounts.readProfile(id, [&account](const accounts::Profile& profile) { account = profile.account; });
     services.accounts.removeProfile(id);
     services.hosts.forgetProfile(id);
     const bool shared = std::ranges::any_of(services.accounts.profiles(),
-        [&account](const accounts::Profile& profile) { return profile.accountId == account; });
-    if (!account.empty() && !shared)
+        [&account](const accounts::Profile& profile) { return profile.account == account; });
+    if (account && !shared)
         if (accounts::Accounts* psn = services.core.accounts())
-            psn->forget(account);
+            psn->forget(*account);
     services.store.save();
     services.trophies.onActiveProfileChanged();
     if (profileChanged)
         profileChanged();
 }
 
-auto ProfileDesk::validAccountId(const std::string& text) -> bool
-{
-    return libchiaking::AccountId::from_base64(text).has_value();
-}
-
 auto ProfileDesk::setAccountId(const std::string& text) -> bool
 {
     if (!services.accounts.isLegacyProfileActive())
         return false;
-    if (!text.empty() && !validAccountId(text))
+    const auto account = libchiaking::AccountId::from_base64(text);
+    if (!text.empty() && !account)
         return false;
-    services.accounts.setPsnAccountId(text);
+    services.accounts.setPsnAccountId(account);
     services.store.save();
     if (profileChanged)
         profileChanged();
@@ -270,24 +272,28 @@ void ProfileDesk::refresh(std::function<void(bool)> done)
 
 void ProfileDesk::clearPsn()
 {
+    const auto account = services.accounts.psnAccountId();
+    if (!account)
+        return;
     if (accounts::Accounts* psn = services.core.accounts())
-        psn->forget(services.accounts.psnAccountId());
+        psn->forget(*account);
 }
 
 auto ProfileDesk::createLegacy(const std::string& accountId, const std::string& name)
     -> libchiaking::Expected<void, LegacyRefusal>
 {
-    if (!validAccountId(accountId))
+    const auto account = libchiaking::AccountId::from_base64(accountId);
+    if (!account)
         return libchiaking::unexpected(LegacyRefusal::InvalidAccount);
     if (name.empty())
         return libchiaking::unexpected(LegacyRefusal::MissingName);
-    if (services.accounts.profileHolding(accountId, 0))
+    if (services.accounts.profileHolding(*account, 0))
         return libchiaking::unexpected(LegacyRefusal::AccountInUse);
     if (services.accounts.nameTaken(name, 0))
         return libchiaking::unexpected(LegacyRefusal::NameInUse);
     accounts::Profile profile;
     profile.legacy = true;
-    profile.accountId = accountId;
+    profile.account = account;
     profile.onlineId = name;
     services.accounts.setActiveProfileId(services.accounts.addProfile(profile));
     services.accounts.refreshLegacyGate();
@@ -446,7 +452,7 @@ void ProfileDesk::closePairing()
 void ProfileDesk::applyCredentials(const consoles::PairedCredentials& credentials, bool createProfile)
 {
     log::info("[ACCOUNTS] pair push: create={} active={} onlineId={} accountId={} npsso={} refresh={} mobile={}",
-        createProfile, services.accounts.activeProfileId(), !credentials.onlineId.empty(), !credentials.accountId.empty(),
+        createProfile, services.accounts.activeProfileId(), !credentials.onlineId.empty(), credentials.account.has_value(),
         !credentials.npsso.empty(), !credentials.refreshToken.empty(), credentials.hasMobile);
     if (createProfile || !services.accounts.activeProfile())
         services.accounts.setActiveProfileId(services.accounts.addProfile(accounts::Profile{}));
@@ -457,15 +463,15 @@ void ProfileDesk::applyCredentials(const consoles::PairedCredentials& credential
         notifier.notify(services.strings.text("akira/pair/mode_mismatch"));
         return;
     }
-    if (profile && !credentials.accountId.empty() && !profile->accountId.empty() && profile->accountId != credentials.accountId)
+    if (profile && credentials.account && profile->account && profile->account != credentials.account)
     {
         log::warning("[ACCOUNTS] the pair changes the account id on profile {}", profile->id);
         notifier.notify(services.strings.text("akira/pair/account_changed"));
     }
     if (!credentials.onlineId.empty())
         services.accounts.setPsnOnlineId(credentials.onlineId);
-    if (!credentials.accountId.empty())
-        services.accounts.setPsnAccountId(credentials.accountId);
+    if (credentials.account)
+        services.accounts.setPsnAccountId(credentials.account);
     services.accounts.refreshLegacyGate();
     services.store.save();
     accounts::Accounts* psn = services.core.accounts();
@@ -496,7 +502,7 @@ void ProfileDesk::applyCredentials(const consoles::PairedCredentials& credential
 void ProfileDesk::adopt(std::int64_t profileId, const accounts::Accounts::User& user)
 {
     services.accounts.updateProfile(profileId, [&user](accounts::Profile& profile) {
-        profile.accountId = accounts::Accounts::base64Of(user->account_id());
+        profile.account = user->account_id();
         profile.onlineId = user->online_id();
     });
     services.accounts.refreshLegacyGate();

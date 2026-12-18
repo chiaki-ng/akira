@@ -31,7 +31,8 @@ void AccountSettings::read(const toml::table& config)
             if (profile.id <= 0) continue;
 
             profile.onlineId = (*row)["online_id"].value<std::string>().value_or("");
-            profile.accountId = (*row)["account_id"].value<std::string>().value_or("");
+            if (const auto text = (*row)["account_id"].value<std::string>())
+                profile.account = libchiaking::AccountId::from_base64(*text);
             profile.avatarUrl = (*row)["avatar_url"].value<std::string>().value_or("");
             profile.trophiesEnabled = (*row)["trophies_enabled"].value<bool>().value_or(true);
             profile.legacy = (*row)["legacy"].value<bool>().value_or(false);
@@ -58,7 +59,7 @@ void AccountSettings::write(toml::table& config) const
         toml::table row;
         row.insert("profile_id", p.id);
         if (!p.onlineId.empty()) row.insert("online_id", p.onlineId);
-        if (!p.accountId.empty()) row.insert("account_id", p.accountId);
+        if (p.account) row.insert("account_id", p.accountText());
         if (!p.avatarUrl.empty()) row.insert("avatar_url", p.avatarUrl);
         if (!p.trophiesEnabled) row.insert("trophies_enabled", false);
         if (p.legacy) row.insert("legacy", true);
@@ -128,7 +129,7 @@ void AccountSettings::logProfileCensus(const char* stage) const
     log::info("Profile census [{}]: active={} count={}", stage, activeId, entries.size());
     for (const Profile& p : entries) {
         log::info("  profile id={} label='{}' legacy={} account={}",
-            p.id, p.label(), p.legacy, !p.accountId.empty());
+            p.id, p.label(), p.legacy, p.account.has_value());
     }
 }
 
@@ -173,11 +174,11 @@ int64_t AccountSettings::addProfile(const Profile& profile)
     return copy.id;
 }
 
-std::optional<int64_t> AccountSettings::profileHolding(const std::string& accountId, int64_t except) const
+std::optional<int64_t> AccountSettings::profileHolding(libchiaking::AccountId account, int64_t except) const
 {
     std::lock_guard<std::recursive_mutex> lock(mutex);
     const auto found = std::ranges::find_if(entries,
-        [&](const Profile& profile) { return profile.id != except && profile.accountId == accountId; });
+        [&](const Profile& profile) { return profile.id != except && profile.account == account; });
     if (found == entries.end())
         return std::nullopt;
     return found->id;
@@ -224,15 +225,15 @@ void AccountSettings::setPsnOnlineId(const std::string& id)
     ensureActiveProfile()->onlineId = id;
 }
 
-std::string AccountSettings::psnAccountId() const
+std::optional<libchiaking::AccountId> AccountSettings::psnAccountId() const
 {
     const Profile* p = activeProfile();
-    return p ? p->accountId : "";
+    return p ? p->account : std::nullopt;
 }
 
-void AccountSettings::setPsnAccountId(const std::string& id)
+void AccountSettings::setPsnAccountId(std::optional<libchiaking::AccountId> account)
 {
-    ensureActiveProfile()->accountId = id;
+    ensureActiveProfile()->account = account;
 }
 
 }

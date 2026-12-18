@@ -29,7 +29,7 @@ public:
     bool userRequested = false;
     bool paused = false;
     bool renewAfterPause = false;
-    uint64_t readyAtMicroseconds = 0;
+    Cooldown cooldown{Accounts::refreshCooldown, Accounts::failedCooldown};
     uint64_t signInGeneration = 0;
     uint64_t refreshGeneration = 0;
     std::vector<std::pair<uint64_t, RefreshedCallback>> refreshWaiters;
@@ -96,7 +96,7 @@ auto Accounts::activeUser() -> User
     std::string name;
     bool legacy = false;
     settings.readProfile(settings.activeProfileId(), [&](const Profile& profile) {
-        account = libchiaking::AccountId::from_base64(profile.accountId);
+        account = profile.account;
         name = profile.onlineId;
         legacy = profile.legacy;
     });
@@ -145,14 +145,7 @@ auto Accounts::state() -> SessionState
 auto Accounts::refreshStatus() const -> ActionStatus
 {
     platform::Lock lock(shared->mutex);
-    if (shared->refreshing && !shared->refreshWaiters.empty())
-        return ActionStatus{ActionState::Busy, 0};
-    const uint64_t now = clock.now_microseconds();
-    if (now < shared->readyAtMicroseconds) {
-        const auto remaining = (shared->readyAtMicroseconds - now + 999'999) / 1'000'000;
-        return ActionStatus{ActionState::CoolingDown, static_cast<int>(remaining)};
-    }
-    return ActionStatus{};
+    return shared->cooldown.status(shared->refreshing && !shared->refreshWaiters.empty(), clock.now_microseconds());
 }
 
 void Accounts::setStateObserver(StateObserver observer)
@@ -328,21 +321,13 @@ auto Accounts::staySignedIn(const platform::StopToken& stop) -> bool
     return renewed && *renewed == SignInState::signed_in;
 }
 
-void Accounts::forget(std::string_view base64Account)
+void Accounts::forget(libchiaking::AccountId account)
 {
-    const auto account = libchiaking::AccountId::from_base64(base64Account);
-    if (!account)
-        return;
-    if (!chiaki.sign_out(*account))
+    if (!chiaki.sign_out(account))
         log::warning("PSN: the saved sign-in could not be deleted");
     notifyStateChanged();
 }
 
-auto Accounts::base64Of(libchiaking::AccountId account) -> std::string
-{
-    const auto bytes = account.bytes();
-    return akira::base64::encode(bytes);
-}
 
 void Accounts::keepAlive(const platform::StopToken& stop)
 {
@@ -385,8 +370,7 @@ void Accounts::keepAlive(const platform::StopToken& stop)
             platform::Lock lock(shared->mutex);
             shared->refreshing = false;
             if (userRequested)
-                shared->readyAtMicroseconds = clock.now_microseconds() +
-                    static_cast<uint64_t>(std::chrono::microseconds(ok ? refreshCooldown : failedCooldown).count());
+                shared->cooldown.start(ok, clock.now_microseconds());
         }
         notifyStateChanged();
 

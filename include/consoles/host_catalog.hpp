@@ -45,6 +45,7 @@ public:
     Hosts& entries() { return hosts; }
     std::vector<ConsoleFacts> facts() const;
     Host* getOrCreate(const std::string& name);
+    Host* find(const std::string& name);
     Host* findByDuid(const std::string& duid);
     void remove(const std::string& name);
     [[nodiscard]] std::expected<void, RenameRefusal> rename(const std::string& oldName, const std::string& newName);

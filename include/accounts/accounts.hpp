@@ -11,6 +11,7 @@
 
 #include <libchiaking/chiaki_ng.hpp>
 
+#include "accounts/cooldown.hpp"
 #include "accounts/session_state.hpp"
 #include "app/background_work.hpp"
 #include "app/ui_dispatcher.hpp"
@@ -18,17 +19,6 @@
 namespace akira::accounts {
 
 class AccountSettings;
-
-enum class ActionState {
-    Ready,
-    Busy,
-    CoolingDown
-};
-
-struct ActionStatus {
-    ActionState state = ActionState::Ready;
-    int secondsRemaining = 0;
-};
 
 enum class SignInOutcome {
     SignedIn,
@@ -66,9 +56,7 @@ public:
     void cancelSignIn();
     void refreshNow(RefreshedCallback done);
     [[nodiscard]] auto staySignedIn(const libchiaking::platform::StopToken& stop) -> bool;
-    void forget(std::string_view base64Account);
-
-    static auto base64Of(libchiaking::AccountId account) -> std::string;
+    void forget(libchiaking::AccountId account);
 
 private:
     class Shared;

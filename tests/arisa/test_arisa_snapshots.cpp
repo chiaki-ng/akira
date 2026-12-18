@@ -153,7 +153,7 @@ public:
     void tuneVolume(akira::play::Volume chosen) override { volume = chosen; }
     void showDiagnostics(akira::play::DiagnosticsAppearance chosen) override { appearance = chosen; }
     auto diagnostics() -> akira::play::DiagnosticsReport override { return report(false); }
-    void submitLoginPin(akira::consoles::ConsolePin pin) override { pins.push_back(pin.text()); }
+    void submitLoginPin(libchiaking::AccessCode pin) override { pins.push_back(std::string(pin.text())); }
     void cancelLoginPin() override { ++pinCancels; }
 
     static auto sample() -> akira::play::StreamStats

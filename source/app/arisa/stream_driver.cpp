@@ -6,7 +6,6 @@
 #include <arisa/runtime/overlay_behaviour.hpp>
 
 #include <algorithm>
-#include <iterator>
 #include <cstdint>
 #include <format>
 #include <utility>
@@ -43,7 +42,6 @@
 #include "play/ui/login_pin_card.hpp"
 #include "play/ui/pad_picker.hpp"
 #include "play/ui/seat_passcode.hpp"
-#include "play/ui/diagnostics_overlay.hpp"
 #include "play/ui/stream_dock.hpp"
 #include "play/stream_settings.hpp"
 #include "settings/developer_settings.hpp"
@@ -70,6 +68,7 @@ StreamDriver::StreamDriver(Services& services, StreamStage& stage, Window& windo
     , couch(couch)
     , notifier(notifier)
     , ended(std::move(ended))
+    , hud(services, stage)
 {
 }
 
@@ -80,8 +79,8 @@ StreamDriver::~StreamDriver()
     loginPin.reset();
     connectLogFollow.reset();
     confirmLeave.reset();
-    hud.reset();
-    if (videoActive)
+    hud.hide();
+    if (video == Video::shown)
         services.session.get().claimTouches(nullptr);
     if (connection)
         connection->leave(sessionStarted && services.appSettings.sleepOnExit() && host);
@@ -110,7 +109,7 @@ auto StreamDriver::prepareController() -> bool
 {
     if (controllerReady)
         return true;
-    controllerReady = services.session.get().InitController();
+    controllerReady = services.session.get().initController();
     return controllerReady;
 }
 
@@ -252,7 +251,7 @@ void StreamDriver::padChosen(play::ui::Couch::Pick pick, std::optional<play::Pad
     if (pick == play::ui::Couch::Pick::Cancelled)
     {
         log::info("[COUCH] pad choice abandoned before the stream started");
-        services.session.get().FreeController();
+        services.session.get().freeController();
         controllerReady = false;
         return;
     }
@@ -264,7 +263,7 @@ void StreamDriver::padChosen(play::ui::Couch::Pick pick, std::optional<play::Pad
 
 void StreamDriver::padArrived(play::PadId pad)
 {
-    if (!couch.table || !couch.model || !connection || !videoActive)
+    if (!couch.table || !couch.model || !connection || video != Video::shown)
         return;
     if (!couch.table->slotFree())
     {
@@ -351,7 +350,7 @@ void StreamDriver::resumeAfterUi()
         return;
     services.session.get().setVideoPaused(false);
     connection->setInputSuppressed(false);
-    if (videoActive && !dock)
+    if (video == Video::shown && !dock)
         padsOwned.emplace(stage.blockInput());
 }
 
@@ -386,9 +385,9 @@ void StreamDriver::open(consoles::Host& target, libchiaking::play::ConsoleHandov
     {
         log::error("[ARISA] the stream could not start: failure {}", static_cast<int>(opened.error()));
         stopConnectLog();
-        session.FreeController();
+        session.freeController();
         controllerReady = false;
-        session.FreeVideo();
+        session.freeVideo();
         fail(services.strings.format("akira/connection/connect_failed_title", services.strings.text(failureKey(opened.error()))),
             false);
         return;
@@ -399,15 +398,12 @@ void StreamDriver::open(consoles::Host& target, libchiaking::play::ConsoleHandov
     host = &target;
     lastConsole = target.getHostName();
     sessionStarted = false;
-    intentionalDisconnect = false;
     loginPinEntered = false;
     controls = play::StreamControls();
     controls.offerSleep(true);
     session.setStatsOverlayMode(overlayMode(services.stream.diagnostics().level));
     controls.showStats(session.getStatsOverlayMode());
-    statsBoard.show(services.stream.diagnostics());
-    history.reset();
-    lastHistorySample.reset();
+    hud.restart(services.stream.diagnostics());
     if (couch.table && couch.model)
     {
         controls.offerPlayers();
@@ -429,7 +425,7 @@ void StreamDriver::tick()
     if (!connection)
         return;
 
-    if (!videoActive)
+    if (video != Video::shown)
     {
         model.stage(connectingProgress());
         return;
@@ -437,10 +433,11 @@ void StreamDriver::tick()
 
     if (!dock && !prompt && !passcode && !picker)
         followMenu();
-    sampleDiagnostics();
-    followHud();
+    hud.sample();
+    if (const std::optional<play::DiagnosticsAppearance> chosen = hud.follow())
+        showDiagnostics(*chosen);
 
-    if (!services.session.get().MainLoop())
+    if (!services.session.get().mainLoop())
     {
         log::warning("[ARISA] the session main loop stopped");
         connection->leave(false);
@@ -451,8 +448,8 @@ void StreamDriver::tick()
 void StreamDriver::followStage()
 {
     stage.follow();
-    if (window.takeVideoStart())
-        videoStarting = true;
+    if (window.takeVideoStart() && video == Video::off)
+        video = Video::starting;
     if (const std::optional<std::string> refused = stage.takeRefusal())
     {
         log::error("[ARISA] the stream could not take over the display: {}", *refused);
@@ -461,27 +458,24 @@ void StreamDriver::followStage()
         fail(services.strings.format("akira/stream/session_ended", *refused), false);
         return;
     }
-    if (videoStarting && stage.embedded())
-    {
-        videoStarting = false;
+    if (video == Video::starting && stage.embedded())
         enterVideo();
-    }
 }
 
 void StreamDriver::enterVideo()
 {
-    if (videoActive)
+    if (video == Video::shown)
         return;
-    videoActive = true;
+    video = Video::shown;
     stopConnectLog();
     padsOwned.emplace(stage.blockInput());
     services.platform.display().streaming(true);
     model.streaming();
-    hudPlacement.restore(savedHudPosition());
-    services.session.get().claimTouches(&hudPlacement);
+    hud.claimTouches();
     if (play::InputManager* input = services.session.get().getInputManager())
         input->setScreenshotChord(services.appSettings.screenshotChord());
-    showHud();
+    if (!dock)
+        hud.show();
     log::info("[ARISA] video owns the screen; akira presents and the overlay is embedded");
 }
 
@@ -498,12 +492,12 @@ void StreamDriver::openDock(std::optional<play::StreamControls::Control> opening
     play::Session& session = services.session.get();
     connection->setInputSuppressed(true);
     session.setVideoPaused(true);
-    session.CleanUpHaptic();
+    session.cleanUpHaptic();
     if (!padsOwned)
         padsOwned.emplace(stage.blockInput());
     dockInput.emplace(stage.passInput(play::ui::StreamDock::passedButtons, play::ui::StreamDock::passedInput));
-    hideHud();
-    keepHudPosition();
+    hud.hide();
+    hud.keepPosition();
     if (couch.model)
         couch.model->refresh();
     const bool players = couch.model && host;
@@ -538,8 +532,8 @@ void StreamDriver::closeDock()
     const bool wasOpen = dock.has_value();
     dock.reset();
     dockInput.reset();
-    if (wasOpen && videoActive && connection)
-        showHud();
+    if (wasOpen && video == Video::shown && connection)
+        hud.show();
 }
 
 void StreamDriver::resume()
@@ -603,7 +597,6 @@ void StreamDriver::finishLeave(bool rest)
         return;
     log::info("[ARISA] leaving the stream, rest={}", rest);
     const std::string console = host ? host->getHostName() : lastConsole;
-    intentionalDisconnect = true;
     connection->leave(rest);
     stop();
     notifier.notify(services.strings.format(rest ? "akira/stream/going_to_rest" : "akira/stream/disconnected_from", console));
@@ -622,7 +615,6 @@ void StreamDriver::cancel()
     if (!connection)
         return;
     log::info("[ARISA] connection cancelled");
-    intentionalDisconnect = true;
     connection->leave(false);
     stop();
     notifier.notify(services.strings.text("akira/connection/cancelled"));
@@ -632,12 +624,11 @@ void StreamDriver::reconnect()
 {
     if (connection)
         return;
-    const auto& entries = services.hosts.entries();
-    const auto found = entries.find(lastConsole);
-    if (found == entries.end() || !found->second)
+    consoles::Host* const target = services.hosts.find(lastConsole);
+    if (!target)
         return;
     notifier.notify(services.strings.text("akira/stream/reconnecting"));
-    open(*found->second, libchiaking::play::ConsoleHandover::just_left);
+    open(*target, libchiaking::play::ConsoleHandover::just_left);
 }
 
 void StreamDriver::restart()
@@ -645,7 +636,6 @@ void StreamDriver::restart()
     if (!connection || !host)
         return;
     log::info("[ARISA] restarting the stream with new settings");
-    intentionalDisconnect = true;
     connection->leave(false);
     stop();
     reconnect();
@@ -684,7 +674,7 @@ void StreamDriver::showDiagnostics(play::DiagnosticsAppearance appearance)
     const play::StatsOverlayMode mode = overlayMode(appearance.level);
     services.session.get().setStatsOverlayMode(mode);
     controls.showStats(mode);
-    statsBoard.show(appearance);
+    hud.appear(appearance);
     if (services.stream.diagnostics() == appearance)
         return;
     services.stream.setDiagnostics(appearance);
@@ -703,148 +693,19 @@ auto StreamDriver::overlayMode(play::DiagnosticsAppearance::Level level) -> play
     return play::StatsOverlayMode::Full;
 }
 
-auto StreamDriver::savedHudPosition() const -> std::optional<play::TouchClaim::Fraction>
-{
-    const float x = services.stream.statsOverlayX();
-    const float y = services.stream.statsOverlayY();
-    if (x < 0.0f || y < 0.0f)
-        return std::nullopt;
-    return play::TouchClaim::Fraction{ .x = x, .y = y };
-}
-
 auto StreamDriver::diagnostics() -> play::DiagnosticsReport
 {
-    play::Session& session = services.session.get();
-    return play::DiagnosticsReport(play::DiagnosticsReport::Sample{
-                                       .stats = session.getStreamStats(),
-                                       .upscaling = session.upscaling(),
-                                       .decoder = decoder(),
-                                       .context = session.connectionContext(),
-                                   },
-        history);
-}
-
-void StreamDriver::sampleDiagnostics()
-{
-    const Clock::time_point now = Clock::now();
-    if (lastHistorySample && now - *lastHistorySample < historyInterval)
-        return;
-    const double seconds = lastHistorySample
-        ? std::chrono::duration<double>(now - *lastHistorySample).count()
-        : std::chrono::duration<double>(historyInterval).count();
-    lastHistorySample = now;
-    history.record(services.session.get().getStreamStats(), seconds);
-}
-
-void StreamDriver::showHud()
-{
-    const play::DiagnosticsAppearance appearance = services.stream.diagnostics();
-    statsBoard.show(appearance);
-    if (appearance.level == play::DiagnosticsAppearance::Level::Off || hud || dock || !videoActive)
-        return;
-    statsBoard.refresh(diagnostics());
-    statsBoard.place(hudPlacement.origin(), hudPlacement.scale());
-    nextStatsSample = Clock::now() + statsInterval;
-    hud.emplace(stage.overlays().show(composition::OverlayLayer::hud,
-        play::ui::DiagnosticsOverlay(statsBoard, hudPlacement, services.strings),
-        runtime::OverlayBehaviour{
-            .input = composition::OverlayInput::passthrough,
-            .alignment = composition::Alignment::top_leading,
-            .transition = ::arisa::motion::Transition::opacity(),
-        }));
-    hudPlacement.show(true);
-    log::info("[ARISA] stats HUD shown");
-}
-
-void StreamDriver::hideHud()
-{
-    if (!hud)
-        return;
-    hud.reset();
-    hudPlacement.show(false);
-}
-
-void StreamDriver::followHud()
-{
-    if (!hud)
-        return;
-    const Clock::time_point now = Clock::now();
-    if (now >= nextStatsSample)
-    {
-        statsBoard.refresh(diagnostics());
-        nextStatsSample = now + statsInterval;
-    }
-    if (const std::uint64_t revision = hudPlacement.revision(); revision != hudRevision)
-    {
-        hudRevision = revision;
-        statsBoard.place(hudPlacement.origin(), hudPlacement.scale());
-    }
-    if (const std::optional<play::StatsHudPlacement::Tap> tap = hudPlacement.takeTapped())
-        showDiagnostics(tapped(services.stream.diagnostics(), *tap));
-    adoptHudPosition();
-}
-
-auto StreamDriver::tapped(play::DiagnosticsAppearance appearance, play::StatsHudPlacement::Tap tap)
-    -> play::DiagnosticsAppearance
-{
-    using Level = play::DiagnosticsAppearance::Level;
-    using Layout = play::DiagnosticsAppearance::Layout;
-    switch (tap)
-    {
-        case play::StatsHudPlacement::Tap::Compact: appearance.level = Level::Compact; break;
-        case play::StatsHudPlacement::Tap::Standard: appearance.level = Level::Standard; break;
-        case play::StatsHudPlacement::Tap::Full: appearance.level = Level::Full; break;
-        case play::StatsHudPlacement::Tap::Layout:
-            if (appearance.level != Level::Compact)
-                appearance.layout = appearance.layout == Layout::Sheet ? Layout::Floating : Layout::Sheet;
-            break;
-        case play::StatsHudPlacement::Tap::Glass:
-        {
-            const auto& glasses = play::DiagnosticsAppearance::glasses;
-            const auto at = std::ranges::find(glasses, appearance.glass);
-            appearance.glass = at == glasses.end() || std::next(at) == glasses.end() ? glasses.front() : *std::next(at);
-            break;
-        }
-    }
-    return appearance;
-}
-
-void StreamDriver::adoptHudPosition()
-{
-    if (const std::optional<play::TouchClaim::Fraction> settled = hudPlacement.takeSettled())
-    {
-        services.stream.setStatsOverlayPosition(settled->x, settled->y);
-        hudPositionUnsaved = true;
-    }
-}
-
-void StreamDriver::keepHudPosition()
-{
-    adoptHudPosition();
-    if (!hudPositionUnsaved)
-        return;
-    hudPositionUnsaved = false;
-    services.store.save();
-    log::info("[ARISA] stats HUD position saved");
-}
-
-auto StreamDriver::decoder() -> std::string
-{
-    play::Session& session = services.session.get();
-    if (!session.getStreamStats().is_hardware_decoder)
-        return "SW";
-    return std::string(session.video().decoderStat());
+    return hud.report();
 }
 
 void StreamDriver::focusChanged(bool focused)
 {
     if (!focused || !connection)
         return;
-    if (!play::StreamRecovery::watchesFocus(intentionalDisconnect, services.networkSettings.autoReconnect(),
-            sessionStarted))
+    if (!play::StreamRecovery::watchesFocus(services.networkSettings.autoReconnect(), sessionStarted))
         return;
     const bool alive = play::StreamRecovery::sessionAlive(connection->state());
-    if (!play::StreamRecovery::lost(videoActive, alive))
+    if (!play::StreamRecovery::lost(video == Video::shown, alive))
         return;
     log::info("[ARISA] the stream died while the app was in the background");
     connection->leave(false);
@@ -867,24 +728,23 @@ void StreamDriver::stop()
         couch.model->reset();
     if (couch.table)
         couch.table->detach();
-    hideHud();
-    keepHudPosition();
-    if (videoActive)
+    hud.hide();
+    hud.keepPosition();
+    if (video == Video::shown)
         services.session.get().claimTouches(nullptr);
     padsOwned.reset();
     stage.close();
-    videoStarting = false;
-    if (videoActive)
+    if (video == Video::shown)
         services.platform.display().streaming(false);
-    videoActive = false;
+    video = Video::off;
     sessionStarted = false;
     services.streamState.setActive(false);
     connection.reset();
     backgroundPause.reset();
     play::Session& session = services.session.get();
-    session.FreeController();
+    session.freeController();
     controllerReady = false;
-    session.FreeVideo();
+    session.freeVideo();
     host = nullptr;
     menuHold = play::MenuHold();
     model.home();
@@ -936,7 +796,7 @@ void StreamDriver::onEnded(const libchiaking::play::Outcome& outcome)
         return;
     const play::SessionEnding ending(outcome, play::SessionEnding::Situation{
         .loginPinEntered = loginPinEntered,
-        .duringConnect = !videoActive,
+        .duringConnect = video != Video::shown,
         .consoleAwake = host && host->isAwake(),
         .primaryPs4 = host && host->facts().primaryPs4,
     });
@@ -988,7 +848,7 @@ void StreamDriver::onLoginPinNeeded(bool previousWasWrong)
     switch (play::StreamRecovery::loginPin(previousWasWrong, saved, true))
     {
         case play::StreamRecovery::LoginPinStep::SubmitSaved:
-            if (connection->submitLoginPin(saved))
+            if (auto code = libchiaking::AccessCode::parse(saved); code && connection->submitLoginPin(std::move(*code)))
             {
                 notifier.notify(services.strings.text("akira/stream/auto_login_pin"));
                 return;
@@ -1008,17 +868,17 @@ void StreamDriver::askLoginPin(bool retry)
     log::info("[ARISA] asking for the login PIN, retry={}", retry);
 }
 
-void StreamDriver::submitLoginPin(consoles::ConsolePin pin)
+void StreamDriver::submitLoginPin(libchiaking::AccessCode pin)
 {
     loginPin.reset();
     if (!connection)
         return;
-    if (!connection->submitLoginPin(pin.text()))
+    if (!connection->submitLoginPin(pin.clone()))
         log::warning("[ARISA] the login PIN could not be sent");
     loginPinEntered = true;
     if (host && !consoles::ConsoleActions(services.hosts, services.store, services.accounts, services.developer,
                      services.wireGuard, services.core)
-                     .setConsolePin(*host, pin.text()))
+                     .setConsolePin(*host, std::string(pin.text())))
         log::warning("[ARISA] the login PIN for {} was not saved", host->getHostName());
 }
 
@@ -1040,7 +900,7 @@ void StreamDriver::followConnectLog(const consoles::Host& target)
         for (const accounts::Profile& profile : services.accounts.profiles())
         {
             connectLog->mask(profile.onlineId, services.appSettings.maskAccountName(profile.onlineId));
-            connectLog->mask(profile.accountId, services.appSettings.maskAccountName(profile.accountId));
+            connectLog->mask(profile.accountText(), services.appSettings.maskAccountName(profile.accountText()));
         }
     }
     connectLogFollow.emplace(log::Log::process().subscribe([tail = &*connectLog](const log::Entry& entry) {

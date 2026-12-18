@@ -1,9 +1,9 @@
 #include "log/log_files.hpp"
 
 #include <algorithm>
-#include <cstdio>
+#include <ranges>
 #include <ctime>
-#include <dirent.h>
+#include <filesystem>
 #include <format>
 #include <sys/stat.h>
 #include <utility>
@@ -17,30 +17,29 @@ void LogFiles::pruneOldLogs()
 {
     static constexpr size_t KEEP = 40;
 
-    DIR* dir = opendir(directory);
-    if (!dir)
+    std::error_code failed;
+    std::filesystem::directory_iterator listing(directory, failed);
+    if (failed)
         return;
 
-    std::vector<std::pair<time_t, std::string>> logFiles;
-    struct dirent* entry;
-    while ((entry = readdir(dir)) != nullptr) {
-        std::string name = entry->d_name;
-        if (name.size() <= 4 || name.substr(name.size() - 4) != ".log")
+    std::vector<std::pair<std::filesystem::file_time_type, std::filesystem::path>> logFiles;
+    for (const auto& entry : listing) {
+        if (entry.path().extension() != ".log" || entry.path().stem().empty())
             continue;
-        std::string path = std::string(directory) + "/" + name;
-        struct stat st;
-        time_t mtime = (stat(path.c_str(), &st) == 0) ? st.st_mtime : 0;
-        logFiles.emplace_back(mtime, std::move(path));
+        std::error_code unread;
+        const auto written = entry.last_write_time(unread);
+        logFiles.emplace_back(unread ? std::filesystem::file_time_type::min() : written, entry.path());
     }
-    closedir(dir);
 
     if (logFiles.size() < KEEP)
         return;
 
-    std::sort(logFiles.begin(), logFiles.end());
-    size_t toDelete = logFiles.size() - (KEEP - 1);
-    for (size_t i = 0; i < toDelete; i++)
-        remove(logFiles[i].second.c_str());
+    std::ranges::sort(logFiles);
+    const size_t toDelete = logFiles.size() - (KEEP - 1);
+    for (const auto& [written, path] : logFiles | std::views::take(toDelete)) {
+        std::error_code kept;
+        std::filesystem::remove(path, kept);
+    }
 }
 
 std::string LogFiles::appLogPath()

@@ -19,6 +19,7 @@
 #include "consoles/ui/console_starter.hpp"
 #include "consoles/ui/console_shelf.hpp"
 #include "consoles/ui/recent_shelf.hpp"
+#include "consoles/ui/recent_titles.hpp"
 
 namespace akira::app {
 class Notifier;
@@ -67,21 +68,8 @@ public:
     void launchTitle(const std::string& catalogName, const std::string& titleId) override;
 
 private:
-    using Clock = std::chrono::steady_clock;
-    using Installed = std::vector<libchiaking::consoles::InstalledTitle>;
 
-    static constexpr std::chrono::minutes recentFreshFor{ 10 };
-    static constexpr std::size_t galleryLimit = 8;
 
-    void refreshRecent();
-    void showRecent(const std::string& catalogName, Installed titles);
-    void loadBanner(const std::string& catalogName);
-    void loadArt(const std::string& catalogName, const RecentPlay::Title& chosen, const accounts::Accounts::User& user,
-        bool latest);
-    void titleStarted(const std::string& catalogName, const std::string& name,
-        libchiaking::Expected<libchiaking::consoles::StartState, libchiaking::consoles::StartFailure> started);
-    auto recentHost() const -> std::optional<std::string>;
-    static auto played(const Installed& titles) -> std::vector<RecentPlay::Title>;
     auto host(const std::string& catalogName) const -> Host*;
     auto actions() const -> ConsoleActions;
     auto list() const -> ConsoleList;
@@ -111,10 +99,7 @@ private:
     app::Notifier& notifier;
     ConsoleStarter& starter;
     SetUp setUp;
-    Installed installed;
-    std::string recentFor;
-    std::optional<Clock::time_point> recentUntil;
-    libchiaking::platform::StopSource recentStop;
+    RecentTitles titles;
     std::shared_ptr<bool> alive = std::make_shared<bool>(true);
 };
 

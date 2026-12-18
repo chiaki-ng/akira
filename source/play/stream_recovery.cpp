@@ -9,9 +9,9 @@ StreamRecovery::LoginPinStep StreamRecovery::loginPin(bool previousWrong, const 
     return LoginPinStep::Ask;
 }
 
-bool StreamRecovery::watchesFocus(bool intentionalDisconnect, bool autoReconnect, bool sessionStarted)
+bool StreamRecovery::watchesFocus(bool autoReconnect, bool sessionStarted)
 {
-    return !intentionalDisconnect && autoReconnect && sessionStarted;
+    return autoReconnect && sessionStarted;
 }
 
 bool StreamRecovery::sessionAlive(std::optional<libchiaking::play::SessionState> state)

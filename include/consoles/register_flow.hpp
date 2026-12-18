@@ -11,7 +11,7 @@ class RegisterFlow {
 public:
     enum class Stage { Account, Console, Connect, Finish };
     enum class Notice { Success, Canceled, WrongPin, UnknownAccount, Failed };
-    enum class Refusal { AccountId, OnlineId, ConsoleType, Failed };
+    enum class Refusal { AccountId, OnlineId, ConsoleType, Pin, Failed };
     enum class InternetEnd { Success, Quiet, FallBackToPin };
 
     static Stage stage(int index);

@@ -45,7 +45,7 @@ public:
     void setActiveProfileTrophiesEnabled(bool enabled);
     int64_t addProfile(const Profile& profile);
     void removeProfile(int64_t id);
-    std::optional<int64_t> profileHolding(const std::string& accountId, int64_t except) const;
+    std::optional<int64_t> profileHolding(libchiaking::AccountId account, int64_t except) const;
     bool nameTaken(const std::string& name, int64_t except) const;
 
     /*
@@ -64,8 +64,8 @@ public:
 
     std::string psnOnlineId() const;
     void setPsnOnlineId(const std::string& id);
-    std::string psnAccountId() const;
-    void setPsnAccountId(const std::string& id);
+    std::optional<libchiaking::AccountId> psnAccountId() const;
+    void setPsnAccountId(std::optional<libchiaking::AccountId> account);
 
     SignInStore& signIns() { return signInStore; }
 

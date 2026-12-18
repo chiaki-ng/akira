@@ -4,15 +4,15 @@
 
 namespace akira::consoles {
 
-PsnIdentity::PsnIdentity(std::string accountId, std::string onlineId)
-    : accountId(std::move(accountId))
+PsnIdentity::PsnIdentity(std::optional<libchiaking::AccountId> account, std::string onlineId)
+    : account(account)
     , onlineId(std::move(onlineId))
 {
 }
 
 std::optional<PsnIdentity::Missing> PsnIdentity::missingFor(bool needsAccountId) const
 {
-    if (needsAccountId && accountId.empty())
+    if (needsAccountId && !account)
         return Missing::AccountId;
     if (!needsAccountId && onlineId.empty())
         return Missing::OnlineId;

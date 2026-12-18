@@ -40,6 +40,14 @@ bool WireGuardManager::configExists() const {
     return file.good();
 }
 
+std::optional<uint16_t> WireGuardManager::uint16Of(std::string_view text) {
+    uint16_t value = 0;
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+    if (error != std::errc{} || end != text.data() + text.size())
+        return std::nullopt;
+    return value;
+}
+
 std::string WireGuardManager::parseValue(const std::string& line) {
     size_t pos = line.find('=');
     if (pos == std::string::npos)
@@ -125,9 +133,15 @@ bool WireGuardManager::parseConfigFile(const std::string& path, WgConfig& cfg) {
             size_t colonPos = ep.rfind(':');
             if (colonPos != std::string::npos) {
                 endpoint = ep.substr(0, colonPos);
-                std::string portStr = ep.substr(colonPos + 1);
+                const std::string portStr = ep.substr(colonPos + 1);
                 log::info("WG: parsing port: {}", portStr);
-                port = static_cast<uint16_t>(std::stoi(portStr));
+                const std::optional<uint16_t> parsed = uint16Of(portStr);
+                if (!parsed || *parsed == 0) {
+                    lastError = akira::text::format("Invalid Endpoint port: {}", portStr);
+                    log::error("WG: {}", lastError);
+                    return false;
+                }
+                port = *parsed;
             } else {
                 endpoint = ep;
             }
@@ -148,7 +162,13 @@ bool WireGuardManager::parseConfigFile(const std::string& path, WgConfig& cfg) {
         } else if (line.find("PersistentKeepalive") != std::string::npos) {
             std::string kaStr = parseValue(line);
             log::info("WG: found PersistentKeepalive: {}", kaStr);
-            keepalive = static_cast<uint16_t>(std::stoi(kaStr));
+            const std::optional<uint16_t> parsed = uint16Of(kaStr);
+            if (!parsed) {
+                lastError = akira::text::format("Invalid PersistentKeepalive: {}", kaStr);
+                log::error("WG: {}", lastError);
+                return false;
+            }
+            keepalive = *parsed;
         }
     }
 
@@ -259,38 +279,33 @@ bool WireGuardManager::connect() {
     std::shared_ptr<TunnelStack> opened;
 
     log::info("WG: calling wg_init");
-    WgTunnel* const handshaking = wg_init(&config);
+    auto handshaking = WireGuardTunnel::open(config);
     if (!handshaking) {
         failure = "Failed to initialize tunnel";
         log::error("WG: wg_init failed");
     } else {
         log::info("WG: wg_init succeeded, calling wg_connect");
-        int err = wg_connect(handshaking);
-        if (err != WG_OK) {
-            failure = akira::text::format("Handshake failed: {}", err);
-            log::error("WG: wg_connect failed: {}", err);
+        if (const auto linked = handshaking->connect(); !linked) {
+            failure = akira::text::format("Handshake failed: {}", linked.error());
+            log::error("WG: wg_connect failed: {}", linked.error());
         } else {
             log::info("WG: wg_connect succeeded, calling wg_start");
-            err = wg_start(handshaking);
-            if (err != WG_OK) {
-                failure = akira::text::format("Failed to start tunnel: {}", err);
-                log::error("WG: wg_start failed: {}", err);
+            if (const auto running = handshaking->start(); !running) {
+                failure = akira::text::format("Failed to start tunnel: {}", running.error());
+                log::error("WG: wg_start failed: {}", running.error());
             } else {
                 std::array<uint8_t, 4> tunnelBytes{};
                 std::memcpy(tunnelBytes.data(), &config.tunnel_ip, tunnelBytes.size());
-                auto started = TunnelStack::start(*handshaking,
+                auto started = TunnelStack::start(handshaking->handle(),
                     libchiaking::platform::IpAddress::ipv4(tunnelBytes), core.threading(), core.clock());
                 if (!started) {
                     failure = "Failed to start the tunnel's network stack";
                     log::error("WG: tunnel stack failed: {}", static_cast<int>(started.error()));
-                    wg_stop(handshaking);
                 } else {
                     opened = std::move(started).value();
                 }
             }
         }
-        if (!opened)
-            wg_close(handshaking);
     }
 
     std::lock_guard<std::mutex> lock(mutex);
@@ -299,7 +314,7 @@ bool WireGuardManager::connect() {
         lastError = std::move(failure);
         return false;
     }
-    tunnel = handshaking;
+    tunnel = std::move(handshaking);
     stack = std::move(opened);
     log::info("WG: connected and started successfully");
     connected = true;
@@ -314,11 +329,7 @@ void WireGuardManager::disconnect() {
         stack->stop();
         stack.reset();
     }
-    if (tunnel) {
-        wg_stop(tunnel);
-        wg_close(tunnel);
-        tunnel = nullptr;
-    }
+    tunnel.reset();
     connected = false;
 }
 

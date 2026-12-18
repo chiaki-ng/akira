@@ -27,8 +27,8 @@ public:
         friend bool operator==(const Line&, const Line&) = default;
     };
 
-    static constexpr std::array<std::string_view, 8> sensitiveKeys{ "account_id", "online_id", "access_token",
-        "refresh_token", "npsso", "duid", "rp_key", "rp_regist_key" };
+    static constexpr std::array<std::string_view, 11> sensitiveKeys{ "account_id", "online_id", "access_token",
+        "refresh_token", "app_token", "remote_play_token", "npsso", "duid", "rp_key", "rp_regist_key", "console_pin" };
 
     static auto read(const std::filesystem::path& file, bool revealed) -> std::optional<std::vector<Line>>;
     static auto parse(std::string_view raw) -> Line;

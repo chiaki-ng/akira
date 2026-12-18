@@ -60,7 +60,6 @@ ARISA_TEST_MODELS   = $(CURDIR)/source/log/log.cpp \
                       $(CURDIR)/source/app/strings.cpp \
                       $(CURDIR)/source/consoles/console_entry.cpp \
                       $(CURDIR)/source/consoles/console_list.cpp \
-                      $(CURDIR)/source/consoles/console_pin.cpp \
                       $(CURDIR)/source/consoles/debug_consoles.cpp \
                       $(CURDIR)/source/play/connect_flow.cpp \
                       $(CURDIR)/source/play/connect_failure.cpp \
@@ -193,9 +192,9 @@ TEST_SRC     := $(wildcard $(CURDIR)/tests/*.cpp) \
                 $(CURDIR)/source/consoles/console_address.cpp \
                 $(CURDIR)/source/consoles/console_entry.cpp \
                 $(CURDIR)/source/consoles/console_list.cpp \
-                $(CURDIR)/source/consoles/console_pin.cpp \
                 $(CURDIR)/source/consoles/takion_pin_choice.cpp \
                 $(CURDIR)/source/consoles/psn_identity.cpp \
+                $(CURDIR)/source/accounts/cooldown.cpp \
                 $(CURDIR)/source/consoles/register_flow.cpp \
                 $(CURDIR)/source/consoles/discovery_gate.cpp \
                 $(CURDIR)/source/consoles/remote_lookup.cpp \

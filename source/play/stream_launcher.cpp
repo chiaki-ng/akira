@@ -71,9 +71,9 @@ auto StreamLauncher::open(consoles::Host& host, std::weak_ptr<ConnectionListener
 
     applyPadProfile();
 
-    if (!session.InitAVCodec(picture.hevc, host.isPS5(), picture.width, picture.height))
+    if (!session.initAVCodec(picture.hevc, host.isPS5(), picture.width, picture.height))
         return std::unexpected(Failure::Codec);
-    if (!session.InitVideo(picture.width, picture.height))
+    if (!session.initVideo(picture.width, picture.height))
         return std::unexpected(Failure::Video);
 
     session.setConnectionContext(context);

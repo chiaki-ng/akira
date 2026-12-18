@@ -3,7 +3,10 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
+
+#include <libchiaking/users_types.hpp>
 
 #include <libchiaking/platform/platform.hpp>
 
@@ -25,7 +28,7 @@ enum class ListenerEvent {
 
 struct PairedCredentials {
     std::string duid;
-    std::string accountId;
+    std::optional<libchiaking::AccountId> account;
     std::string onlineId;
     std::string accessToken;
     std::string refreshToken;

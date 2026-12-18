@@ -1,8 +1,10 @@
+#include "network/nifm_session.hpp"
 #include "consoles/pair_listener.hpp"
 
 #include "play/chiaki_core.hpp"
 #include "consoles/pair_crypto.hpp"
 #include "network/net_wrappers.hpp"
+#include "util/json_document.hpp"
 
 #include <array>
 #include <chrono>
@@ -73,12 +75,13 @@ bool jsonBool(json_object* obj, const char* key) {
 
 bool parsePayload(const std::vector<uint8_t>& plaintext, PairedCredentials& out) {
     std::string text(plaintext.begin(), plaintext.end());
-    json_object* root = json_tokener_parse(text.c_str());
-    if (!root)
+    const std::optional<json::Document> document = json::Document::parse(text);
+    if (!document)
         return false;
+    json_object* root = document->root();
 
     out.duid = jsonStr(root, "duid");
-    out.accountId = jsonStr(root, "account_id");
+    out.account = libchiaking::AccountId::from_base64(jsonStr(root, "account_id"));
     out.onlineId = jsonStr(root, "online_id");
     out.accessToken = jsonStr(root, "access_token");
     out.refreshToken = jsonStr(root, "refresh_token");
@@ -91,8 +94,6 @@ bool parsePayload(const std::vector<uint8_t>& plaintext, PairedCredentials& out)
     out.mobileRefreshToken = jsonStr(root, "psn_mobile_sso_refresh_token");
     out.mobileExpiresAt = jsonInt(root, "psn_mobile_sso_expires_at");
     out.hasMobile = !out.mobileAccessToken.empty();
-
-    json_object_put(root);
 
     return !out.accessToken.empty() || !out.duid.empty();
 }
@@ -120,12 +121,11 @@ std::string PairListener::generateCode() {
 std::string PairListener::localIpv4() {
     uint32_t addr = 0;
     uint32_t mask = 0;
-    Result rc = nifmInitialize(NifmServiceType_User);
-    if (R_SUCCEEDED(rc)) {
+    {
+        const auto nifm = network::NifmSession::open();
+        if (!nifm)
+            return "";
         nifmGetCurrentIpConfigInfo(&addr, &mask, nullptr, nullptr, nullptr);
-        nifmExit();
-    } else {
-        return "";
     }
     if (addr == 0)
         return "";

@@ -9,7 +9,7 @@
 #include <arisa/composition/state_key.hpp>
 
 #include "app/strings.hpp"
-#include "consoles/console_pin.hpp"
+#include <libchiaking/play_types.hpp>
 #include "play/ui/stream_commands.hpp"
 
 namespace akira::play::ui {
@@ -27,7 +27,7 @@ public:
 
     auto body(::arisa::composition::Context& context) const -> ::arisa::composition::Element override;
 
-    static auto pin(const std::string& typed) -> std::optional<consoles::ConsolePin>;
+    static auto pin(const std::string& typed) -> std::optional<libchiaking::AccessCode>;
 
 private:
     bool retry;

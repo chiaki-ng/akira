@@ -1,3 +1,4 @@
+#include "network/nifm_session.hpp"
 #include "consoles/pair_advertiser.hpp"
 
 #include "network/net_wrappers.hpp"
@@ -25,10 +26,8 @@ const char kLocal[] = "local";
 uint32_t localAddr() {
     uint32_t addr = 0;
     uint32_t mask = 0;
-    if (R_SUCCEEDED(nifmInitialize(NifmServiceType_User))) {
+    if (const auto nifm = akira::network::NifmSession::open())
         nifmGetCurrentIpConfigInfo(&addr, &mask, nullptr, nullptr, nullptr);
-        nifmExit();
-    }
     return addr;
 }
 

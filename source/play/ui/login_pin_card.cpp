@@ -34,11 +34,9 @@ LoginPinCard::LoginPinCard(bool retry, StreamCommands& commands, const app::Stri
 {
 }
 
-auto LoginPinCard::pin(const std::string& typed) -> std::optional<consoles::ConsolePin>
+auto LoginPinCard::pin(const std::string& typed) -> std::optional<libchiaking::AccessCode>
 {
-    if (typed.size() != consoles::ConsolePin::length)
-        return std::nullopt;
-    return consoles::ConsolePin::parse(typed);
+    return libchiaking::AccessCode::parse(typed);
 }
 
 auto LoginPinCard::body(composition::Context& context) const -> composition::Element
@@ -46,7 +44,7 @@ auto LoginPinCard::body(composition::Context& context) const -> composition::Ele
     const auto typed = context.state(entered);
     StreamCommands* held = commands;
     auto submit = [held, typed](const std::string& code) {
-        std::optional<consoles::ConsolePin> chosen = pin(code);
+        std::optional<libchiaking::AccessCode> chosen = pin(code);
         if (!chosen)
             return;
         typed.set(std::string());
@@ -65,7 +63,7 @@ auto LoginPinCard::body(composition::Context& context) const -> composition::Ele
                        .font(theme::Font::title2)
                        .font_weight(theme::Font::Weight::semibold)
                        .id(composition::ElementKey{ "login-pin.title" }));
-    rows.push_back(structure::PinField(consoles::ConsolePin::length,
+    rows.push_back(structure::PinField(libchiaking::AccessCode::digits,
         composition::Binding<std::string>([typed] { return typed.get(); }, [typed](std::string value) { typed.set(std::move(value)); }),
         structure::PinField::Options{ .secure = true, .complete = submit })
                        .id(composition::ElementKey{ "login-pin.field" }));

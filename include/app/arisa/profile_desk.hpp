@@ -64,9 +64,9 @@ private:
     static auto kindOf(const accounts::Profile& profile) -> Kind;
     static auto failureKey(libchiaking::users::SignInErrorKind kind) -> std::string;
     static auto pairStep(consoles::ListenerEvent event) -> PairStep;
-    static auto validAccountId(const std::string& text) -> bool;
     static auto tail(std::string_view text) -> std::string;
     auto masked(const std::string& name, bool revealed) const -> std::string;
+    auto activeAccountText() const -> std::string;
     auto secret(const accounts::Accounts::User& user, CredentialKind kind, bool revealed) const -> std::optional<std::string>;
     static auto expiry(const std::vector<libchiaking::users::HeldCredential>& held, CredentialKind kind) -> Credential;
     void listen();

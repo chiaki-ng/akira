@@ -151,10 +151,9 @@ bool Host::hasRpKey() const
         return true;
     if (!console)
         return false;
-    const auto account = libchiaking::AccountId::from_base64(profile->accountId);
-    if (!account)
+    if (!profile->account)
         return false;
-    return std::ranges::contains(console->paired_accounts(), *account);
+    return std::ranges::contains(console->paired_accounts(), *profile->account);
 }
 
 std::string Host::getStateString() const
@@ -229,7 +228,7 @@ libchiaking::consoles::HomeNetwork Host::homeNetwork(network::WireGuardManager& 
     return wireGuard.homeNetwork(getHostAddr());
 }
 
-HostRegisterError Host::registerHost(int pin, PairingCallback done)
+HostRegisterError Host::registerHost(libchiaking::consoles::PairingPin pin, PairingCallback done)
 {
     namespace consoles = libchiaking::consoles;
     namespace platform = libchiaking::platform;
@@ -254,13 +253,6 @@ HostRegisterError Host::registerHost(int pin, PairingCallback done)
         return HOST_REGISTER_ERROR_UNDEFINED_TARGET;
     }
 
-    auto parsedPin = consoles::PairingPin::create(static_cast<uint32_t>(pin));
-    if (!parsedPin)
-    {
-        log::error("Registration PIN for {} is out of range", hostName);
-        return HOST_REGISTER_ERROR_UNDEFINED_TARGET;
-    }
-
     std::optional<consoles::Host> address;
     if (!console)
     {
@@ -280,7 +272,7 @@ HostRegisterError Host::registerHost(int pin, PairingCallback done)
         appSettings.maskAccountName(user->online_id()));
 
     auto work = [this, user, found = console, address = std::move(address), firmware = *known,
-                 pinHolder = std::make_shared<consoles::PairingPin>(std::move(*parsedPin)), generation,
+                 pinHolder = std::make_shared<consoles::PairingPin>(std::move(pin)), generation,
                  name = hostName, done](platform::StopToken stop) {
         auto& known = core.chiaki().consoles();
         auto paired = found
@@ -313,7 +305,7 @@ HostRegisterError Host::registerHost(int pin, PairingCallback done)
     if (!started)
     {
         log::error("Registration thread could not start");
-        return HOST_REGISTER_ERROR_UNDEFINED_TARGET;
+        return HOST_REGISTER_ERROR_NO_THREAD;
     }
     pairingThread = std::move(started).value();
     return HOST_REGISTER_OK;
@@ -326,7 +318,7 @@ bool Host::canPairOverInternet() const
     auto* accounts = core.accounts();
     if (!accounts || accounts->state() != accounts::SessionState::Valid)
         return false;
-    return !accountSettings.psnAccountId().empty();
+    return accountSettings.psnAccountId().has_value();
 }
 
 HostRegisterError Host::registerOverInternet(PairingStageCallback stage, PairingCallback done)

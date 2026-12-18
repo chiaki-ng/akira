@@ -3,10 +3,8 @@
 #include <algorithm>
 #include <iterator>
 #include <utility>
-#include <variant>
 #include <vector>
 
-#include <libchiaking/catalog.hpp>
 
 #include "accounts/account_settings.hpp"
 #include "accounts/accounts.hpp"
@@ -37,6 +35,7 @@ ConsoleOperations::ConsoleOperations(app::Services& services, ConsoleShelf& shel
     , notifier(notifier)
     , starter(starter)
     , setUp(std::move(setUp))
+    , titles(services, recent, starter, [this](Host& target) { play(target); })
 {
 }
 
@@ -49,7 +48,6 @@ void ConsoleOperations::setUpAccount()
 ConsoleOperations::~ConsoleOperations()
 {
     *alive = false;
-    static_cast<void>(recentStop.request_stop());
     services.discovery.setOnHostDiscovered(nullptr);
     services.discovery.setOnHostsChanged(nullptr);
 }
@@ -100,197 +98,12 @@ void ConsoleOperations::refresh()
     shelf.show(list());
     if (shelf.view().get().adding)
         publishScan();
-    refreshRecent();
-}
-
-auto ConsoleOperations::recentHost() const -> std::optional<std::string>
-{
-    for (const auto& [name, entry] : services.hosts.entries())
-        if (entry && entry->isPS5() && entry->isRegistered() && entry->getConsole())
-            return name;
-    return std::nullopt;
-}
-
-void ConsoleOperations::refreshRecent()
-{
-    const std::optional<std::string> chosen = recentHost();
-    Host* target = chosen ? host(*chosen) : nullptr;
-    accounts::Accounts* accounts = services.core.accounts();
-    accounts::Accounts::User user = accounts ? accounts->activeUser() : nullptr;
-    if (!target || !user || !user->has_psn_account())
-    {
-        recentFor.clear();
-        recentUntil.reset();
-        installed.clear();
-        recent.clear();
-        return;
-    }
-    const std::string name = *chosen;
-    if (name == recentFor && recentUntil && Clock::now() < *recentUntil)
-        return;
-    recentFor = name;
-    recentUntil = Clock::now() + recentFreshFor;
-    static_cast<void>(recentStop.request_stop());
-    recentStop = libchiaking::platform::StopSource{};
-    services.http.submit([this, guard = alive, name, console = target->getConsole(), user = std::move(user),
-                             stop = recentStop.token()](HttpSession&) {
-        auto titles = console->titles(*user, stop);
-        if (!titles)
-        {
-            log::warning("[CONSOLES] recently played on {} unavailable: reason {}", name,
-                static_cast<int>(titles.error().reason));
-            return;
-        }
-        log::info("[CONSOLES] {} installed titles on {}", titles->size(), name);
-        services.dispatcher.post([this, guard, name, listed = std::move(*titles)]() mutable {
-            if (*guard)
-                showRecent(name, std::move(listed));
-        });
-    });
-}
-
-auto ConsoleOperations::played(const Installed& titles) -> std::vector<RecentPlay::Title>
-{
-    std::vector<RecentPlay::Title> made;
-    made.reserve(titles.size());
-    for (const libchiaking::consoles::InstalledTitle& title : titles)
-    {
-        std::optional<RecentPlay::Clock::time_point> used;
-        if (title.last_used())
-            used = title.last_used()->at;
-        made.push_back(RecentPlay::Title{ .titleId = title.title_id(),
-            .name = title.name(),
-            .coverUrl = title.cover_url(),
-            .conceptId = title.concept_id(),
-            .ps5 = title.platform() == libchiaking::consoles::Generation::ps5,
-            .lastUsed = used,
-            .recentlyPlayed = title.recently_played() });
-    }
-    return made;
-}
-
-void ConsoleOperations::showRecent(const std::string& catalogName, Installed titles)
-{
-    if (catalogName != recentFor)
-        return;
-    Host* target = host(catalogName);
-    if (!target)
-        return;
-    installed = std::move(titles);
-    recent.show(catalogName, target->getHostName(), RecentPlay(played(installed)));
-    loadBanner(catalogName);
-}
-
-void ConsoleOperations::loadBanner(const std::string& catalogName)
-{
-    const std::vector<RecentPlay::Title>& titles = recent.view().get().titles;
-    if (titles.empty())
-    {
-        log::info("[CONSOLES] no recently played title on {}; the card keeps its plain look", catalogName);
-        return;
-    }
-    accounts::Accounts* accounts = services.core.accounts();
-    accounts::Accounts::User user = accounts ? accounts->activeUser() : nullptr;
-    if (!user)
-    {
-        log::warning("[CONSOLES] layered art of {} skipped: no active account", catalogName);
-        return;
-    }
-    const std::size_t shown = std::min(titles.size(), galleryLimit);
-    for (std::size_t index = 0; index < shown; ++index)
-        loadArt(catalogName, titles[index], user, index == 0);
-}
-
-void ConsoleOperations::loadArt(const std::string& catalogName, const RecentPlay::Title& chosen,
-    const accounts::Accounts::User& user, bool latest)
-{
-    const std::optional<libchiaking::catalog::ConceptId> conceptId = libchiaking::catalog::ConceptId::parse(chosen.conceptId);
-    if (!conceptId)
-    {
-        log::warning("[CONSOLES] layered art of {} skipped: concept id '{}' does not parse", chosen.name, chosen.conceptId);
-        return;
-    }
-    services.http.submit([this, guard = alive, catalogName, chosen, conceptId = *conceptId, user, latest,
-                             stop = recentStop.token()](HttpSession&) {
-        auto details = services.core.chiaki().catalog().details_of(*user, conceptId, stop);
-        if (stop.stop_requested())
-            return;
-        if (!details)
-        {
-            log::info("[CONSOLES] layered art of {} unanswered (reason {})", chosen.name,
-                static_cast<int>(details.error().reason()));
-            return;
-        }
-        RecentShelf::Banner banner{ .catalogName = catalogName, .titleId = chosen.titleId, .lastUsed = chosen.lastUsed };
-        const auto* art = details->key_art ? &details->key_art->choice() : nullptr;
-        if (const auto* layered = art ? std::get_if<libchiaking::catalog::LayeredArt>(art) : nullptr)
-        {
-            banner.background = layered->background.url();
-            banner.hero = layered->hero.url();
-            banner.logo = layered->logo.url();
-        }
-        else if (const auto* hub = art ? std::get_if<libchiaking::catalog::GameHubArt>(art) : nullptr)
-        {
-            banner.background = hub->cover.url();
-            if (hub->logo)
-                banner.logo = hub->logo->url();
-        }
-        else
-        {
-            log::info("[CONSOLES] {} has no key art; it stays out of the loading art", chosen.name);
-            return;
-        }
-        log::info("[CONSOLES] layered art ready for {}", chosen.name);
-        services.dispatcher.post([this, guard, latest, banner = std::move(banner)]() mutable {
-            if (!*guard)
-                return;
-            if (latest)
-                recent.showBanner(banner);
-            recent.exhibit(std::move(banner));
-        });
-    });
+    titles.refresh();
 }
 
 void ConsoleOperations::launchTitle(const std::string& catalogName, const std::string& titleId)
 {
-    Host* target = host(catalogName);
-    const auto title = std::ranges::find_if(installed,
-        [&titleId](const libchiaking::consoles::InstalledTitle& listed) { return listed.title_id() == titleId; });
-    accounts::Accounts* accounts = services.core.accounts();
-    accounts::Accounts::User user = accounts ? accounts->activeUser() : nullptr;
-    if (!target || title == installed.end() || !user || !target->getConsole())
-        return;
-    log::info("[CONSOLES] starting {} on {}", title->name(), catalogName);
-    recent.launch(titleId);
-    starter.prepare(*target, services.strings.format("akira/hosts/recent_starting", title->name()));
-    if (services.developer.loadingPreview())
-        return;
-    services.http.submit([this, guard = alive, catalogName, chosen = *title, console = target->getConsole(),
-                             user = std::move(user), stop = recentStop.token()](HttpSession&) {
-        auto started = console->start(chosen, *user, nullptr, stop);
-        services.dispatcher.post([this, guard, catalogName, name = chosen.name(), started = std::move(started)]() mutable {
-            if (*guard)
-                titleStarted(catalogName, name, std::move(started));
-        });
-    });
-}
-
-void ConsoleOperations::titleStarted(const std::string& catalogName, const std::string& name,
-    libchiaking::Expected<libchiaking::consoles::StartState, libchiaking::consoles::StartFailure> started)
-{
-    if (!started || *started == libchiaking::consoles::StartState::failed)
-        log::warning("[CONSOLES] {} did not start on {}: reason {}; connecting anyway", name, catalogName,
-            started ? -1 : static_cast<int>(started.error().reason));
-    else
-        log::info("[CONSOLES] {} started on {}; connecting", name, catalogName);
-    Host* target = host(catalogName);
-    if (!target || !starter.prepared(*target))
-    {
-        log::info("[CONSOLES] {} start on {} was cancelled; not connecting", name, catalogName);
-        recent.landed();
-        return;
-    }
-    play(*target);
+    titles.launch(catalogName, titleId);
 }
 
 void ConsoleOperations::streamEnded()
@@ -302,9 +115,7 @@ void ConsoleOperations::streamEnded()
 
 auto ConsoleOperations::host(const std::string& catalogName) const -> Host*
 {
-    const auto& entries = services.hosts.entries();
-    const auto found = entries.find(catalogName);
-    return found == entries.end() ? nullptr : found->second.get();
+    return services.hosts.find(catalogName);
 }
 
 auto ConsoleOperations::actions() const -> ConsoleActions
@@ -761,6 +572,7 @@ auto ConsoleOperations::refusalText(RegisterFlow::Refusal refusal) const -> std:
         case RegisterFlow::Refusal::AccountId: return services.strings.text("akira/hosts/error_psn_account_id");
         case RegisterFlow::Refusal::OnlineId: return services.strings.text("akira/hosts/error_psn_online_id");
         case RegisterFlow::Refusal::ConsoleType: return services.strings.text("akira/hosts/error_console_type");
+        case RegisterFlow::Refusal::Pin: return services.strings.text("akira/hosts/error_pairing_pin");
         case RegisterFlow::Refusal::Failed: break;
     }
     return services.strings.text("akira/hosts/error_registration_failed");

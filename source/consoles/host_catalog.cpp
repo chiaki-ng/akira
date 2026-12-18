@@ -113,6 +113,12 @@ std::expected<void, HostCatalog::RenameRefusal> HostCatalog::rename(const std::s
     return {};
 }
 
+Host* HostCatalog::find(const std::string& name)
+{
+    const auto found = hosts.find(name);
+    return found == hosts.end() ? nullptr : found->second.get();
+}
+
 Host* HostCatalog::findByDuid(const std::string& duid)
 {
     if (duid.empty())
@@ -144,7 +150,7 @@ bool HostCatalog::adoptLegacyRegistrations(Host& host)
     for (const Registration& reg : host.legacyRegistrations) {
         std::optional<libchiaking::AccountId> account;
         accounts.readProfile(reg.profileId, [&account](const accounts::Profile& profile) {
-            account = libchiaking::AccountId::from_base64(profile.accountId);
+            account = profile.account;
         });
         if (!account)
             continue;

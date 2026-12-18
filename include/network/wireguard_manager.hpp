@@ -7,14 +7,14 @@
 #include <memory>
 #include <map>
 #include <vector>
+#include <optional>
+#include <string_view>
+#include <cstdint>
 
 #include <libchiaking/consoles_types.hpp>
 
 #include "network/routing_network_provider.hpp"
-
-extern "C" {
-#include <wireguard.h>
-}
+#include "network/wireguard_tunnel.hpp"
 
 namespace akira::play {
 class ChiakiCore;
@@ -55,10 +55,11 @@ private:
 
     bool parseConfigFile(const std::string& path, WgConfig& config);
     std::string parseValue(const std::string& line);
+    static std::optional<uint16_t> uint16Of(std::string_view text);
     auto routesFor(const std::string& consoleAddress) const -> std::vector<RoutingNetworkProvider::Prefix>;
 
     play::ChiakiCore& core;
-    WgTunnel* tunnel = nullptr;
+    std::optional<WireGuardTunnel> tunnel;
     WgConfig config = {};
     bool configLoaded = false;
     bool connecting = false;

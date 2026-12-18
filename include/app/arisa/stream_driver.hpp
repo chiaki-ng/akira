@@ -13,6 +13,7 @@
 #include <arisa/runtime/input_passthrough.hpp>
 #include <arisa/runtime/overlay_handle.hpp>
 
+#include "app/arisa/stream_hud.hpp"
 #include "app/arisa/stream_stage.hpp"
 #include "app/background_work.hpp"
 #include "app/services.hpp"
@@ -27,13 +28,10 @@
 #include "play/ui/connecting_screen.hpp"
 #include "play/couch_table.hpp"
 #include "play/menu_hold.hpp"
-#include "play/stats_hud_placement.hpp"
-#include "play/diagnostics_history.hpp"
 #include "play/diagnostics_report.hpp"
 #include "play/stream_controls.hpp"
 #include "play/ui/couch.hpp"
 #include "play/ui/mapping.hpp"
-#include "play/ui/stats_board.hpp"
 #include "play/ui/stream_commands.hpp"
 #include "settings/ui/control_options.hpp"
 #include "settings/ui/picture_options.hpp"
@@ -90,7 +88,7 @@ public:
     void tuneVolume(play::Volume volume) override;
     void showDiagnostics(play::DiagnosticsAppearance appearance) override;
     auto diagnostics() -> play::DiagnosticsReport override;
-    void submitLoginPin(consoles::ConsolePin pin) override;
+    void submitLoginPin(libchiaking::AccessCode pin) override;
     void cancelLoginPin() override;
 
     void onConnectProgress(const libchiaking::play::ConnectProgress& progress) override;
@@ -105,8 +103,6 @@ public:
 private:
     using Clock = std::chrono::steady_clock;
 
-    static constexpr std::chrono::milliseconds statsInterval{ 250 };
-    static constexpr std::chrono::milliseconds historyInterval{ 500 };
     static constexpr std::size_t connectLogLines = 100;
 
     void begin(consoles::Host& host);
@@ -134,17 +130,7 @@ private:
     void openDock(std::optional<play::StreamControls::Control> opening = std::nullopt);
     void closeDock();
     void focusChanged(bool focused);
-    void showHud();
-    void hideHud();
-    void followHud();
-    void adoptHudPosition();
-    void keepHudPosition();
-    auto savedHudPosition() const -> std::optional<play::TouchClaim::Fraction>;
-    auto decoder() -> std::string;
-    void sampleDiagnostics();
     static auto overlayMode(play::DiagnosticsAppearance::Level level) -> play::StatsOverlayMode;
-    static auto tapped(play::DiagnosticsAppearance appearance, play::StatsHudPlacement::Tap tap)
-        -> play::DiagnosticsAppearance;
     void stop();
     auto offersRest() const -> bool;
     void askRest();
@@ -163,13 +149,7 @@ private:
     Couch couch;
     Notifier& notifier;
     std::function<void()> ended;
-    play::StatsHudPlacement hudPlacement;
-    play::ui::StatsBoard statsBoard;
-    Clock::time_point nextStatsSample{};
-    std::optional<Clock::time_point> lastHistorySample;
-    play::DiagnosticsHistory history;
-    std::uint64_t hudRevision = 0;
-    bool hudPositionUnsaved = false;
+    StreamHud hud;
     play::StreamControls controls;
     play::MenuHold menuHold;
     play::ConnectFlow flow;
@@ -178,10 +158,10 @@ private:
     consoles::Host* host = nullptr;
     std::string lastConsole;
     std::optional<std::string> preparing;
-    bool videoActive = false;
-    bool videoStarting = false;
+    enum class Video { off, starting, shown };
+
+    Video video = Video::off;
     bool sessionStarted = false;
-    bool intentionalDisconnect = false;
     bool controllerReady = false;
     consoles::Host* pending = nullptr;
     consoles::Host* asking = nullptr;
@@ -195,7 +175,6 @@ private:
     std::optional<::arisa::runtime::OverlayHandle> dock;
     std::optional<::arisa::runtime::InputPassthrough> dockInput;
     std::optional<::arisa::runtime::InputPassthrough> pickerInput;
-    std::optional<::arisa::runtime::OverlayHandle> hud;
     std::optional<::arisa::runtime::OverlayHandle> confirmLeave;
     std::optional<::arisa::runtime::OverlayHandle> picker;
     std::optional<::arisa::runtime::OverlayHandle> prompt;

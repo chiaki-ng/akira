@@ -1,3 +1,4 @@
+#include "network/nifm_session.hpp"
 #include "consoles/discovery_manager.hpp"
 #include "play/chiaki_core.hpp"
 #include "accounts/account_settings.hpp"
@@ -462,13 +463,7 @@ DiscoveryManager::SweepStatus DiscoveryManager::getSweepStatus()
 accounts::ActionStatus DiscoveryManager::getRemoteRefreshStatus() const
 {
     std::lock_guard<std::mutex> lock(remoteRefreshMutex);
-    if (remoteRefreshInFlight)
-        return accounts::ActionStatus{accounts::ActionState::Busy, 0};
-    const uint64_t now = core.clock().now_microseconds();
-    if (now < remoteRefreshReadyAtMicroseconds)
-        return accounts::ActionStatus{accounts::ActionState::CoolingDown,
-            static_cast<int>((remoteRefreshReadyAtMicroseconds - now + 999'999) / 1'000'000)};
-    return accounts::ActionStatus{};
+    return remoteRefreshCooldownGate.status(remoteRefresh != RemoteRefresh::idle, core.clock().now_microseconds());
 }
 
 void DiscoveryManager::refreshRemoteDevices(RemoteRefreshCallback onComplete, bool userInitiated)
@@ -482,16 +477,15 @@ void DiscoveryManager::refreshRemoteDevices(RemoteRefreshCallback onComplete, bo
         if (onComplete)
             remoteRefreshWaiters.push_back(std::move(onComplete));
 
-        if (userInitiated)
-            remoteRefreshUserRequested = true;
-
-        if (remoteRefreshInFlight)
+        if (remoteRefresh != RemoteRefresh::idle)
         {
+            if (userInitiated)
+                remoteRefresh = RemoteRefresh::runningForUser;
             log::info("Remote device refresh already running, joining in-flight request");
             return;
         }
 
-        remoteRefreshInFlight = true;
+        remoteRefresh = userInitiated ? RemoteRefresh::runningForUser : RemoteRefresh::running;
         generation = ++remoteGeneration;
     }
 
@@ -708,14 +702,8 @@ void DiscoveryManager::finishRemoteRefresh(uint64_t generation, const RemoteRefr
         if (generation != remoteGeneration)
             return;
         waiters.swap(remoteRefreshWaiters);
-        remoteRefreshInFlight = false;
-
-        if (remoteRefreshUserRequested)
-        {
-            remoteRefreshReadyAtMicroseconds = core.clock().now_microseconds() +
-                static_cast<uint64_t>(result.success ? PSN_REMOTE_COOLDOWN_S : PSN_FAILED_COOLDOWN_S) * 1'000'000;
-            remoteRefreshUserRequested = false;
-        }
+        if (std::exchange(remoteRefresh, RemoteRefresh::idle) == RemoteRefresh::runningForUser)
+            remoteRefreshCooldownGate.start(result.success, core.clock().now_microseconds());
     }
 
     if (waiters.empty())
@@ -732,8 +720,7 @@ void DiscoveryManager::stopRemoteRefresh()
     {
         std::lock_guard<std::mutex> lock(remoteRefreshMutex);
         remoteCancelledThrough = ++remoteGeneration;
-        remoteRefreshInFlight = false;
-        remoteRefreshUserRequested = false;
+        remoteRefresh = RemoteRefresh::idle;
         remoteRefreshWaiters.clear();
     }
     remoteThread = platform::Thread{};
@@ -744,15 +731,11 @@ std::string DiscoveryManager::getLocalSubnetCidr()
     uint32_t current_addr = 0;
     uint32_t subnet_mask = 0;
 
-    Result rc = nifmInitialize(NifmServiceType_User);
-    if (R_SUCCEEDED(rc))
     {
+        const auto nifm = network::NifmSession::open();
+        if (!nifm)
+            return "";
         nifmGetCurrentIpConfigInfo(&current_addr, &subnet_mask, NULL, NULL, NULL);
-        nifmExit();
-    }
-    else
-    {
-        return "";
     }
 
     if (current_addr == 0)
@@ -772,11 +755,14 @@ std::string DiscoveryManager::getLocalSubnetCidr()
 
 std::optional<std::string> DiscoveryManager::getLocalAddress()
 {
-    if (R_FAILED(nifmInitialize(NifmServiceType_User)))
-        return std::nullopt;
     u32 address = 0;
-    const Result read = nifmGetCurrentIpAddress(&address);
-    nifmExit();
+    Result read = 0;
+    {
+        const auto nifm = network::NifmSession::open();
+        if (!nifm)
+            return std::nullopt;
+        read = nifmGetCurrentIpAddress(&address);
+    }
     if (R_FAILED(read) || address == 0)
         return std::nullopt;
     in_addr shown{};

@@ -5,6 +5,8 @@
 #include <utility>
 #include <vector>
 
+#include "util/curl_wrappers.hpp"
+
 struct HttpResponse {
     long status = 0;
     std::string body;
@@ -32,7 +34,7 @@ struct HttpRequest {
     bool followLocation = true;
     bool freshConnect = false;
 
-    void* reuseHandle = nullptr;
+    CURL* reuseHandle = nullptr;
 };
 
 void httpMarkConnectionsStale();
@@ -52,8 +54,7 @@ HttpResponse httpGet(const std::string& url, const std::string& bearer, long tim
 
 class HttpSession {
 public:
-    HttpSession();
-    ~HttpSession();
+    HttpSession() = default;
 
     HttpSession(const HttpSession&) = delete;
     HttpSession& operator=(const HttpSession&) = delete;
@@ -62,7 +63,7 @@ public:
     HttpResponse get(const std::string& url, const std::string& bearer, long timeoutSec = 15);
 
 private:
-    void* handle = nullptr;
+    CurlHandle handle;
     unsigned long long epoch = 0;
 };
 

@@ -2,7 +2,7 @@
 
 #include <memory>
 
-#include <json-c/json.h>
+#include "util/json_document.hpp"
 
 namespace akira::settings {
 
@@ -19,11 +19,10 @@ HelpCatalog::HelpCatalog(const std::filesystem::path& directory, std::string_vie
 
 void HelpCatalog::merge(const std::filesystem::path& file)
 {
-    const std::unique_ptr<json_object, decltype(&json_object_put)> root(
-        json_object_from_file(file.string().c_str()), &json_object_put);
-    if (!root || !json_object_is_type(root.get(), json_type_object))
+    const std::optional<json::Document> document = json::Document::read(file);
+    if (!document || !json_object_is_type(document->root(), json_type_object))
         return;
-    json_object_object_foreach(root.get(), key, value)
+    json_object_object_foreach(document->root(), key, value)
     {
         if (!json_object_is_type(value, json_type_object))
             continue;

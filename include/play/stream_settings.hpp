@@ -4,6 +4,8 @@
 #include <cstddef>
 #include <string_view>
 
+#include <libchiaking/play_types.hpp>
+
 #include "play/colour_adjustments.hpp"
 #include "play/diagnostics_appearance.hpp"
 #include "play/renderer_kind.hpp"
@@ -105,6 +107,8 @@ public:
     void setRequestIdrOnFecFailure(bool enabled) { idrOnFecFailure = enabled; }
 
 private:
+    static constexpr int minimumBitrate = static_cast<int>(libchiaking::play::PictureRequest::minimum_bitrate_kbps);
+    static constexpr int maximumBitrate = static_cast<int>(libchiaking::play::PictureRequest::maximum_bitrate_kbps);
     struct Video {
         VideoResolution resolution;
         VideoFps fps;
