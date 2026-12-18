@@ -5,6 +5,7 @@
 #include <format>
 
 #include "util/text_format.hpp"
+#include "util/local_time.hpp"
 
 namespace akira::log {
 
@@ -26,7 +27,7 @@ void LogTail::push(std::string_view line)
     std::string safeLine(line);
     for (const auto& [needle, replacement] : masks)
         replaceAll(safeLine, needle, replacement);
-    kept.push_back(stamp == Stamp::Clock ? clock() + " " + safeLine : std::move(safeLine));
+    kept.push_back(stamp == Stamp::Clock ? akira::time::clockText(std::chrono::system_clock::now()) + " " + safeLine : std::move(safeLine));
     while (kept.size() > capacity)
         kept.pop_front();
 }
@@ -49,15 +50,5 @@ void LogTail::replaceAll(std::string& text, const std::string& needle, const std
     }
 }
 
-std::string LogTail::clock()
-{
-    auto now = std::chrono::system_clock::now();
-    auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-                  now.time_since_epoch()).count() % 1000;
-    std::time_t tt = std::chrono::system_clock::to_time_t(now);
-    std::tm time_tm = *std::localtime(&tt);
-    return akira::text::format("{:02}:{:02}:{:02}.{:03}", time_tm.tm_hour, time_tm.tm_min, time_tm.tm_sec,
-                       static_cast<int>(ms));
-}
 
 }

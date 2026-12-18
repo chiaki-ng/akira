@@ -43,7 +43,7 @@ HostRecord Host::record() const
     saved.hostAddr = getHostAddr();
     saved.firmware = getFirmware();
     saved.hardwareId = hardwareId;
-    saved.consolePin = consolePIN;
+    saved.consolePin = consolePin();
     saved.haptic = haptic;
     saved.pinnedTakionVersion = pinnedTakionVersion;
     saved.codec = codec;
@@ -144,7 +144,7 @@ bool Host::needsAccountId() const
 
 bool Host::hasRpKey() const
 {
-    const accounts::Profile* profile = accountSettings.activeProfile();
+    const std::optional<accounts::Profile> profile = accountSettings.activeProfile();
     if (!profile)
         return false;
     if (hasLegacyRegistration(profile->id))
@@ -196,7 +196,7 @@ void Host::copyRegistrationFrom(const Host* other)
         legacyRegistrations.push_back(reg.clone());
     }
 
-    consolePIN = other->consolePIN;
+    consolePIN = other->consolePin();
 
     log::info("Copied registration data from '{}' to '{}'", other->hostName, hostName);
 }
@@ -228,7 +228,7 @@ libchiaking::consoles::HomeNetwork Host::homeNetwork(network::WireGuardManager& 
     return wireGuard.homeNetwork(getHostAddr());
 }
 
-HostRegisterError Host::registerHost(libchiaking::consoles::PairingPin pin, PairingCallback done)
+auto Host::registerHost(libchiaking::consoles::PairingPin pin, PairingCallback done) -> RegisterStart
 {
     namespace consoles = libchiaking::consoles;
     namespace platform = libchiaking::platform;
@@ -238,19 +238,19 @@ HostRegisterError Host::registerHost(libchiaking::consoles::PairingPin pin, Pair
     if (!user && accountSettings.isLegacyProfileActive() && accountSettings.psnOnlineId().empty())
     {
         log::error("The legacy profile has no online ID; registration needs one");
-        return HOST_REGISTER_ERROR_SETTING_PSNONLINEID;
+        return std::unexpected(RegisterRefusal::onlineId);
     }
     if (!user)
     {
         log::error("Undefined PSN account for registration (please configure the profile)");
-        return needsAccountId() ? HOST_REGISTER_ERROR_SETTING_PSNACCOUNTID : HOST_REGISTER_ERROR_SETTING_PSNONLINEID;
+        return std::unexpected(needsAccountId() ? RegisterRefusal::accountId : RegisterRefusal::onlineId);
     }
 
     const auto known = getFirmware();
     if (!known)
     {
         log::error("Undefined PS4 system version (please run discover first)");
-        return HOST_REGISTER_ERROR_UNDEFINED_TARGET;
+        return std::unexpected(RegisterRefusal::consoleType);
     }
 
     std::optional<consoles::Host> address;
@@ -260,7 +260,7 @@ HostRegisterError Host::registerHost(libchiaking::consoles::PairingPin pin, Pair
         if (!created)
         {
             log::error("Registration address {} is not usable", hostAddr);
-            return HOST_REGISTER_ERROR_UNDEFINED_TARGET;
+            return std::unexpected(RegisterRefusal::consoleType);
         }
         address = std::move(created.value());
     }
@@ -305,10 +305,10 @@ HostRegisterError Host::registerHost(libchiaking::consoles::PairingPin pin, Pair
     if (!started)
     {
         log::error("Registration thread could not start");
-        return HOST_REGISTER_ERROR_NO_THREAD;
+        return std::unexpected(RegisterRefusal::noThread);
     }
     pairingThread = std::move(started).value();
-    return HOST_REGISTER_OK;
+    return {};
 }
 
 bool Host::canPairOverInternet() const
@@ -321,7 +321,7 @@ bool Host::canPairOverInternet() const
     return accountSettings.psnAccountId().has_value();
 }
 
-HostRegisterError Host::registerOverInternet(PairingStageCallback stage, PairingCallback done)
+auto Host::registerOverInternet(PairingStageCallback stage, PairingCallback done) -> RegisterStart
 {
     namespace consoles = libchiaking::consoles;
     namespace platform = libchiaking::platform;
@@ -329,7 +329,7 @@ HostRegisterError Host::registerOverInternet(PairingStageCallback stage, Pairing
     auto* accounts = core.accounts();
     auto user = accounts ? accounts->activeUser() : nullptr;
     if (!user || accountSettings.isLegacyProfileActive())
-        return HOST_REGISTER_ERROR_SETTING_PSNACCOUNTID;
+        return std::unexpected(RegisterRefusal::accountId);
 
     const uint64_t generation = pairingGeneration->fetch_add(1) + 1;
     pairingThread = platform::Thread{};
@@ -391,10 +391,10 @@ HostRegisterError Host::registerOverInternet(PairingStageCallback stage, Pairing
     if (!started)
     {
         log::error("Internet pairing thread could not start");
-        return HOST_REGISTER_ERROR_HOLEPUNCH;
+        return std::unexpected(RegisterRefusal::holepunch);
     }
     pairingThread = std::move(started).value();
-    return HOST_REGISTER_OK;
+    return {};
 }
 
 void Host::postStage(app::UiDispatcher& dispatcher, const std::weak_ptr<std::atomic<uint64_t>>& alive,
@@ -468,7 +468,7 @@ void Host::finishPairing(PairingOutcome outcome, std::shared_ptr<libchiaking::co
         linkConsole(paired);
         firmware = paired->firmware();
         serverNickname = paired->name();
-        if (const accounts::Profile* profile = accountSettings.activeProfile())
+        if (const std::optional<accounts::Profile> profile = accountSettings.activeProfile())
             removeRegistrationsForProfile(profile->id);
         log::info("Register Success {}", hostName);
     }

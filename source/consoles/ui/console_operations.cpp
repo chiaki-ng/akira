@@ -8,7 +8,7 @@
 
 #include "accounts/account_settings.hpp"
 #include "accounts/accounts.hpp"
-#include "app/crash_report.hpp"
+#include "app/boot_trace.hpp"
 #include "app/notifier.hpp"
 #include "app/services.hpp"
 #include "app/strings.hpp"
@@ -54,22 +54,28 @@ ConsoleOperations::~ConsoleOperations()
 
 void ConsoleOperations::follow()
 {
-    app::CrashReport::stage("arisa discovery gate");
+    app::BootTrace::stage("arisa discovery gate");
     services.discoveryGate.appeared();
-    app::CrashReport::stage("arisa discovery callbacks");
-    services.discovery.setOnHostDiscovered([this](Host* found) {
+    app::BootTrace::stage("arisa discovery callbacks");
+    services.discovery.setOnHostDiscovered([this, &services = services, guard = alive](Host* found) {
         if (services.discoveryGate.discovered(found != nullptr, true) != DiscoveryGate::Discovered::Update)
             return;
-        services.dispatcher.post([this] { refresh(); });
+        services.dispatcher.post([this, guard] {
+            if (*guard)
+                refresh();
+        });
     });
-    services.discovery.setOnHostsChanged([this] {
+    services.discovery.setOnHostsChanged([this, &services = services, guard = alive] {
         if (services.discoveryGate.hostsChanged(true))
-            services.dispatcher.post([this] { refresh(); });
+            services.dispatcher.post([this, guard] {
+                if (*guard)
+                    refresh();
+            });
     });
-    app::CrashReport::stage("arisa discovery enable");
+    app::BootTrace::stage("arisa discovery enable");
     if (!services.discovery.isServiceEnabled())
         services.discovery.setServiceEnabled(true);
-    app::CrashReport::stage("arisa shelf refresh");
+    app::BootTrace::stage("arisa shelf refresh");
     refresh();
     lookUpAccount();
 }
@@ -81,7 +87,7 @@ void ConsoleOperations::lookUpAccount()
     accounts::Accounts* psn = services.core.accounts();
     if (!RemoteLookup(psn ? std::optional(psn->state()) : std::nullopt).allowed())
         return;
-    services.discovery.refreshRemoteDevices([this, guard = alive](const DiscoveryManager::RemoteRefreshResult& result) {
+    services.discovery.refreshRemoteDevices([this, &services = services, guard = alive](const DiscoveryManager::RemoteRefreshResult& result) {
         services.dispatcher.post([this, guard, result] {
             if (!*guard)
                 return;
@@ -228,7 +234,7 @@ void ConsoleOperations::edit(const std::string& catalogName)
     ConsoleShelf::Editing editing{ .catalogName = catalogName,
         .name = entry.displayName(),
         .ps5 = target->isPS5(),
-        .values = ConsoleShelf::Edit{ .address = target->getHostAddr(), .pin = target->getConsolePIN() },
+        .values = ConsoleShelf::Edit{ .address = target->getHostAddr(), .pin = pinText(*target) },
         .remote = target->facts().type == HostType::Remote,
         .address = offers(ConsoleEntry::Option::SetAddress) || offers(ConsoleEntry::Option::AddAddress),
         .pin = offers(ConsoleEntry::Option::ConsolePin),
@@ -309,8 +315,11 @@ void ConsoleOperations::registerWithPin(const std::string& catalogName, const st
     if (!target)
         return;
     services.registration.beginPin();
-    const HostRegisterError result = actions().registerWithPin(*target, pin, [this, catalogName](Host::PairingOutcome outcome) {
-        services.dispatcher.post([this, catalogName, outcome] { pinEnded(catalogName, outcome); });
+    const RegisterStart result = actions().registerWithPin(*target, pin, [this, &services = services, guard = alive, catalogName](Host::PairingOutcome outcome) {
+        services.dispatcher.post([this, guard, catalogName, outcome] {
+            if (*guard)
+                pinEnded(catalogName, outcome);
+        });
     });
     if (const auto refusal = services.registration.pinRefused(result))
         notifier.notify(refusalText(*refusal));
@@ -347,12 +356,18 @@ void ConsoleOperations::registerOverInternet(const std::string& catalogName)
     if (!target || !services.registration.beginInternet())
         return;
     internetStage(catalogName, 1, 4);
-    const HostRegisterError result = actions().registerOverInternet(*target,
-        [this, catalogName](int index, int total) {
-            services.dispatcher.post([this, catalogName, index, total] { internetStage(catalogName, index, total); });
+    const RegisterStart result = actions().registerOverInternet(*target,
+        [this, &services = services, guard = alive, catalogName](int index, int total) {
+            services.dispatcher.post([this, guard, catalogName, index, total] {
+                if (*guard)
+                    internetStage(catalogName, index, total);
+            });
         },
-        [this, catalogName](Host::PairingOutcome outcome) {
-            services.dispatcher.post([this, catalogName, outcome] { internetEnded(catalogName, outcome); });
+        [this, &services = services, guard = alive, catalogName](Host::PairingOutcome outcome) {
+            services.dispatcher.post([this, guard, catalogName, outcome] {
+                if (*guard)
+                    internetEnded(catalogName, outcome);
+            });
         });
     if (!services.registration.internetStarted(result))
     {
@@ -429,11 +444,24 @@ void ConsoleOperations::link(const std::string& catalogName, const std::string& 
     refresh();
 }
 
+auto ConsoleOperations::pinText(const Host& target) -> std::string
+{
+    const std::optional<libchiaking::AccessCode> pin = target.consolePin();
+    return pin ? std::string(pin->text()) : std::string();
+}
+
 auto ConsoleOperations::saveConsolePin(Host& target, const std::string& pin) -> std::optional<std::string>
 {
-    if (actions().setConsolePin(target, pin))
+    if (pin.empty())
+    {
+        actions().setConsolePin(target, std::nullopt);
         return std::nullopt;
-    return services.strings.text("akira/host_settings/console_pin_invalid");
+    }
+    std::optional<libchiaking::AccessCode> parsed = libchiaking::AccessCode::parse(pin);
+    if (!parsed)
+        return services.strings.text("akira/host_settings/console_pin_invalid");
+    actions().setConsolePin(target, std::move(parsed));
+    return std::nullopt;
 }
 
 auto ConsoleOperations::saveAddress(Host& target, const std::string& address) -> std::optional<std::string>
@@ -547,7 +575,7 @@ void ConsoleOperations::findRemote()
     }
     shelf.lookup(ConsoleShelf::Lookup::Loading);
     services.discovery.refreshRemoteDevices(
-        [this, guard = alive](const DiscoveryManager::RemoteRefreshResult& result) {
+        [this, &services = services, guard = alive](const DiscoveryManager::RemoteRefreshResult& result) {
             services.dispatcher.post([this, guard, result] {
                 if (!*guard)
                     return;

@@ -222,6 +222,7 @@ TEST_SRC     := $(wildcard $(CURDIR)/tests/*.cpp) \
                 $(CURDIR)/source/play/diagnostics_history.cpp \
                 $(CURDIR)/source/play/diagnostics_report.cpp \
                 $(CURDIR)/source/play/screenshot_chord.cpp \
+                $(CURDIR)/source/play/touchpad_click.cpp \
                 $(CURDIR)/source/play/present_timing.cpp \
                 $(CURDIR)/source/play/present_loop.cpp \
                 $(CURDIR)/source/play/audio_gain.cpp \
@@ -285,7 +286,8 @@ CORE_TEST_SRC := $(CORE_DIR)/src/platform/crypto/provider.cpp \
                  $(CORE_DIR)/src/core/consoles/model/console/host.cpp \
                  $(CORE_DIR)/src/core/consoles/model/pairing/pairing.cpp \
                  $(CORE_DIR)/src/core/play/model/outcome.cpp \
-                 $(CORE_DIR)/src/core/trophies/model/ids.cpp
+                 $(CORE_DIR)/src/core/trophies/model/ids.cpp \
+                 $(CORE_DIR)/src/core/controllers/model/controller_input.cpp
 JSONC_PREFIX ?= $(shell pkg-config --variable=prefix json-c 2>/dev/null || echo /opt/homebrew)
 SIMDUTF_PREFIX ?= $(shell pkg-config --variable=prefix simdutf 2>/dev/null || echo /opt/homebrew)
 OPENSSL_PREFIX ?= $(shell pkg-config --variable=prefix openssl 2>/dev/null || echo /opt/homebrew/opt/openssl@3)

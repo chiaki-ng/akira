@@ -23,7 +23,6 @@
 #include <string>
 #include <string_view>
 #include <utility>
-#include <variant>
 #include <vector>
 
 namespace akira::network
@@ -84,7 +83,6 @@ private:
     using CommandPool = DeviceHandle<VkCommandPool, &vkDestroyCommandPool>;
     using Fence = DeviceHandle<VkFence, &vkDestroyFence>;
 
-    enum class PlanePath { Image = 0, TexelBuffer = 1 };
     enum class DecoderSampling { Unchecked, Verified, Broken };
     enum class Program { Video, Easu, Rcas, Pass, Overlay, Border };
     enum class Target { Swapchain, Offscreen };
@@ -92,22 +90,19 @@ private:
     {
         FullscreenVertex,
         OverlayVertex,
-        VideoImage,
-        VideoTexel,
-        EasuImage,
-        EasuTexel,
+        Video,
+        Easu,
         Rcas,
         Pass,
         Overlay,
         Border,
     };
-    static constexpr std::size_t ShaderCount = 10;
+    static constexpr std::size_t ShaderCount = 8;
 
     struct PipelineKey
     {
         Program program = Program::Video;
         Target target = Target::Swapchain;
-        PlanePath path = PlanePath::Image;
         bool dithering = false;
 
         auto operator<=>(const PipelineKey&) const = default;
@@ -155,27 +150,9 @@ private:
 
     struct Capabilities
     {
-        VkDeviceSize hostPointerAlignment = 0;
-        bool imagePlanes = false;
         bool texelPlanes = false;
-        VkExtent3D imageMaxExtent{};
         std::uint32_t maxTexelBufferElements = 0;
         VkDeviceSize texelOffsetAlignment = 1;
-    };
-
-    struct HostRange
-    {
-        std::uint32_t typeBits = 0;
-        VkDeviceSize size = 0;
-    };
-
-    struct ImagePlanes
-    {
-        DeviceMemory memory;
-        Image luma;
-        Image chroma;
-        ImageView lumaView;
-        ImageView chromaView;
     };
 
     struct TexelPlanes
@@ -192,29 +169,25 @@ private:
     class PlaneImport
     {
     public:
-        PlaneImport(PlaneLayout layout, std::variant<ImagePlanes, TexelPlanes> planes, VkDescriptorSet set);
+        PlaneImport(PlaneLayout layout, TexelPlanes planes, VkDescriptorSet set);
 
         const PlaneLayout& layout() const { return m_layout; }
         VkDescriptorSet descriptorSet() const { return m_set; }
-        const std::array<std::uint32_t, 4>& bases() const { return m_bases; }
-        void appendAcquireBarriers(std::vector<VkImageMemoryBarrier2>& barriers);
+        const std::array<std::uint32_t, 4>& bases() const { return m_planes.bases; }
         std::size_t copyFrom(const void* backing);
 
     private:
         PlaneLayout m_layout;
-        std::variant<ImagePlanes, TexelPlanes> m_planes;
+        TexelPlanes m_planes;
         VkDescriptorSet m_set;
-        std::array<std::uint32_t, 4> m_bases;
-        bool m_needs_layout = true;
     };
 
     class ImportCache
     {
     public:
-        ImportCache(std::uint64_t generation, PlanePath path, DescriptorPool pool);
+        ImportCache(std::uint64_t generation, DescriptorPool pool);
 
         std::uint64_t generation() const { return m_generation; }
-        PlanePath path() const { return m_path; }
         VkDescriptorPool pool() const { return m_pool.get(); }
         PlaneImport* find(std::uint32_t slot);
         PlaneImport& store(std::uint32_t slot, std::unique_ptr<PlaneImport> import);
@@ -223,7 +196,6 @@ private:
 
     private:
         std::uint64_t m_generation;
-        PlanePath m_path;
         DescriptorPool m_pool;
         std::array<std::unique_ptr<PlaneImport>, akira::platform::Nv12Frame::SlotCount> m_slots;
         std::array<bool, akira::platform::Nv12Frame::SlotCount> m_failed{};
@@ -301,10 +273,8 @@ private:
     {
         std::array<ShaderModule, ShaderCount> shaders;
         Sampler sampler;
-        DescriptorSetLayout imageSetLayout;
         DescriptorSetLayout texelSetLayout;
         DescriptorSetLayout textureSetLayout;
-        PipelineLayout imagePipelineLayout;
         PipelineLayout texelPipelineLayout;
         PipelineLayout texturePipelineLayout;
         std::map<PipelineKey, Pipeline> pipelines;
@@ -320,7 +290,6 @@ private:
 
     static constexpr int CAPTURE_WIDTH = 640;
     static constexpr VkFormat OffscreenFormat = VK_FORMAT_R8G8B8A8_UNORM;
-    static constexpr std::uint64_t LinearModifier = 0;
     static constexpr std::uint32_t SamplingProbeRows = 16;
     static constexpr std::uint64_t SamplingProbeTimeoutNs = 1'000'000'000;
 
@@ -335,7 +304,6 @@ private:
     static VkShaderStageFlags pushStages(Program program);
 
     bool queryCapabilities();
-    std::optional<VkExtent3D> queryImagePlanes() const;
     bool queryTexelPlanes() const;
     bool createSharedObjects();
     std::optional<ShaderModule> createShaderModule(std::span<const std::uint32_t> code) const;
@@ -347,14 +315,10 @@ private:
     std::optional<VkDescriptorSet> allocateSet(VkDescriptorPool pool, VkDescriptorSetLayout layout) const;
     std::optional<RenderTarget> createRenderTarget(VkExtent2D extent, VkFormat format, VkImageUsageFlags usage,
         VkImageAspectFlags aspect, VkDescriptorPool pool) const;
-    std::optional<HostRange> hostRange(const PlaneLayout& layout) const;
-    std::optional<DeviceMemory> importHostMemory(const PlaneLayout& layout, std::uint32_t typeBits,
-        VkDeviceSize size) const;
-    std::optional<ImagePlanes> importImagePlanes(const PlaneLayout& layout, const HostRange& range) const;
-    std::optional<TexelPlanes> stagingTexelPlanes(const PlaneLayout& layout, const HostRange& range) const;
+    std::optional<VkDeviceSize> hostSize(const PlaneLayout& layout) const;
+    std::optional<TexelPlanes> stagingTexelPlanes(const PlaneLayout& layout, VkDeviceSize size) const;
     std::optional<TexelPlanes> texelViews(const PlaneLayout& layout, VkBuffer buffer) const;
-    std::unique_ptr<PlaneImport> importPlanes(const PlaneLayout& layout, const HostRange& range,
-        ImportCache& cache) const;
+    std::unique_ptr<PlaneImport> importPlanes(const PlaneLayout& layout, VkDeviceSize size, ImportCache& cache) const;
     std::shared_ptr<ImportCache> createImportCache(std::uint64_t generation) const;
     PlaneLayout planeLayout(const akira::platform::Nv12Frame& frame) const;
     bool decoderSamplingMatches(const PlaneLayout& layout);
@@ -368,7 +332,7 @@ private:
 
     void record(FrameRecorder& frame) override;
     void renderVideo(FrameRecorder& frame);
-    void recordAcquire(FrameRecorder& frame, PlaneImport& import);
+    void recordAcquire(FrameRecorder& frame, const PlaneImport& import);
     void drawVideoFsr(FrameRecorder& frame, const PlaneImport& import, const FsrState& fsr, VideoPush push);
     void drawPass(VkCommandBuffer cmd, const PipelineKey& key, VkExtent2D extent, VkDescriptorSet set,
         std::span<const std::byte> push);
@@ -389,9 +353,7 @@ private:
     play::ColourAdjustments m_colour;
 
     VkDevice m_device = VK_NULL_HANDLE;
-    PFN_vkGetMemoryHostPointerPropertiesEXT m_get_host_pointer_properties = nullptr;
     Capabilities m_caps;
-    PlanePath m_path = PlanePath::Image;
     DecoderSampling m_decoder_sampling = DecoderSampling::Unchecked;
 
     SharedObjects m_shared;

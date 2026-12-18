@@ -1,4 +1,5 @@
 #include "app/build_info.hpp"
+#include "util/text_trim.hpp"
 
 #include <fstream>
 #include <iterator>
@@ -34,7 +35,7 @@ auto BuildInfo::parse(std::string_view text) -> BuildInfo
         std::string_view line(piece.begin(), piece.end());
         if (!line.empty() && line.back() == '\r')
             line.remove_suffix(1);
-        if (line.find_first_not_of(" \t") == std::string_view::npos)
+        if (akira::text::trimmed(line).empty())
             continue;
         if (const std::optional<std::string> title = heading(line))
         {

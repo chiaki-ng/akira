@@ -6,7 +6,6 @@
 namespace akira::accounts {
 
 enum class Status {
-    Ok,
     NotLinked,
     SessionExpired,
     Offline,
@@ -18,7 +17,6 @@ inline const char* statusName(Status status)
 {
     switch (status)
     {
-        case Status::Ok: return "Ok";
         case Status::NotLinked: return "NotLinked";
         case Status::SessionExpired: return "SessionExpired";
         case Status::Offline: return "Offline";
@@ -29,10 +27,8 @@ inline const char* statusName(Status status)
 }
 
 struct Error {
-    Status status = Status::Ok;
+    Status status = Status::ServerError;
     std::string message;
-
-    bool ok() const { return status == Status::Ok; }
 };
 
 } // namespace akira::accounts

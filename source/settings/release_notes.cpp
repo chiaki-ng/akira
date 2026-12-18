@@ -1,4 +1,5 @@
 #include "settings/release_notes.hpp"
+#include "util/text_trim.hpp"
 
 #include <algorithm>
 #include <optional>
@@ -98,15 +99,6 @@ std::string ReleaseNotes::linked(std::string_view line)
     return kept;
 }
 
-std::string_view ReleaseNotes::trimmed(std::string_view line)
-{
-    const std::size_t first = line.find_first_not_of(" \t");
-    if (first == std::string_view::npos)
-        return {};
-    const std::size_t last = line.find_last_not_of(" \t");
-    return line.substr(first, last - first + 1);
-}
-
 bool ReleaseNotes::isRule(std::string_view line)
 {
     if (line.size() < 3)
@@ -150,7 +142,7 @@ std::string ReleaseNotes::reshaped(std::string_view body)
         const std::size_t end = body.find('\n');
         const std::string_view raw = body.substr(0, end);
         body.remove_prefix(end == std::string_view::npos ? body.size() : end + 1);
-        const std::string_view line = trimmed(raw);
+        const std::string_view line = akira::text::trimmed(raw);
         if (isFence(line)) {
             fenced = !fenced;
             continue;
@@ -161,18 +153,18 @@ std::string ReleaseNotes::reshaped(std::string_view body)
             gap = true;
             continue;
         }
-        const std::string visible(trimmed(linked(withoutImages(line))));
+        const std::string visible(akira::text::trimmed(linked(withoutImages(line))));
         if (visible.empty())
             continue;
         if (visible.starts_with('#')) {
             const std::size_t words = visible.find_first_not_of('#');
             if (words != std::string::npos && visible[words] == ' ') {
-                heading = std::string(trimmed(std::string_view(visible).substr(words)));
+                heading = std::string(akira::text::trimmed(std::string_view(visible).substr(words)));
                 continue;
             }
         }
         if (visible.size() > 2 && (visible[0] == '-' || visible[0] == '*' || visible[0] == '+') && visible[1] == ' ') {
-            emit(std::string(bullet) + std::string(trimmed(std::string_view(visible).substr(2))));
+            emit(std::string(bullet) + std::string(akira::text::trimmed(std::string_view(visible).substr(2))));
             continue;
         }
         emit(visible);

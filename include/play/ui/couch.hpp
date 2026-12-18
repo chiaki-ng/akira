@@ -92,7 +92,7 @@ public:
     void answerArrival(Arrival answer);
 
     void askPasscode(std::uint8_t slot, bool retry, Closed closed);
-    void submitPasscode(const std::string& passcode);
+    void submitPasscode(libchiaking::AccessCode passcode);
     void cancelPasscode();
 
 private:

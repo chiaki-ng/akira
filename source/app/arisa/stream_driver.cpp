@@ -844,11 +844,11 @@ void StreamDriver::onLoginPinNeeded(bool previousWasWrong)
 {
     if (!connection)
         return;
-    const std::string saved = host ? host->getConsolePIN() : std::string();
-    switch (play::StreamRecovery::loginPin(previousWasWrong, saved, true))
+    std::optional<libchiaking::AccessCode> saved = host ? host->consolePin() : std::nullopt;
+    switch (play::StreamRecovery::loginPin(previousWasWrong, saved.has_value(), true))
     {
         case play::StreamRecovery::LoginPinStep::SubmitSaved:
-            if (auto code = libchiaking::AccessCode::parse(saved); code && connection->submitLoginPin(std::move(*code)))
+            if (connection->submitLoginPin(std::move(*saved)))
             {
                 notifier.notify(services.strings.text("akira/stream/auto_login_pin"));
                 return;
@@ -876,10 +876,10 @@ void StreamDriver::submitLoginPin(libchiaking::AccessCode pin)
     if (!connection->submitLoginPin(pin.clone()))
         log::warning("[ARISA] the login PIN could not be sent");
     loginPinEntered = true;
-    if (host && !consoles::ConsoleActions(services.hosts, services.store, services.accounts, services.developer,
-                     services.wireGuard, services.core)
-                     .setConsolePin(*host, std::string(pin.text())))
-        log::warning("[ARISA] the login PIN for {} was not saved", host->getHostName());
+    if (host)
+        consoles::ConsoleActions(services.hosts, services.store, services.accounts, services.developer, services.wireGuard,
+            services.core)
+            .setConsolePin(*host, std::move(pin));
 }
 
 void StreamDriver::cancelLoginPin()

@@ -101,6 +101,7 @@ std::optional<Shelf::Bytes> Shelf::load(const std::string& url)
 
 void Shelf::save(const std::string& url, const Bytes& bytes)
 {
+    std::shared_lock<std::shared_mutex> writing(clearing);
     if (!prepared())
         return;
     const std::filesystem::path path = pathFor(url);
@@ -110,6 +111,7 @@ void Shelf::save(const std::string& url, const Bytes& bytes)
     if (!written(temporary, bytes))
     {
         std::filesystem::remove(temporary, error);
+        writing.unlock();
         turnOff(akira::text::format("could not write {}", temporary.string()));
         return;
     }
@@ -118,6 +120,7 @@ void Shelf::save(const std::string& url, const Bytes& bytes)
     if (error)
     {
         std::filesystem::remove(temporary, error);
+        writing.unlock();
         turnOff(akira::text::format("could not replace {}", path.string()));
     }
 }
@@ -145,6 +148,7 @@ void Shelf::turnOff(const std::string& reason)
 void Shelf::clear()
 {
     {
+        std::unique_lock<std::shared_mutex> emptying(clearing);
         std::lock_guard<std::mutex> lock(diskMutex);
         std::error_code ignored;
         std::filesystem::remove_all(directory, ignored);

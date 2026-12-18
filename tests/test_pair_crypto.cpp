@@ -5,12 +5,14 @@
 #include <libchiaking/platform/crypto/openssl/provider.hpp>
 #include <libchiaking/platform/runtime/random_provider.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <cstring>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -33,41 +35,39 @@ std::vector<uint8_t> hexToBytes(const std::string& hex)
     return out;
 }
 
-std::string bytesToHex(const uint8_t* p, std::size_t n)
+std::string bytesToHex(std::span<const std::byte> bytes)
 {
     static const char* d = "0123456789abcdef";
     std::string out;
-    out.reserve(n * 2);
-    for (std::size_t i = 0; i < n; i++) {
-        out.push_back(d[p[i] >> 4]);
-        out.push_back(d[p[i] & 0x0f]);
+    out.reserve(bytes.size() * 2);
+    for (const std::byte value : bytes) {
+        out.push_back(d[std::to_integer<int>(value) >> 4]);
+        out.push_back(d[std::to_integer<int>(value) & 0x0f]);
     }
     return out;
 }
 
-std::string vecHex(const std::vector<uint8_t>& v)
+std::vector<std::byte> sealedOf(const std::vector<uint8_t>& desktopPub, const std::vector<uint8_t>& iv,
+                                const std::vector<uint8_t>& ct, const std::vector<uint8_t>& mac)
 {
-    return bytesToHex(v.data(), v.size());
+    std::vector<std::byte> s{std::byte{'A'}, std::byte{'K'}, std::byte{'P'}, std::byte{'R'}, std::byte{1}};
+    const auto append = [&s](const std::vector<uint8_t>& part) {
+        for (const uint8_t value : part)
+            s.push_back(std::byte{value});
+    };
+    append(desktopPub);
+    append(iv);
+    const auto n = static_cast<uint32_t>(ct.size());
+    for (const int shift : {24, 16, 8, 0})
+        s.push_back(static_cast<std::byte>(n >> shift));
+    append(ct);
+    append(mac);
+    return s;
 }
 
-std::vector<uint8_t> buildSealed(const uint8_t* desktopPub, const uint8_t* iv,
-                                 const std::vector<uint8_t>& ct, const uint8_t* mac)
+libchiaking::AccessCode code(const char* text)
 {
-    std::vector<uint8_t> s;
-    const char magic[4] = {'A', 'K', 'P', 'R'};
-    s.insert(s.end(), magic, magic + 4);
-    s.push_back(1);
-    s.insert(s.end(), desktopPub, desktopPub + consoles::kPubKeyLen);
-    s.insert(s.end(), iv, iv + consoles::kIvLen);
-    uint32_t n = static_cast<uint32_t>(ct.size());
-    s.push_back(static_cast<uint8_t>(n >> 24));
-    s.push_back(static_cast<uint8_t>(n >> 16));
-    s.push_back(static_cast<uint8_t>(n >> 8));
-    s.push_back(static_cast<uint8_t>(n));
-    s.insert(s.end(), ct.begin(), ct.end());
-    if (mac != nullptr)
-        s.insert(s.end(), mac, mac + consoles::kMacLen);
-    return s;
+    return *libchiaking::AccessCode::parse(text);
 }
 
 const char* kCode = "4729";
@@ -75,9 +75,6 @@ const char* kPayload = "{\"duid\":\"0000000700410080deadbeefdeadbeefdeadbeefdead
 
 const char* kDesktopPubHex =
     "d65a93977caa3d1b081852ff57a79e465f1660577304baead505dd3a48589cf350185e895372df6221ea3a137557e473fddb6755f05bd507c3c533fce9c91285";
-const char* kSharedHex = "ccfc261f58193c98ca4ad4a53bbac6f0ee29bc4d48438090446908622ca79af6";
-const char* kKeyEncHex = "36880b0f7643f30e922a3a7863104225e3f3ef5906959ec080153c9f230ed8a7";
-const char* kKeyMacHex = "22855abe398d7b565d85ef55bc9f24219cd27a3cb3a08233052676f5b0e6913e";
 const char* kCtHex =
     "8a282fbdd682557a80e1c5fe349db4cbaf421ade29717f0157c0803726a50dbc4d67edd12f8b53b285eaeecf0d42386cd6bfae8c847b274541c5cbf94b4be4f7c6d983ed7c417dc5f4f91b";
 const char* kMacHex = "ba5f8878332de6941f9796222c83e4c716a12f114604443b3310e097cb7a1310";
@@ -120,103 +117,68 @@ private:
 
 }
 
-TEST(pair_crypto_kat_matches_go_vector)
+TEST(pair_crypto_seal_matches_the_go_ciphertext)
 {
     FixedP256Key switchKey{std::vector<uint8_t>(32, 0x11)};
-    std::vector<uint8_t> desktopPub = hexToBytes(kDesktopPubHex);
-    std::vector<uint8_t> saltNonce(consoles::kSaltNonceLen, 0x33);
-    std::vector<uint8_t> iv(consoles::kIvLen, 0x44);
-    std::vector<uint8_t> payload(kPayload, kPayload + std::strlen(kPayload));
+    const std::vector<uint8_t> desktopPub = hexToBytes(kDesktopPubHex);
+    consoles::KeyExchange::Hello hello;
+    std::ranges::transform(desktopPub, hello.switchKey.begin(), [](uint8_t value) { return std::byte{value}; });
+    hello.saltNonce.fill(std::byte{0x33});
+    consoles::KeyExchange::Iv iv;
+    iv.fill(std::byte{0x44});
 
-    uint8_t shared[consoles::kSharedLen];
-    CHECK(consoles::KeyExchange::ecdhShared(switchKey, desktopPub.data(), shared));
-    CHECK_EQ(bytesToHex(shared, consoles::kSharedLen), std::string(kSharedHex));
-
-    uint8_t keyEnc[consoles::kKeyLen], keyMac[consoles::kKeyLen];
-    consoles::deriveKeys(shared, saltNonce.data(), saltNonce.size(), kCode, keyEnc, keyMac);
-    CHECK_EQ(bytesToHex(keyEnc, consoles::kKeyLen), std::string(kKeyEncHex));
-    CHECK_EQ(bytesToHex(keyMac, consoles::kKeyLen), std::string(kKeyMacHex));
-
-    std::vector<uint8_t> ct(payload.size());
-    consoles::aes256CtrXor(keyEnc, iv.data(), payload.data(), ct.data(), payload.size());
-    CHECK_EQ(vecHex(ct), std::string(kCtHex));
-
-    std::vector<uint8_t> prefix = buildSealed(desktopPub.data(), iv.data(), ct, nullptr);
-    uint8_t mac[consoles::kMacLen];
-    consoles::hmacSha256(keyMac, consoles::kKeyLen, prefix.data(), prefix.size(), mac);
-    CHECK_EQ(bytesToHex(mac, consoles::kMacLen), std::string(kMacHex));
+    consoles::KeyExchange exchange{openssl, entropy};
+    const auto sealed = exchange.seal(hello, switchKey, iv, std::as_bytes(std::span(std::string_view(kPayload))), code(kCode));
+    REQUIRE(sealed.has_value());
+    const auto ct = std::span(*sealed).subspan(consoles::KeyExchange::sealedHeaderSize,
+        sealed->size() - consoles::KeyExchange::sealedHeaderSize - consoles::KeyExchange::macSize);
+    CHECK_EQ(bytesToHex(ct), std::string(kCtHex));
 }
 
 TEST(pair_crypto_open_interops_with_go_sealed)
 {
     FixedP256Key switchKey{std::vector<uint8_t>(32, 0x11)};
-    std::vector<uint8_t> desktopPub = hexToBytes(kDesktopPubHex);
-    std::vector<uint8_t> iv(consoles::kIvLen, 0x44);
-    std::vector<uint8_t> ct = hexToBytes(kCtHex);
-    std::vector<uint8_t> mac = hexToBytes(kMacHex);
-    std::string payload(kPayload);
-
-    consoles::Hello hello;
-    std::memset(hello.switchPub, 0, consoles::kPubKeyLen);
-    std::memset(hello.saltNonce, 0x33, consoles::kSaltNonceLen);
-
-    std::vector<uint8_t> sealed = buildSealed(desktopPub.data(), iv.data(), ct, mac.data());
+    const std::vector<std::byte> sealed =
+        sealedOf(hexToBytes(kDesktopPubHex), std::vector<uint8_t>(16, 0x44), hexToBytes(kCtHex), hexToBytes(kMacHex));
+    consoles::KeyExchange::Hello hello;
+    hello.saltNonce.fill(std::byte{0x33});
 
     consoles::KeyExchange exchange{openssl, entropy};
-    std::vector<uint8_t> out;
-    consoles::OpenResult r = exchange.openSealed(hello, switchKey, sealed.data(), sealed.size(), kCode, out);
-    CHECK(r == consoles::OpenResult::Ok);
-    CHECK_EQ(std::string(out.begin(), out.end()), payload);
+    const auto opened = exchange.open(hello, switchKey, sealed, code(kCode));
+    REQUIRE(opened.has_value());
+    CHECK_EQ(std::string(opened->view().begin(), opened->view().end()), std::string(kPayload));
 
-    std::vector<uint8_t> out2;
-    consoles::OpenResult wrong = exchange.openSealed(hello, switchKey, sealed.data(), sealed.size(), "0000", out2);
-    CHECK(wrong == consoles::OpenResult::BadMac);
+    const auto wrong = exchange.open(hello, switchKey, sealed, code("0000"));
+    CHECK(!wrong && wrong.error() == consoles::KeyExchange::OpenFailure::badMac);
 
-    std::vector<uint8_t> tampered = sealed;
-    tampered[90] ^= 0x01;
-    std::vector<uint8_t> out3;
-    consoles::OpenResult t = exchange.openSealed(hello, switchKey, tampered.data(), tampered.size(), kCode, out3);
-    CHECK(t == consoles::OpenResult::BadMac);
+    std::vector<std::byte> tampered = sealed;
+    tampered[90] ^= std::byte{0x01};
+    const auto changed = exchange.open(hello, switchKey, tampered, code(kCode));
+    CHECK(!changed && changed.error() == consoles::KeyExchange::OpenFailure::badMac);
+
+    const auto cut = exchange.open(hello, switchKey, std::span(sealed).first(sealed.size() - 1), code(kCode));
+    CHECK(!cut && cut.error() == consoles::KeyExchange::OpenFailure::malformed);
 }
 
 TEST(pair_crypto_generated_keys_round_trip)
 {
     consoles::KeyExchange exchange{openssl, entropy};
-    consoles::Hello hello;
-    auto switchKey = exchange.makeHello(hello);
-    CHECK(switchKey != nullptr);
+    auto switchSide = exchange.offer();
+    auto desktopSide = exchange.offer();
+    REQUIRE(switchSide.has_value());
+    REQUIRE(desktopSide.has_value());
 
-    uint8_t desktopPub[consoles::kPubKeyLen];
-    auto desktopKey = exchange.generateKeypair(desktopPub);
-    CHECK(desktopKey != nullptr);
+    consoles::KeyExchange::Iv iv;
+    CHECK(entropy.fill_bytes(iv).has_value());
+    const std::string payload("resume-on-console credentials blob");
+    const auto sealed =
+        exchange.seal(switchSide->hello, *desktopSide->key, iv, std::as_bytes(std::span(payload)), code("1234"));
+    REQUIRE(sealed.has_value());
 
-    uint8_t shared[consoles::kSharedLen];
-    CHECK(consoles::KeyExchange::ecdhShared(*desktopKey, hello.switchPub, shared));
+    const auto opened = exchange.open(switchSide->hello, *switchSide->key, *sealed, code("1234"));
+    REQUIRE(opened.has_value());
+    CHECK_EQ(std::string(opened->view().begin(), opened->view().end()), payload);
 
-    uint8_t sharedRev[consoles::kSharedLen];
-    CHECK(consoles::KeyExchange::ecdhShared(*switchKey, desktopPub, sharedRev));
-    CHECK_EQ(bytesToHex(shared, consoles::kSharedLen), bytesToHex(sharedRev, consoles::kSharedLen));
-
-    uint8_t keyEnc[consoles::kKeyLen], keyMac[consoles::kKeyLen];
-    consoles::deriveKeys(shared, hello.saltNonce, consoles::kSaltNonceLen, "1234", keyEnc, keyMac);
-
-    uint8_t iv[consoles::kIvLen];
-    CHECK(entropy.fill_bytes(std::as_writable_bytes(std::span{iv})).has_value());
-    std::string payload("resume-on-console credentials blob");
-    std::vector<uint8_t> ct(payload.size());
-    consoles::aes256CtrXor(keyEnc, iv, reinterpret_cast<const uint8_t*>(payload.data()), ct.data(), payload.size());
-
-    std::vector<uint8_t> prefix = buildSealed(desktopPub, iv, ct, nullptr);
-    uint8_t mac[consoles::kMacLen];
-    consoles::hmacSha256(keyMac, consoles::kKeyLen, prefix.data(), prefix.size(), mac);
-    std::vector<uint8_t> sealed = buildSealed(desktopPub, iv, ct, mac);
-
-    std::vector<uint8_t> out;
-    consoles::OpenResult r = exchange.openSealed(hello, *switchKey, sealed.data(), sealed.size(), "1234", out);
-    CHECK(r == consoles::OpenResult::Ok);
-    CHECK_EQ(std::string(out.begin(), out.end()), payload);
-
-    std::vector<uint8_t> out2;
-    consoles::OpenResult wrong = exchange.openSealed(hello, *switchKey, sealed.data(), sealed.size(), "9999", out2);
-    CHECK(wrong == consoles::OpenResult::BadMac);
+    const auto wrong = exchange.open(switchSide->hello, *switchSide->key, *sealed, code("9999"));
+    CHECK(!wrong && wrong.error() == consoles::KeyExchange::OpenFailure::badMac);
 }

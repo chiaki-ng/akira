@@ -10,7 +10,7 @@
 
 #include "network/dns_client.hpp"
 #include "network/network_facts.hpp"
-#include "network/ipv4_address.hpp"
+#include <libchiaking/platform/platform.hpp>
 
 namespace akira::network {
 
@@ -48,10 +48,9 @@ struct SonyDnsReport {
     }
 };
 
-inline bool isBlockedSonyAddress(Ipv4Address address)
+inline bool isBlockedSonyAddress(libchiaking::platform::IpAddress address)
 {
-    const uint32_t hostOrder = ntohl(address.networkOrder());
-    return (hostOrder >> 24) == 127 || hostOrder == 0;
+    return address.is_loopback() || address.is_unspecified();
 }
 
 inline DnsVerdict classifySonyAnswer(std::span<const DnsClient::Record> records)

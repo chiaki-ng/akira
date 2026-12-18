@@ -25,7 +25,7 @@ void CouchHapticsProvider::prepare(play::HapticManager& haptics)
     if (!path.available)
         return;
 
-    haptics.setProfile(m_controllers.rumbleProfile(
+    haptics.apply(m_controllers.rumbleProfile(
         hid::HidPadSettingsProvider::resolveKey(m_controllers, path.kind == platform::PadPathKind::JoyCon)));
 }
 

@@ -42,8 +42,9 @@ bool HevcDecoder::initCodec(bool hevc, bool, int width, int height)
         log::error("HevcDecoder: FFmpeg has no HEVC decoder");
         return false;
     }
+    m_decoded.reset(av_frame_alloc());
     m_context.reset(avcodec_alloc_context3(codec));
-    if (!m_context)
+    if (!m_context || !m_decoded)
         return false;
     m_context->flags |= AV_CODEC_FLAG_OUTPUT_CORRUPT;
     m_context->flags2 |= AV_CODEC_FLAG2_FAST;
@@ -66,7 +67,7 @@ bool HevcDecoder::initVideo(int width, int height)
     m_video_width = width;
     m_video_height = height;
     m_waiting_for_keyframe = true;
-    return m_context != nullptr;
+    return static_cast<bool>(m_context);
 }
 
 void HevcDecoder::updateResolution(int width, int height)
@@ -159,7 +160,9 @@ bool HevcDecoder::sendStoredParameterSets(Clock::time_point entry)
 
 bool HevcDecoder::send(const AVBufferHandle& data, std::size_t size, Clock::time_point entry)
 {
-    AVPacketGuard packet;
+    AVPacketHandle packet(av_packet_alloc());
+    if (!packet)
+        return false;
     packet->buf = av_buffer_ref(data.get());
     if (!packet->buf)
         return false;
@@ -168,7 +171,7 @@ bool HevcDecoder::send(const AVBufferHandle& data, std::size_t size, Clock::time
 
     while (true)
     {
-        const int rc = avcodec_send_packet(m_context.get(), packet);
+        const int rc = avcodec_send_packet(m_context.get(), packet.get());
         if (rc == 0)
             return drain(entry);
         if (rc != AVERROR(EAGAIN))
@@ -187,7 +190,7 @@ bool HevcDecoder::drain(Clock::time_point entry)
 {
     while (true)
     {
-        const int rc = avcodec_receive_frame(m_context.get(), m_decoded);
+        const int rc = avcodec_receive_frame(m_context.get(), m_decoded.get());
         if (rc == AVERROR(EAGAIN) || rc == AVERROR_EOF)
             return true;
         if (rc < 0)
@@ -200,8 +203,8 @@ bool HevcDecoder::drain(Clock::time_point entry)
         if (m_decoded->flags & AV_FRAME_FLAG_CORRUPT)
             m_last_corrupt = true;
         else
-            emit(*m_decoded.frame, entry);
-        av_frame_unref(m_decoded);
+            emit(*m_decoded.get(), entry);
+        av_frame_unref(m_decoded.get());
     }
 }
 

@@ -2,9 +2,11 @@
 
 #include <algorithm>
 #include <bit>
-#include <cstdlib>
+#include <optional>
 #include <span>
 #include <utility>
+
+#include "util/aligned_buffer.hpp"
 
 namespace akira::platform::vulkan
 {
@@ -27,19 +29,17 @@ public:
             vkDestroyBuffer(m_device, m_buffer, nullptr);
         if (m_memory)
             vkFreeMemory(m_device, m_memory, nullptr);
-        else
-            std::free(m_heap);
     }
 
     Block(const Block&) = delete;
     Block& operator=(const Block&) = delete;
 
-    std::span<std::byte> bytes() const override { return {static_cast<std::byte*>(m_heap), m_size}; }
+    std::span<std::byte> bytes() const override { return m_heap ? m_heap->bytes() : std::span<std::byte>{}; }
     OutputHandle handle() const override { return OutputHandle{std::bit_cast<std::uint64_t>(m_buffer)}; }
 
     std::expected<void, OutputFailure> build(std::uint64_t alignment)
     {
-        m_heap = std::aligned_alloc(alignment, m_size);
+        m_heap = AlignedBuffer::allocate(m_size, alignment);
         if (!m_heap)
             return std::unexpected(OutputFailure{"aligned_alloc", static_cast<std::int64_t>(m_size)});
         return import();
@@ -53,7 +53,7 @@ private:
         if (!properties)
             return std::unexpected(OutputFailure{"vkGetMemoryHostPointerPropertiesEXT", 0});
         VkMemoryHostPointerPropertiesEXT pointer{.sType = VK_STRUCTURE_TYPE_MEMORY_HOST_POINTER_PROPERTIES_EXT};
-        if (const VkResult r = properties(m_device, VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT, m_heap, &pointer);
+        if (const VkResult r = properties(m_device, VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT, m_heap->data(), &pointer);
             r != VK_SUCCESS)
             return std::unexpected(OutputFailure{"vkGetMemoryHostPointerPropertiesEXT", r});
 
@@ -79,7 +79,7 @@ private:
         const VkImportMemoryHostPointerInfoEXT hostPointer{
             .sType = VK_STRUCTURE_TYPE_IMPORT_MEMORY_HOST_POINTER_INFO_EXT,
             .handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT,
-            .pHostPointer = m_heap,
+            .pHostPointer = m_heap->data(),
         };
         const VkMemoryAllocateInfo allocate{
             .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
@@ -96,7 +96,7 @@ private:
 
     VkDevice m_device;
     std::uint64_t m_size;
-    void* m_heap = nullptr;
+    std::optional<AlignedBuffer> m_heap;
     VkDeviceMemory m_memory = VK_NULL_HANDLE;
     VkBuffer m_buffer = VK_NULL_HANDLE;
 };

@@ -22,6 +22,7 @@ deko3d::VideoFrame Nv12FrameSource::describe(std::shared_ptr<const Nv12Frame> fr
         .chromaPitch = frame->chroma().pitch,
         .layout = deko3d::PlaneLayout::PitchLinear,
         .cacheKey = (frame->generation() << 8) | frame->slot(),
+        .generation = frame->generation(),
         .lifetime = std::move(frame),
         .prepareCpuRead = [storage, size] { armDCacheFlush(storage, size); },
     };

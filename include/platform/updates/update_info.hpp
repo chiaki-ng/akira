@@ -1,13 +1,14 @@
 #pragma once
 
 #include <cstdint>
+#include <expected>
+#include <optional>
 #include <string>
 
 namespace akira::platform
 {
 
 struct UpdateInfo {
-    bool available = false;
     std::string version;
     std::string tag;
     std::string channel;
@@ -17,7 +18,8 @@ struct UpdateInfo {
     std::string notesUrl;
     std::string notes;
     int64_t size = 0;
-    std::string error;
 };
+
+using UpdateCheckResult = std::expected<std::optional<UpdateInfo>, std::string>;
 
 }

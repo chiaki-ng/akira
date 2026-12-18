@@ -223,7 +223,7 @@ TEST(arisa_couch_arrival_and_passcode_report_back)
     CHECK(couch.view().get().passcode->retry);
     couch.askPasscode(3, false, [&] { ++closed; });
     CHECK(couch.view().get().passcode->slot == 2);
-    couch.submitPasscode("1234");
+    couch.submitPasscode(*libchiaking::AccessCode::parse("1234"));
     CHECK(closed == 1);
     REQUIRE(table.passcodes.size() == 1);
     CHECK(table.passcodes.front() == std::make_pair(std::uint8_t{ 2 }, std::string("1234")));

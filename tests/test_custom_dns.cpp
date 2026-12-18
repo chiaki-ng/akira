@@ -26,6 +26,6 @@ TEST(custom_dns_leaves_other_names_to_the_system)
 
 TEST(custom_dns_has_built_in_servers)
 {
-    CHECK(CustomDns::DefaultServers[0].toString() == "1.1.1.1");
-    CHECK(CustomDns::DefaultServers[1].toString() == "8.8.8.8");
+    CHECK(libchiaking::platform::to_string(CustomDns::DefaultServers[0]) == "1.1.1.1");
+    CHECK(libchiaking::platform::to_string(CustomDns::DefaultServers[1]) == "8.8.8.8");
 }

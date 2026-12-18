@@ -64,8 +64,8 @@ void ConsoleSettings::read(const toml::table& config)
                 record.firmware = firmwareFromTarget(*val);
             if (auto val = (*row)["hardware_id"].value<std::string_view>())
                 record.hardwareId = libchiaking::consoles::HardwareId::parse(*val);
-            if (auto val = (*row)["console_pin"].value<std::string>())
-                record.consolePin = *val;
+            if (auto val = (*row)["console_pin"].value<std::string_view>())
+                record.consolePin = libchiaking::AccessCode::parse(*val);
             if (auto val = (*row)["haptic"].value<int64_t>())
                 record.haptic = static_cast<int>(*val);
             const bool ps5 = record.firmware && record.firmware->generation() == libchiaking::consoles::Generation::ps5;
@@ -155,7 +155,7 @@ toml::table ConsoleSettings::rowOf(const HostRecord& record)
     row.insert("target", targetOf(record.firmware));
     if (record.hardwareId) row.insert("hardware_id", record.hardwareId->text());
     row.insert("host_type", std::to_underlying(record.hostType));
-    if (!record.consolePin.empty()) row.insert("console_pin", record.consolePin);
+    if (record.consolePin) row.insert("console_pin", std::string(record.consolePin->text()));
     if (!record.remoteDuid.empty()) row.insert("remote_duid", record.remoteDuid);
     if (record.haptic >= 0) row.insert("haptic", record.haptic);
     if (record.pinnedTakionVersion) row.insert("takion_version", static_cast<int64_t>(*record.pinnedTakionVersion));

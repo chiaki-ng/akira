@@ -40,16 +40,16 @@ TEST(register_flow_pin_refusals_map_each_error)
 {
     RegisterFlow flow;
     flow.beginPin();
-    CHECK(!flow.pinRefused(akira::consoles::HOST_REGISTER_OK).has_value());
+    CHECK(!flow.pinRefused(akira::consoles::RegisterStart{}).has_value());
     CHECK(flow.registering());
 
-    CHECK(flow.pinRefused(akira::consoles::HOST_REGISTER_ERROR_SETTING_PSNACCOUNTID) == RegisterFlow::Refusal::AccountId);
+    CHECK(flow.pinRefused(akira::consoles::RegisterStart{std::unexpected(akira::consoles::RegisterRefusal::accountId)}) == RegisterFlow::Refusal::AccountId);
     CHECK(!flow.registering());
-    CHECK(flow.pinRefused(akira::consoles::HOST_REGISTER_ERROR_SETTING_PSNONLINEID) == RegisterFlow::Refusal::OnlineId);
-    CHECK(flow.pinRefused(akira::consoles::HOST_REGISTER_ERROR_UNDEFINED_TARGET) == RegisterFlow::Refusal::ConsoleType);
-    CHECK(flow.pinRefused(akira::consoles::HOST_REGISTER_ERROR_HOLEPUNCH) == RegisterFlow::Refusal::Failed);
-    CHECK(flow.pinRefused(akira::consoles::HOST_REGISTER_ERROR_INVALID_PIN) == RegisterFlow::Refusal::Pin);
-    CHECK(flow.pinRefused(akira::consoles::HOST_REGISTER_ERROR_NO_THREAD) == RegisterFlow::Refusal::Failed);
+    CHECK(flow.pinRefused(akira::consoles::RegisterStart{std::unexpected(akira::consoles::RegisterRefusal::onlineId)}) == RegisterFlow::Refusal::OnlineId);
+    CHECK(flow.pinRefused(akira::consoles::RegisterStart{std::unexpected(akira::consoles::RegisterRefusal::consoleType)}) == RegisterFlow::Refusal::ConsoleType);
+    CHECK(flow.pinRefused(akira::consoles::RegisterStart{std::unexpected(akira::consoles::RegisterRefusal::holepunch)}) == RegisterFlow::Refusal::Failed);
+    CHECK(flow.pinRefused(akira::consoles::RegisterStart{std::unexpected(akira::consoles::RegisterRefusal::invalidPin)}) == RegisterFlow::Refusal::Pin);
+    CHECK(flow.pinRefused(akira::consoles::RegisterStart{std::unexpected(akira::consoles::RegisterRefusal::noThread)}) == RegisterFlow::Refusal::Failed);
 }
 
 TEST(register_flow_internet_refuses_a_second_start)
@@ -58,9 +58,9 @@ TEST(register_flow_internet_refuses_a_second_start)
     CHECK(flow.beginInternet());
     CHECK(flow.registering());
     CHECK(!flow.beginInternet());
-    CHECK(flow.internetStarted(akira::consoles::HOST_REGISTER_OK));
+    CHECK(flow.internetStarted(akira::consoles::RegisterStart{}));
     CHECK(flow.registering());
-    CHECK(!flow.internetStarted(akira::consoles::HOST_REGISTER_ERROR_HOLEPUNCH));
+    CHECK(!flow.internetStarted(akira::consoles::RegisterStart{std::unexpected(akira::consoles::RegisterRefusal::holepunch)}));
     CHECK(!flow.registering());
 }
 

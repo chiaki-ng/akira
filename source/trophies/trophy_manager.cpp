@@ -110,11 +110,12 @@ accounts::Error TrophyManager::failureOf(const Unanswered& cause)
     return {accounts::Status::ServerError, message};
 }
 
-void TrophyManager::deliverNotLinked(const ErrorCallback& onError) const
+template <typename Value>
+void TrophyManager::deliverNotLinked(Answer<Value> done) const
 {
-    dispatcher.post([onError]() {
-        if (onError)
-            onError(accounts::Status::NotLinked, "PSN account not linked");
+    dispatcher.post([done = std::move(done)]() {
+        if (done)
+            done(std::unexpected(accounts::Error{accounts::Status::NotLinked, "PSN account not linked"}));
     });
 }
 
@@ -155,39 +156,31 @@ auto TrophyManager::current(const Request& request) const -> bool
 }
 
 template <typename Value>
-void TrophyManager::deliver(const Request& request, Value value, Callback<Value> onSuccess) const
+void TrophyManager::deliver(const Request& request, std::expected<Value, accounts::Error> answer,
+                            Answer<Value> done) const
 {
     const uint64_t asked = request.generation;
-    dispatcher.post([this, asked, value = std::move(value), onSuccess = std::move(onSuccess)]() {
+    dispatcher.post([this, asked, answer = std::move(answer), done = std::move(done)]() {
         {
             std::lock_guard<std::mutex> lock(mutex);
             if (asked != generation)
                 return;
         }
-        if (onSuccess)
-            onSuccess(value);
+        if (done)
+            done(answer);
     });
 }
 
+template <typename Value>
 void TrophyManager::deliverFailure(const Request& request, const Unanswered& cause, const char* what,
-                                   ErrorCallback onError) const
+                                   Answer<Value> done) const
 {
     if (cause.is_cancelled() || !current(request))
         return;
 
-    const accounts::Error error = failureOf(cause);
+    accounts::Error error = failureOf(cause);
     log::error("Trophy: {} failed with {} ({})", what, accounts::statusName(error.status), error.message);
-
-    const uint64_t asked = request.generation;
-    dispatcher.post([this, asked, error, onError = std::move(onError)]() {
-        {
-            std::lock_guard<std::mutex> lock(mutex);
-            if (asked != generation)
-                return;
-        }
-        if (onError)
-            onError(error.status, error.message);
-    });
+    deliver<Value>(request, std::unexpected(std::move(error)), std::move(done));
 }
 
 void TrophyManager::flushCache()
@@ -275,16 +268,16 @@ void TrophyManager::logLibrary(const std::vector<Title>& titles) const
     }
 }
 
-void TrophyManager::fetchSummary(bool forceRefresh, Callback<Summary> onSuccess, ErrorCallback onError)
+void TrophyManager::fetchSummary(bool forceRefresh, Answer<Summary> done)
 {
     std::optional<Request> pending = begin();
     if (!pending)
     {
-        deliverNotLinked(onError);
+        deliverNotLinked(std::move(done));
         return;
     }
 
-    http.submit([this, request = std::move(*pending), forceRefresh, onSuccess, onError](HttpSession&) {
+    http.submit([this, request = std::move(*pending), forceRefresh, done](HttpSession&) {
         if (!current(request))
             return;
         if (forceRefresh)
@@ -293,7 +286,7 @@ void TrophyManager::fetchSummary(bool forceRefresh, Callback<Summary> onSuccess,
         auto summary = trophies().summary_of(*request.user, request.stop);
         if (!summary)
         {
-            deliverFailure(request, summary.error(), "summary fetch", onError);
+            deliverFailure(request, summary.error(), "summary fetch", done);
             return;
         }
 
@@ -301,47 +294,47 @@ void TrophyManager::fetchSummary(bool forceRefresh, Callback<Summary> onSuccess,
             summary->level, summary->tier, summary->progress, summary->earned.total(),
             summary->earned.platinum, summary->earned.gold, summary->earned.silver, summary->earned.bronze);
 
-        deliver(request, std::move(summary).value(), onSuccess);
+        deliver<Summary>(request, std::move(summary).value(), done);
     });
 }
 
-void TrophyManager::fetchProfile(Callback<Profile> onSuccess, ErrorCallback onError)
+void TrophyManager::fetchProfile(Answer<Profile> done)
 {
     std::optional<Request> pending = begin();
     if (!pending)
     {
-        deliverNotLinked(onError);
+        deliverNotLinked(std::move(done));
         return;
     }
 
-    http.submit([this, request = std::move(*pending), onSuccess, onError](HttpSession&) {
+    http.submit([this, request = std::move(*pending), done](HttpSession&) {
         if (!current(request))
             return;
 
         auto profile = request.user->get_my_profile(request.stop);
         if (!profile)
         {
-            deliverFailure(request, profile.error(), "profile fetch", onError);
+            deliverFailure(request, profile.error(), "profile fetch", done);
             return;
         }
 
         log::info("PSN profile: {} plus={} avatar={}", profile->online_id,
             profile->membership.is_ps_plus_member().value_or(false), profile->avatar_url.has_value());
 
-        deliver(request, std::move(profile).value(), onSuccess);
+        deliver<Profile>(request, std::move(profile).value(), done);
     });
 }
 
-void TrophyManager::fetchLibrary(bool forceRefresh, Callback<std::vector<Title>> onSuccess, ErrorCallback onError)
+void TrophyManager::fetchLibrary(bool forceRefresh, Answer<std::vector<Title>> done)
 {
     std::optional<Request> pending = begin();
     if (!pending)
     {
-        deliverNotLinked(onError);
+        deliverNotLinked(std::move(done));
         return;
     }
 
-    http.submit([this, request = std::move(*pending), forceRefresh, onSuccess, onError](HttpSession&) {
+    http.submit([this, request = std::move(*pending), forceRefresh, done](HttpSession&) {
         if (!current(request))
             return;
         if (forceRefresh)
@@ -350,7 +343,7 @@ void TrophyManager::fetchLibrary(bool forceRefresh, Callback<std::vector<Title>>
         auto titles = trophies().titles_of(*request.user, request.stop);
         if (!titles)
         {
-            deliverFailure(request, titles.error(), "library fetch", onError);
+            deliverFailure(request, titles.error(), "library fetch", done);
             return;
         }
 
@@ -363,21 +356,20 @@ void TrophyManager::fetchLibrary(bool forceRefresh, Callback<std::vector<Title>>
         logLibrary(*titles);
         prefetchIcons(*titles);
 
-        deliver(request, std::move(titles).value(), onSuccess);
+        deliver<std::vector<Title>>(request, std::move(titles).value(), done);
     });
 }
 
-void TrophyManager::fetchTitleDetail(const Title& title, bool forceRefresh,
-    Callback<TitleTrophies> onSuccess, ErrorCallback onError)
+void TrophyManager::fetchTitleDetail(const Title& title, bool forceRefresh, Answer<TitleTrophies> done)
 {
     std::optional<Request> pending = begin();
     if (!pending)
     {
-        deliverNotLinked(onError);
+        deliverNotLinked(std::move(done));
         return;
     }
 
-    http.submit([this, request = std::move(*pending), title, forceRefresh, onSuccess, onError](HttpSession&) {
+    http.submit([this, request = std::move(*pending), title, forceRefresh, done](HttpSession&) {
         if (!current(request))
             return;
         if (forceRefresh)
@@ -386,14 +378,14 @@ void TrophyManager::fetchTitleDetail(const Title& title, bool forceRefresh,
         auto detail = trophies().trophies_of(*request.user, title, request.stop);
         if (!detail)
         {
-            deliverFailure(request, detail.error(), "detail fetch", onError);
+            deliverFailure(request, detail.error(), "detail fetch", done);
             return;
         }
 
         log::info("Trophy detail {}: {} trophies across {} group(s)",
             title.id.text(), detail->trophies.size(), detail->groups.size());
 
-        deliver(request, std::move(detail).value(), onSuccess);
+        deliver<TitleTrophies>(request, std::move(detail).value(), done);
     });
 }
 
@@ -533,25 +525,21 @@ void TrophyManager::runStaleCheck()
 
     log::info("Trophy: titles passed the core's cache lifetime, refreshing in the background");
 
-    fetchSummary(false,
-        [this](const Summary& summary) {
-            if (summaryObserver)
-                summaryObserver(summary);
-        },
-        [](accounts::Status status, const std::string& message) {
+    fetchSummary(false, [this](const std::expected<Summary, accounts::Error>& summary) {
+        if (!summary)
             log::warning("Trophy: background summary refresh failed [{}] {}",
-                accounts::statusName(status), message);
-        });
+                accounts::statusName(summary.error().status), summary.error().message);
+        else if (summaryObserver)
+            summaryObserver(*summary);
+    });
 
-    fetchLibrary(false,
-        [this](const std::vector<Title>& titles) {
-            if (libraryObserver)
-                libraryObserver(titles);
-        },
-        [](accounts::Status status, const std::string& message) {
+    fetchLibrary(false, [this](const std::expected<std::vector<Title>, accounts::Error>& titles) {
+        if (!titles)
             log::warning("Trophy: background library refresh failed [{}] {}",
-                accounts::statusName(status), message);
-        });
+                accounts::statusName(titles.error().status), titles.error().message);
+        else if (libraryObserver)
+            libraryObserver(*titles);
+    });
 }
 
 void TrophyManager::prefetchIcons(const std::vector<Title>& titles)

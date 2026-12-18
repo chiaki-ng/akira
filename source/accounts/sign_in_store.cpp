@@ -41,7 +41,7 @@ auto SignInStore::load_saved_users() -> libchiaking::Expected<std::vector<SavedS
 auto SignInStore::load_home_users() -> libchiaking::Expected<std::vector<SavedHomeUser>, Error>
 {
     std::vector<SavedHomeUser> users;
-    for (const Profile& profile : accounts.profilesSnapshot()) {
+    for (const Profile& profile : accounts.profiles()) {
         if (!profile.legacy || profile.onlineId.empty())
             continue;
         if (!profile.account)

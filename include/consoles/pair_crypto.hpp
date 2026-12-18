@@ -1,55 +1,87 @@
 #ifndef AKIRA_PAIR_CRYPTO_HPP
 #define AKIRA_PAIR_CRYPTO_HPP
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <string>
+#include <optional>
+#include <span>
+#include <string_view>
 #include <vector>
 
 #include <libchiaking/platform/platform.hpp>
+#include <libchiaking/play_types.hpp>
+#include <libchiaking/users_types.hpp>
 
 namespace akira::consoles {
 
-constexpr std::size_t kPubKeyLen = 64;
-constexpr std::size_t kSharedLen = 32;
-constexpr std::size_t kSaltNonceLen = 16;
-constexpr std::size_t kIvLen = 16;
-constexpr std::size_t kMacLen = 32;
-constexpr std::size_t kKeyLen = 32;
-
-void hmacSha256(const uint8_t* key, std::size_t keyLen, const uint8_t* data, std::size_t dataLen, uint8_t out[kMacLen]);
-void hkdfSha256(const uint8_t* ikm, std::size_t ikmLen, const uint8_t* salt, std::size_t saltLen,
-                const uint8_t* info, std::size_t infoLen, uint8_t* out, std::size_t outLen);
-void aes256CtrXor(const uint8_t key[kKeyLen], const uint8_t iv[kIvLen], const uint8_t* in, uint8_t* out, std::size_t len);
-void deriveKeys(const uint8_t shared[kSharedLen], const uint8_t* saltNonce, std::size_t saltNonceLen,
-                const std::string& code, uint8_t keyEnc[kKeyLen], uint8_t keyMac[kKeyLen]);
-
-struct Hello {
-    uint8_t switchPub[kPubKeyLen];
-    uint8_t saltNonce[kSaltNonceLen];
-    std::vector<uint8_t> encode() const;
-    static bool decode(const uint8_t* data, std::size_t len, Hello& out);
-};
-
-enum class OpenResult { Ok, Malformed, BadKey, BadMac };
-
 class KeyExchange {
 public:
-    KeyExchange(libchiaking::platform::CryptoProvider& crypto,
-                libchiaking::platform::SecureRandomProvider& random) noexcept;
+    static constexpr std::size_t publicKeySize = 64;
+    static constexpr std::size_t saltNonceSize = 16;
+    static constexpr std::size_t ivSize = 16;
+    static constexpr std::size_t macSize = libchiaking::platform::hmac_sha256_digest_size;
+    static constexpr std::size_t sealedHeaderSize = 5 + publicKeySize + ivSize + 4;
+    static constexpr std::size_t largestCiphertext = 65536;
 
-    std::unique_ptr<libchiaking::platform::EcdhKeyPair> generateKeypair(uint8_t pub[kPubKeyLen]);
-    static bool ecdhShared(const libchiaking::platform::EcdhKeyPair& key, const uint8_t peerPub[kPubKeyLen],
-                           uint8_t shared[kSharedLen]);
-    std::unique_ptr<libchiaking::platform::EcdhKeyPair> makeHello(Hello& out);
-    OpenResult openSealed(const Hello& hello, const libchiaking::platform::EcdhKeyPair& switchKey,
-                          const uint8_t* sealed, std::size_t sealedLen, const std::string& code,
-                          std::vector<uint8_t>& plaintext);
+    using PublicKey = std::array<std::byte, publicKeySize>;
+    using SaltNonce = std::array<std::byte, saltNonceSize>;
+    using Iv = std::array<std::byte, ivSize>;
+
+    struct Hello {
+        PublicKey switchKey{};
+        SaltNonce saltNonce{};
+
+        auto encode() const -> std::vector<std::byte>;
+    };
+
+    struct Offer {
+        Hello hello;
+        std::unique_ptr<libchiaking::platform::EcdhKeyPair> key;
+    };
+
+    enum class OpenFailure { malformed, badKey, badMac };
+
+    KeyExchange(libchiaking::platform::CryptoProvider& crypto, libchiaking::platform::SecureRandomProvider& random) noexcept;
+
+    auto offer() -> std::optional<Offer>;
+    [[nodiscard]] auto open(const Hello& hello, const libchiaking::platform::EcdhKeyPair& switchKey,
+        std::span<const std::byte> sealed, const libchiaking::AccessCode& code) const
+        -> libchiaking::Expected<libchiaking::SecretBytes, OpenFailure>;
+    auto seal(const Hello& hello, const libchiaking::platform::EcdhKeyPair& desktopKey, const Iv& iv,
+        std::span<const std::byte> payload, const libchiaking::AccessCode& code) const -> std::optional<std::vector<std::byte>>;
+    static auto ciphertextSize(std::span<const std::byte, sealedHeaderSize> header) noexcept -> std::size_t;
 
 private:
-    libchiaking::platform::CryptoProvider& crypto_;
-    libchiaking::platform::SecureRandomProvider& random_;
+    static constexpr std::size_t keySize = 32;
+    static constexpr std::size_t blockSize = 16;
+    static constexpr std::size_t scheduleSize = 240;
+    static constexpr std::array<std::byte, 4> magic{ std::byte{ 'A' }, std::byte{ 'K' }, std::byte{ 'P' }, std::byte{ 'R' } };
+    static constexpr std::byte version{ 1 };
+    static constexpr std::string_view info = "akira-pair-v1";
+
+    using Key = libchiaking::SecretArray<keySize>;
+    using Mac = std::array<std::byte, macSize>;
+
+    struct Keys {
+        Key encryption;
+        Key authentication;
+    };
+
+    static auto publicKeyOf(const libchiaking::platform::EcdhKeyPair& key) -> std::optional<PublicKey>;
+    auto keys(const libchiaking::platform::EcdhKeyPair& own, std::span<const std::byte, publicKeySize> peer,
+        const SaltNonce& saltNonce, const libchiaking::AccessCode& code) const -> std::optional<Keys>;
+    auto mac(const Key& key, std::span<const std::byte> data) const -> std::optional<Mac>;
+    static auto sameMac(std::span<const std::byte, macSize> left, std::span<const std::byte, macSize> right) noexcept -> bool;
+    static void encryptCtr(const Key& key, const Iv& iv, std::span<std::byte> data);
+    static void expandKey(const Key& key, std::span<std::uint8_t, scheduleSize> schedule);
+    static void encryptBlock(std::span<const std::uint8_t, scheduleSize> schedule, std::span<std::uint8_t, blockSize> block);
+    static auto doubled(std::uint8_t value) -> std::uint8_t;
+    static auto substituted(std::uint8_t value) -> std::uint8_t;
+
+    libchiaking::platform::CryptoProvider& crypto;
+    libchiaking::platform::SecureRandomProvider& random;
 };
 
 }

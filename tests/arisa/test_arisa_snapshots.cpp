@@ -323,7 +323,7 @@ public:
         , store(root)
         , stream(store, false)
         , controllers(store)
-        , network(store, [](const std::vector<akira::network::Ipv4Address>&) {})
+        , network(store, [](const std::vector<libchiaking::platform::IpAddress>&) {})
         , developer(store)
         , appSettings(store)
         , picture(stream, store, false)

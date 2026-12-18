@@ -3,7 +3,6 @@
 
 #include <atomic>
 #include <cstdint>
-#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -115,15 +114,7 @@ public:
     Session(const Session&) = delete;
     void operator=(const Session&) = delete;
 
-    int getHapticBase() const;
-    void setHapticBase(int base);
-    void setRumbleStrength(float strength);
-    void setRumbleFreqs(float freqLow, float freqHigh);
-    void setEnvelopeDecay(float decay);
-    void setEnvelopeAttack(float attack);
-    void setRumbleCeiling(float ceiling);
-    void setRumbleSource(RumbleSource source);
-    void setHapticIntensity(HapticIntensity intensity);
+    void applyRumbleProfile(const RumbleProfile& profile);
 
     ~Session();
 
@@ -136,7 +127,8 @@ public:
     bool initController();
     bool freeController();
     bool mainLoop();
-    void UpdateControllerState(libchiaking::controllers::ControllerInput& input, std::map<uint32_t, int8_t>* finger_id_touch_id);
+    void UpdateControllerState(libchiaking::controllers::ControllerInput& input);
+    void forgetTouches();
 
     void UpdateSecondaryPads(std::span<libchiaking::controllers::ControllerInput> states, uint8_t& count);
     void SetRumble(uint8_t left, uint8_t right);

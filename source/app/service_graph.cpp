@@ -3,14 +3,14 @@
 #include <condition_variable>
 #include <mutex>
 
-#include <SDL2/SDL.h>
 #include <curl/curl.h>
 
 #include <chrono>
 #include <cstdio>
 
 #include "akira_version.h"
-#include "app/crash_report.hpp"
+#include "app/boot_trace.hpp"
+#include "app/curl_global.hpp"
 #include "log/app_log.hpp"
 #include "log/log.hpp"
 #include "log/log_files.hpp"
@@ -21,11 +21,11 @@ namespace akira::app {
 ServiceGraph::ServiceGraph(UiSeams seams)
     : seams(seams)
     , resolverHook(dns)
-    , store((CrashReport::stage("settings"), SettingsDirectory))
+    , store((BootTrace::stage("settings"), SettingsDirectory))
     , developer_(store)
     , stream(store, fsr4k())
     , controllers(store)
-    , networkSettings(store, [this](const std::vector<network::Ipv4Address>& servers) { dns.configure(servers); })
+    , networkSettings(store, [this](const std::vector<libchiaking::platform::IpAddress>& servers) { dns.configure(servers); })
     , accountSettings(store, [](bool legacy) { httpSetSonyBlocked(legacy); })
     , consoleSettings(store)
     , appSettings_(store)
@@ -44,7 +44,7 @@ bool ServiceGraph::fsr4k()
 
 void ServiceGraph::prepareProcess()
 {
-    CrashReport::install("akira", AKIRA_VERSION_STRING, "/switch/akira/logs");
+    BootTrace::install("akira", AKIRA_VERSION_STRING, "/switch/akira/logs");
     if (std::freopen("sdmc:/switch/akira/logs/akira-stderr.txt", "w", stderr))
         std::setvbuf(stderr, nullptr, _IONBF, 0);
     log::Log::process().setLevel(log::Level::info);
@@ -55,7 +55,7 @@ void ServiceGraph::openLog()
     developer_.applyChiakiLogVerbosity();
     if (developer_.fileLogging())
         log::AppLog::open(log::LogFiles::appLogPath());
-    CrashReport::stage("log open");
+    BootTrace::stage("log open");
     log::info("akira {} starting", AKIRA_VERSION_STRING);
 }
 
@@ -66,14 +66,15 @@ void ServiceGraph::startFfmpegLog()
 
 bool ServiceGraph::startCurl()
 {
-    CrashReport::stage("curl init");
-    const CURLcode curlInit = curl_global_init(CURL_GLOBAL_DEFAULT);
-    if (curlInit != CURLE_OK)
+    BootTrace::stage("curl init");
+    auto started = CurlGlobal::start();
+    if (!started)
     {
         log::error("[NET] curl_global_init failed code={} reason=\"{}\"",
-            static_cast<int>(curlInit), curl_easy_strerror(curlInit));
+            static_cast<int>(started.error()), curl_easy_strerror(started.error()));
         return false;
     }
+    curl.emplace(std::move(*started));
     return true;
 }
 
@@ -84,7 +85,7 @@ std::function<void()> ServiceGraph::signInRenewed()
 
 void ServiceGraph::startCore()
 {
-    CrashReport::stage("core init");
+    BootTrace::stage("core init");
     core.emplace(play::ChiakiCore::Settings{
                      .store = store,
                      .developer = developer_,
@@ -92,14 +93,14 @@ void ServiceGraph::startCore()
                      .consoles = consoleSettings,
                  },
         seams.dispatcher, signInRenewed());
-    CrashReport::stage("post core");
+    BootTrace::stage("post core");
     if (!core->opened())
         log::error("[CORE] running without the core: streaming, sign-in and discovery are unavailable");
 }
 
 void ServiceGraph::startServices()
 {
-    CrashReport::stage("services");
+    BootTrace::stage("services");
     hosts.emplace(consoleSettings, accountSettings, appSettings_, store, seams.dispatcher, *core);
     http.emplace(core->threading());
     wireGuard.emplace(developer_, *core);
@@ -148,17 +149,6 @@ void ServiceGraph::startServices()
         .art = *art,
         .core = *core,
     });
-}
-
-bool ServiceGraph::startSdl(bool audio)
-{
-    CrashReport::stage("sdl init");
-    if (SDL_Init((audio ? SDL_INIT_AUDIO : 0u) | SDL_INIT_JOYSTICK) < 0)
-    {
-        log::error("SDL_Init failed: {}", SDL_GetError());
-        return false;
-    }
-    return true;
 }
 
 void ServiceGraph::followFocus()
@@ -235,8 +225,7 @@ void ServiceGraph::shutDown()
     hosts.reset();
     core.reset();
 
-    SDL_Quit();
-    curl_global_cleanup();
+    curl.reset();
 
     log::Log::process().flush();
 }

@@ -7,7 +7,7 @@
 #include "settings/settings_store.hpp"
 #include "network/wireguard_manager.hpp"
 #include "log/log.hpp"
-#include "app/crash_report.hpp"
+#include "app/boot_trace.hpp"
 #include "util/text_format.hpp"
 
 #include <ctime>
@@ -15,6 +15,7 @@
 #include <optional>
 
 #include <algorithm>
+#include <bit>
 #include <utility>
 #include <atomic>
 #include <cstdint>
@@ -143,11 +144,11 @@ void DiscoveryManager::setServiceEnabled(bool enable)
     }
 
     serviceEnabled = true;
-    app::CrashReport::stage("discovery link saved");
+    app::BootTrace::stage("discovery link saved");
     linkSavedConsoles();
-    app::CrashReport::stage("discovery search");
+    app::BootTrace::stage("discovery search");
     startSearch();
-    app::CrashReport::stage("discovery focus");
+    app::BootTrace::stage("discovery focus");
     ensureFocusSubscription();
 }
 
@@ -168,24 +169,24 @@ void DiscoveryManager::linkSavedConsoles()
         }
     }
 
-    app::CrashReport::stage("link hosts matched");
+    app::BootTrace::stage("link hosts matched");
     for (const auto& console : known.everything())
     {
         if (!console->is_saved())
             continue;
         if (hostFor(*console))
             continue;
-        app::CrashReport::stage("link host create");
+        app::BootTrace::stage("link host create");
         Host* host = hostCatalog.getOrCreate(console->name());
         host->setHostType(HostType::Auto);
         host->linkConsole(console);
         changed = true;
     }
 
-    app::CrashReport::stage(changed ? "link save" : "link unchanged");
+    app::BootTrace::stage(changed ? "link save" : "link unchanged");
     if (changed)
         settingsStore.save();
-    app::CrashReport::stage("link done");
+    app::BootTrace::stage("link done");
 }
 
 auto DiscoveryManager::searchRanges() -> consoles::SearchRanges
@@ -363,7 +364,7 @@ void DiscoveryManager::applyView(uint64_t generation, const SeenNetwork& seen)
         Host* host = hostFor(*console);
         if (!host)
         {
-            host = hostCatalog.getOrCreate(console->name());
+            host = hostCatalog.getOrCreate(catalogNameFor(*console));
             host->setHostType(HostType::Auto);
         }
 
@@ -393,6 +394,16 @@ void DiscoveryManager::applyView(uint64_t generation, const SeenNetwork& seen)
     }
 
     reconcile(seen);
+}
+
+std::string DiscoveryManager::catalogNameFor(const consoles::Console& console)
+{
+    const std::string name = console.name();
+    const Host* taken = hostCatalog.find(name);
+    if (!taken || !taken->hardwareId || *taken->hardwareId == console.hardware_id())
+        return name;
+    const std::string id = console.hardware_id().text();
+    return akira::text::format("{} ({})", name, id.substr(id.size() - std::min<std::size_t>(id.size(), 4)));
 }
 
 Host* DiscoveryManager::hostFor(const consoles::Console& console)
@@ -728,49 +739,22 @@ void DiscoveryManager::stopRemoteRefresh()
 
 std::string DiscoveryManager::getLocalSubnetCidr()
 {
-    uint32_t current_addr = 0;
-    uint32_t subnet_mask = 0;
-
-    {
-        const auto nifm = network::NifmSession::open();
-        if (!nifm)
-            return "";
-        nifmGetCurrentIpConfigInfo(&current_addr, &subnet_mask, NULL, NULL, NULL);
-    }
-
-    if (current_addr == 0)
+    const auto nifm = network::NifmSession::open();
+    const auto config = nifm ? nifm->ipConfig() : std::unexpected(nifm.error());
+    if (!config || config->address.is_unspecified())
         return "";
-
-    uint32_t network = current_addr & subnet_mask;
-    int prefix = __builtin_popcount(subnet_mask);
-
-    struct in_addr netAddr = {};
-    netAddr.s_addr = network;
-    char buf[INET_ADDRSTRLEN] = {};
-    if (!inet_ntop(AF_INET, &netAddr, buf, sizeof(buf)))
-        return "";
-
-    return std::string(buf) + "/" + std::to_string(prefix);
+    const std::uint32_t mask = config->mask.ipv4_number();
+    const auto network = libchiaking::platform::IpAddress::from_ipv4_number(config->address.ipv4_number() & mask);
+    return akira::text::format("{}/{}", libchiaking::platform::to_string(network), std::popcount(mask));
 }
 
 std::optional<std::string> DiscoveryManager::getLocalAddress()
 {
-    u32 address = 0;
-    Result read = 0;
-    {
-        const auto nifm = network::NifmSession::open();
-        if (!nifm)
-            return std::nullopt;
-        read = nifmGetCurrentIpAddress(&address);
-    }
-    if (R_FAILED(read) || address == 0)
+    const auto nifm = network::NifmSession::open();
+    const auto config = nifm ? nifm->ipConfig() : std::unexpected(nifm.error());
+    if (!config || config->address.is_unspecified())
         return std::nullopt;
-    in_addr shown{};
-    shown.s_addr = address;
-    char text[INET_ADDRSTRLEN] = {};
-    if (!inet_ntop(AF_INET, &shown, text, sizeof(text)))
-        return std::nullopt;
-    return std::string(text);
+    return libchiaking::platform::to_string(config->address);
 }
 
 }

@@ -149,7 +149,7 @@ auto CouchBridge::accountLabel(std::uint8_t slot) const -> std::string
     std::string account;
     if (slot == 0)
     {
-        if (const accounts::Profile* active = accounts.activeProfile(); active && active->account)
+        if (const std::optional<accounts::Profile> active = accounts.activeProfile(); active && active->account)
             account = active->label();
     }
     else if (const auto live = connection())
@@ -210,10 +210,10 @@ void CouchBridge::release(play::PadId pad)
     seats.couchLeave(npadOf(pad));
 }
 
-void CouchBridge::sendPasscode(std::uint8_t slot, const std::string& passcode)
+void CouchBridge::sendPasscode(std::uint8_t slot, libchiaking::AccessCode passcode)
 {
     if (const auto live = connection())
-        live->sendSeatPasscode(slot, passcode);
+        live->sendSeatPasscode(slot, std::move(passcode));
 }
 
 }

@@ -63,7 +63,7 @@ void RecentTitles::refresh()
     freshUntil = Clock::now() + freshFor;
     static_cast<void>(stop.request_stop());
     stop = libchiaking::platform::StopSource{};
-    services.http.submit([this, guard = alive, name, console = target->getConsole(), user = std::move(user),
+    services.http.submit([this, &services = services, guard = alive, name, console = target->getConsole(), user = std::move(user),
                              stop = this->stop.token()](HttpSession&) {
         auto titles = console->titles(*user, stop);
         if (!titles)
@@ -141,7 +141,7 @@ void RecentTitles::loadArt(const std::string& catalogName, const RecentPlay::Tit
         log::warning("[CONSOLES] layered art of {} skipped: concept id '{}' does not parse", chosen.name, chosen.conceptId);
         return;
     }
-    services.http.submit([this, guard = alive, catalogName, chosen, conceptId = *conceptId, user, latest,
+    services.http.submit([this, &services = services, guard = alive, catalogName, chosen, conceptId = *conceptId, user, latest,
                              stop = this->stop.token()](HttpSession&) {
         auto details = services.core.chiaki().catalog().details_of(*user, conceptId, stop);
         if (stop.stop_requested())
@@ -196,7 +196,7 @@ void RecentTitles::launch(const std::string& catalogName, const std::string& tit
     starter.prepare(*target, services.strings.format("akira/hosts/recent_starting", title->name()));
     if (services.developer.loadingPreview())
         return;
-    services.http.submit([this, guard = alive, catalogName, chosen = *title, console = target->getConsole(),
+    services.http.submit([this, &services = services, guard = alive, catalogName, chosen = *title, console = target->getConsole(),
                              user = std::move(user), stop = this->stop.token()](HttpSession&) {
         auto started = console->start(chosen, *user, nullptr, stop);
         services.dispatcher.post([this, guard, catalogName, name = chosen.name(), started = std::move(started)]() mutable {

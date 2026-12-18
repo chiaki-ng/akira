@@ -61,11 +61,6 @@ private:
         std::span<const std::uint8_t> bytes;
     };
 
-    struct ContextFree
-    {
-        void operator()(AVCodecContext* context) const { avcodec_free_context(&context); }
-    };
-
     static std::vector<NalUnit> nalUnits(std::span<const std::uint8_t> sample);
     static bool isKeyframe(const NalUnit& unit) { return unit.type >= NalIdrWithLeading && unit.type <= NalCra; }
     static bool isParameterSet(const NalUnit& unit) { return unit.type >= NalVps && unit.type <= NalPps; }
@@ -78,8 +73,8 @@ private:
     static bool fill(const AVFrame& decoded, PooledFrame& target, const FramePool& pool);
     void publishStats(Clock::time_point now);
 
-    std::unique_ptr<AVCodecContext, ContextFree> m_context;
-    AVFrameGuard m_decoded;
+    AVCodecContextHandle m_context;
+    AVFrameHandle m_decoded;
     std::shared_ptr<FramePool> m_pool;
     std::vector<std::uint8_t> m_parameter_sets;
     FrameReadyCallback m_frame_ready_callback;

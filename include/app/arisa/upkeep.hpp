@@ -3,13 +3,12 @@
 #include <atomic>
 #include <functional>
 #include <memory>
-#include <optional>
 #include <string>
 
 #include <libchiaking/platform/platform.hpp>
 
+#include "app/arisa/updater.hpp"
 #include "app/services.hpp"
-#include "platform/updates/update_info.hpp"
 #include "settings/maintenance.hpp"
 
 class HttpSession;
@@ -22,7 +21,8 @@ namespace akira::app::arisa {
 
 class Upkeep final : public settings::Maintenance {
 public:
-    Upkeep(Services& services, std::function<void()> refreshConsoles, std::function<void()> stop);
+    Upkeep(Services& services, std::function<void()> refreshConsoles, std::function<void()> trophiesFlushed,
+        std::function<void()> stop);
     ~Upkeep() override;
 
     Upkeep(const Upkeep&) = delete;
@@ -49,17 +49,13 @@ public:
     void stopBenchmark() override;
 
 private:
-    static constexpr std::int64_t launchCheckInterval = 86400;
-
     static void runTlsProbe(HttpSession& session, const std::function<void(std::string)>& show);
-    void post(std::function<void()> work);
-    void install(const platform::UpdateInfo& info, const std::function<void(UpdateProgress)>& progress);
 
     Services& services;
     std::function<void()> refreshConsoles;
+    std::function<void()> trophiesFlushed;
     std::function<void()> stop;
-    std::optional<platform::UpdateInfo> offered;
-    std::shared_ptr<std::atomic<bool>> cancelled = std::make_shared<std::atomic<bool>>(false);
+    Updater updater;
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
     libchiaking::platform::Thread benchmark;
 };

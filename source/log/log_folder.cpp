@@ -9,6 +9,7 @@
 #include <tuple>
 
 #include "util/text_format.hpp"
+#include "util/local_time.hpp"
 
 namespace akira::log {
 
@@ -62,13 +63,7 @@ auto LogFolder::modifiedText(std::time_t modified) -> std::string
 {
     if (modified <= 0)
         return {};
-    std::tm local{};
-    if (!localtime_r(&modified, &local))
-        return {};
-    std::array<char, 32> text{};
-    if (std::strftime(text.data(), text.size(), "%d %b %Y  %H:%M", &local) == 0)
-        return {};
-    return text.data();
+    return akira::time::formatted(modified, "%d %b %Y  %H:%M");
 }
 
 }

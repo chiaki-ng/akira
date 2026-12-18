@@ -42,38 +42,7 @@ auto ButtonBoard::targets() -> const std::vector<Target>&
 
 auto ButtonBoard::label(std::uint64_t button) -> std::string_view
 {
-    switch (static_cast<SwitchButton>(button))
-    {
-        case SwitchButton::A: return "A";
-        case SwitchButton::B: return "B";
-        case SwitchButton::X: return "X";
-        case SwitchButton::Y: return "Y";
-        case SwitchButton::L: return "L";
-        case SwitchButton::R: return "R";
-        case SwitchButton::ZL: return "ZL";
-        case SwitchButton::ZR: return "ZR";
-        case SwitchButton::Plus: return "Plus";
-        case SwitchButton::Minus: return "Minus";
-        case SwitchButton::StickL: return "L Stick";
-        case SwitchButton::StickR: return "R Stick";
-        case SwitchButton::LeftSL: return "SL(L)";
-        case SwitchButton::LeftSR: return "SR(L)";
-        case SwitchButton::RightSL: return "SL(R)";
-        case SwitchButton::RightSR: return "SR(R)";
-        case SwitchButton::Up: return "D-Up";
-        case SwitchButton::Down: return "D-Down";
-        case SwitchButton::Left: return "D-Left";
-        case SwitchButton::Right: return "D-Right";
-        case SwitchButton::StickLUp: return "LS-Up";
-        case SwitchButton::StickLDown: return "LS-Down";
-        case SwitchButton::StickLLeft: return "LS-Left";
-        case SwitchButton::StickLRight: return "LS-Right";
-        case SwitchButton::StickRUp: return "RS-Up";
-        case SwitchButton::StickRDown: return "RS-Down";
-        case SwitchButton::StickRLeft: return "RS-Left";
-        case SwitchButton::StickRRight: return "RS-Right";
-    }
-    return "?";
+    return nameOf(static_cast<SwitchButton>(button)).value_or("?");
 }
 
 auto ButtonBoard::image(std::uint64_t button) -> std::string_view
@@ -120,9 +89,9 @@ auto ButtonBoard::sorted(std::vector<std::uint64_t> buttons) -> std::vector<std:
 
 auto ButtonBoard::mapping(std::uint32_t key) const -> std::vector<std::uint64_t>
 {
-    const ButtonMapping& current = settings->buttonMapping();
-    const auto found = current.find(key);
-    return found == current.end() ? std::vector<std::uint64_t>{} : found->second;
+    const std::shared_ptr<const ButtonMapping> current = settings->buttonMapping();
+    const auto found = current->find(key);
+    return found == current->end() ? std::vector<std::uint64_t>{} : found->second;
 }
 
 auto ButtonBoard::isDefault(std::uint32_t key) const -> bool
@@ -138,7 +107,7 @@ auto ButtonBoard::conflicts(std::uint32_t key) const -> bool
     const std::vector<std::uint64_t> mine = sorted(mapping(key));
     if (mine.empty())
         return false;
-    return std::ranges::any_of(settings->buttonMapping(), [&](const auto& entry) {
+    return std::ranges::any_of(*settings->buttonMapping(), [&](const auto& entry) {
         return entry.first != key && !entry.second.empty() && sorted(entry.second) == mine;
     });
 }
@@ -147,18 +116,18 @@ void ButtonBoard::assign(std::uint32_t key, std::vector<std::uint64_t> combo)
 {
     if (combo.empty())
         return;
-    ButtonMapping changed = settings->buttonMapping();
+    ButtonMapping changed = *settings->buttonMapping();
     changed[key] = std::move(combo);
-    settings->setButtonMapping(changed);
+    settings->setButtonMapping(std::move(changed));
 }
 
 void ButtonBoard::reset(std::uint32_t key)
 {
     const ButtonMapping defaults = ControllerSettings::defaultButtonMapping();
     const auto found = defaults.find(key);
-    ButtonMapping changed = settings->buttonMapping();
+    ButtonMapping changed = *settings->buttonMapping();
     changed[key] = found == defaults.end() ? std::vector<std::uint64_t>{} : found->second;
-    settings->setButtonMapping(changed);
+    settings->setButtonMapping(std::move(changed));
 }
 
 void ButtonBoard::resetAll()

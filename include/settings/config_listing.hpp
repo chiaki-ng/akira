@@ -38,7 +38,6 @@ private:
     static auto masked(std::string_view value) -> std::string;
     static auto scalar(std::string_view value) -> Token;
     static auto value(std::string_view value) -> Token;
-    static auto trimmed(std::string_view text) -> std::string_view;
     static auto indent(std::string_view line) -> std::string_view;
     static auto section(std::string indent, std::string_view body) -> Line;
 };

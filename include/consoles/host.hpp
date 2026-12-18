@@ -39,15 +39,9 @@ class ChiakiCore;
 namespace akira::consoles {
 
 // Registration error codes
-enum HostRegisterError {
-    HOST_REGISTER_OK = 0,
-    HOST_REGISTER_ERROR_SETTING_PSNACCOUNTID = 1,
-    HOST_REGISTER_ERROR_SETTING_PSNONLINEID = 2,
-    HOST_REGISTER_ERROR_UNDEFINED_TARGET = 3,
-    HOST_REGISTER_ERROR_HOLEPUNCH = 4,
-    HOST_REGISTER_ERROR_INVALID_PIN = 5,
-    HOST_REGISTER_ERROR_NO_THREAD = 6
-};
+enum class RegisterRefusal { accountId, onlineId, consoleType, holepunch, invalidPin, noThread };
+
+using RegisterStart = std::expected<void, RegisterRefusal>;
 
 class Host {
     friend class HostCatalog;
@@ -99,7 +93,7 @@ private:
 
     int haptic = -1;  // -1=inherit from global, 0=disabled, 1=weak, 2=strong
 
-    std::string consolePIN;  // 4-digit login PIN for auto-login (optional)
+    std::optional<libchiaking::AccessCode> consolePIN;  // 4-digit login PIN for auto-login (optional)
 
     std::optional<std::uint32_t> pinnedTakionVersion;
     std::optional<libchiaking::media::VideoCodec> codec;
@@ -199,8 +193,11 @@ public:
     bool isAwake() const { return presence == Presence::ready; }
 
     // Console PIN for auto-login
-    std::string getConsolePIN() const { return consolePIN; }
-    void setConsolePIN(const std::string& pin) { consolePIN = pin; }
+    auto consolePin() const -> std::optional<libchiaking::AccessCode>
+    {
+        return consolePIN ? std::optional(consolePIN->clone()) : std::nullopt;
+    }
+    void setConsolePin(std::optional<libchiaking::AccessCode> pin) { consolePIN = std::move(pin); }
 
     // Remote DUID for matching remote hosts
     std::string getRemoteDuid() const { return remoteDuid; }
@@ -216,8 +213,8 @@ public:
 
     [[nodiscard]] libchiaking::Expected<void, WakeRefusal> wake(network::WireGuardManager& wireGuard);
     libchiaking::consoles::HomeNetwork homeNetwork(network::WireGuardManager& wireGuard) const;
-    [[nodiscard]] HostRegisterError registerHost(libchiaking::consoles::PairingPin pin, PairingCallback done);
-    [[nodiscard]] HostRegisterError registerOverInternet(PairingStageCallback stage, PairingCallback done);
+    [[nodiscard]] auto registerHost(libchiaking::consoles::PairingPin pin, PairingCallback done) -> RegisterStart;
+    [[nodiscard]] auto registerOverInternet(PairingStageCallback stage, PairingCallback done) -> RegisterStart;
     bool canPairOverInternet() const;
     void cancelRegistration();
     void abandonRegistration();

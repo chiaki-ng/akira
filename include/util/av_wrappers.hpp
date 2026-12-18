@@ -2,6 +2,7 @@
 #define AKIRA_AV_WRAPPERS_HPP
 
 #include <cstddef>
+#include <memory>
 #include <utility>
 
 extern "C" {
@@ -36,25 +37,32 @@ private:
     AVBufferRef* buffer = nullptr;
 };
 
-struct AVPacketGuard {
-    AVPacket* pkt;
-    AVPacketGuard() : pkt(av_packet_alloc()) {}
-    ~AVPacketGuard() { if (pkt) av_packet_free(&pkt); }
-    AVPacketGuard(const AVPacketGuard&) = delete;
-    AVPacketGuard& operator=(const AVPacketGuard&) = delete;
-    operator AVPacket*() { return pkt; }
-    AVPacket* operator->() { return pkt; }
+template <class Value, void (*Release)(Value**)>
+class AVOwned {
+public:
+    AVOwned() = default;
+    explicit AVOwned(Value* adopted) noexcept
+        : held(adopted)
+    {
+    }
+
+    explicit operator bool() const noexcept { return held != nullptr; }
+    Value* get() const noexcept { return held.get(); }
+    Value* operator->() const noexcept { return held.get(); }
+    Value* release() noexcept { return held.release(); }
+    void reset(Value* adopted = nullptr) noexcept { held.reset(adopted); }
+
+private:
+    struct Releaser {
+        void operator()(Value* value) const noexcept { Release(&value); }
+    };
+
+    std::unique_ptr<Value, Releaser> held;
 };
 
-struct AVFrameGuard {
-    AVFrame* frame;
-    AVFrameGuard() : frame(av_frame_alloc()) {}
-    ~AVFrameGuard() { if (frame) av_frame_free(&frame); }
-    AVFrameGuard(const AVFrameGuard&) = delete;
-    AVFrameGuard& operator=(const AVFrameGuard&) = delete;
-    operator AVFrame*() { return frame; }
-    AVFrame* operator->() { return frame; }
-    AVFrame* release() { auto* f = frame; frame = nullptr; return f; }
-};
+using AVPacketHandle = AVOwned<AVPacket, av_packet_free>;
+using AVFrameHandle = AVOwned<AVFrame, av_frame_free>;
+using AVCodecContextHandle = AVOwned<AVCodecContext, avcodec_free_context>;
+using AVBufferRefHandle = AVOwned<AVBufferRef, av_buffer_unref>;
 
 #endif // AKIRA_AV_WRAPPERS_HPP

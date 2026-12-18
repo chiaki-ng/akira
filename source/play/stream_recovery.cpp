@@ -2,9 +2,9 @@
 
 namespace akira::play {
 
-StreamRecovery::LoginPinStep StreamRecovery::loginPin(bool previousWrong, const std::string& savedPin, bool connected)
+StreamRecovery::LoginPinStep StreamRecovery::loginPin(bool previousWrong, bool hasSavedPin, bool connected)
 {
-    if (!previousWrong && !savedPin.empty() && connected)
+    if (!previousWrong && hasSavedPin && connected)
         return LoginPinStep::SubmitSaved;
     return LoginPinStep::Ask;
 }

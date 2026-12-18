@@ -35,7 +35,7 @@ public:
         -> std::optional<platform::deko3d::GpuBuffer> override;
     auto framesInFlight() const -> std::uint32_t override;
     auto displaySize() const -> DisplaySize override;
-    auto allocateImageSlot() -> int override;
+    auto allocateImageSlot() -> std::optional<int> override;
     void freeImageSlot(int slot) override;
     auto writeImageSlot(dk::CmdBuf commands, int slot, const dk::ImageDescriptor& descriptor) -> bool override;
     void invalidateImageSlots(dk::CmdBuf commands) override;

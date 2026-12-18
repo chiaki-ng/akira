@@ -16,6 +16,7 @@
 #include "play/chiaki_core.hpp"
 #include "settings/settings_store.hpp"
 #include "trophies/trophy_manager.hpp"
+#include "util/local_time.hpp"
 
 namespace akira::app::arisa {
 
@@ -51,7 +52,7 @@ auto ProfileDesk::entries() const -> std::vector<Entry>
 {
     std::vector<Entry> listed;
     const std::int64_t active = services.accounts.activeProfileId();
-    for (const accounts::Profile& profile : services.accounts.profilesSnapshot())
+    for (const accounts::Profile& profile : services.accounts.profiles())
         listed.push_back(Entry{ .id = profile.id,
             .name = profile.label().empty() ? std::string() : services.appSettings.maskAccountName(profile.label()),
             .kind = kindOf(profile),
@@ -62,7 +63,7 @@ auto ProfileDesk::entries() const -> std::vector<Entry>
 
 auto ProfileDesk::activeAccountText() const -> std::string
 {
-    const accounts::Profile* active = services.accounts.activeProfile();
+    const std::optional<accounts::Profile> active = services.accounts.activeProfile();
     return active ? active->accountText() : std::string();
 }
 
@@ -105,13 +106,10 @@ auto ProfileDesk::expiry(const std::vector<libchiaking::users::HeldCredential>& 
     const auto found = std::ranges::find(held, kind, &libchiaking::users::HeldCredential::kind);
     if (found == held.end() || !found->expires_at)
         return {};
-    const std::time_t when = std::chrono::system_clock::to_time_t(*found->expires_at);
-    std::tm local{};
-    localtime_r(&when, &local);
-    char text[32]{};
-    if (std::strftime(text, sizeof(text), "%Y-%m-%d %H:%M:%S", &local) == 0)
+    std::string text = akira::time::formatted(std::chrono::system_clock::to_time_t(*found->expires_at), "%Y-%m-%d %H:%M:%S");
+    if (text.empty())
         return {};
-    return Credential{ .shown = std::string(text), .expired = found->state == libchiaking::users::HeldCredential::State::expired };
+    return Credential{ .shown = std::move(text), .expired = found->state == libchiaking::users::HeldCredential::State::expired };
 }
 
 auto ProfileDesk::credentials(bool revealed) const -> std::vector<Credential>
@@ -137,7 +135,7 @@ auto ProfileDesk::credentials(bool revealed) const -> std::vector<Credential>
 
 void ProfileDesk::summary(std::function<void(Summary)> shown)
 {
-    const accounts::Profile* active = services.accounts.activeProfile();
+    const std::optional<accounts::Profile> active = services.accounts.activeProfile();
     if (!active)
     {
         shown(Summary{});
@@ -152,30 +150,28 @@ void ProfileDesk::summary(std::function<void(Summary)> shown)
     if (active->legacy)
         return;
     services.trophies.fetchProfile(
-        [this, guard = alive, made, shown](const trophies::TrophyManager::Profile& profile) {
-            if (!*guard)
+        [this, guard = alive, made, shown](const std::expected<trophies::TrophyManager::Profile, accounts::Error>& profile) {
+            if (!*guard || !profile)
                 return;
-            if (!profile.online_id.empty())
-                made->name = services.appSettings.maskAccountName(profile.online_id);
-            made->plus = profile.membership.is_ps_plus_member().value_or(false);
-            if (profile.avatar_url)
-                made->avatarUrl = *profile.avatar_url;
+            if (!profile->online_id.empty())
+                made->name = services.appSettings.maskAccountName(profile->online_id);
+            made->plus = profile->membership.is_ps_plus_member().value_or(false);
+            if (profile->avatar_url)
+                made->avatarUrl = *profile->avatar_url;
             shown(*made);
-        },
-        [](accounts::Status, const std::string&) {});
+        });
     services.trophies.fetchSummary(false,
-        [guard = alive, made, shown](const trophies::TrophyManager::Summary& earned) {
-            if (!*guard)
+        [guard = alive, made, shown](const std::expected<trophies::TrophyManager::Summary, accounts::Error>& earned) {
+            if (!*guard || !earned)
                 return;
-            made->trophies = Trophies{ .level = static_cast<int>(earned.level),
-                .progress = std::min(100, static_cast<int>(earned.progress)),
-                .platinum = static_cast<int>(earned.earned.platinum),
-                .gold = static_cast<int>(earned.earned.gold),
-                .silver = static_cast<int>(earned.earned.silver),
-                .bronze = static_cast<int>(earned.earned.bronze) };
+            made->trophies = Trophies{ .level = static_cast<int>(earned->level),
+                .progress = std::min(100, static_cast<int>(earned->progress)),
+                .platinum = static_cast<int>(earned->earned.platinum),
+                .gold = static_cast<int>(earned->earned.gold),
+                .silver = static_cast<int>(earned->earned.silver),
+                .bronze = static_cast<int>(earned->earned.bronze) };
             shown(*made);
-        },
-        [](accounts::Status, const std::string&) {});
+        });
 }
 
 void ProfileDesk::switchTo(std::int64_t id)
@@ -268,6 +264,8 @@ void ProfileDesk::refresh(std::function<void(bool)> done)
 {
     if (accounts::Accounts* psn = services.core.accounts())
         psn->refreshNow(std::move(done));
+    else if (done)
+        done(false);
 }
 
 void ProfileDesk::clearPsn()
@@ -369,7 +367,7 @@ void ProfileDesk::finishQr(accounts::SignInOutcome outcome, const accounts::Acco
     }
     if (createProfile || !services.accounts.activeProfile())
         services.accounts.setActiveProfileId(services.accounts.addProfile(accounts::Profile{}));
-    const accounts::Profile* profile = services.accounts.activeProfile();
+    const std::optional<accounts::Profile> profile = services.accounts.activeProfile();
     if (!profile)
         return;
     if (profile->legacy)
@@ -420,22 +418,29 @@ auto ProfileDesk::renewPairing() -> Pairing
 {
     if (!listener)
         return {};
-    const std::string code = listener->generateCode();
+    std::optional<libchiaking::AccessCode> code = listener->generateCode();
+    if (!code)
+    {
+        log::error("[ACCOUNTS] no pairing code: the random source failed");
+        return {};
+    }
+    const std::string shown(code->text());
     listener->start(
-        pairPort, code,
-        [this, guard = alive](consoles::ListenerEvent event) {
+        pairPort, std::move(*code),
+        [this, &services = services, guard = alive](consoles::ListenerEvent event) {
             services.dispatcher.post([this, guard, event] {
                 if (*guard && paired)
                     paired(pairStep(event));
             });
         },
-        [this, guard = alive](const consoles::PairedCredentials& credentials) {
-            services.dispatcher.post([this, guard, credentials] {
-                if (*guard)
-                    applyCredentials(credentials, pairCreates);
-            });
+        [this, &services = services, guard = alive](consoles::PairedCredentials credentials) {
+            services.dispatcher.post(
+                [this, guard, credentials = std::make_shared<consoles::PairedCredentials>(std::move(credentials))] {
+                    if (*guard)
+                        applyCredentials(std::move(*credentials), pairCreates);
+                });
         });
-    return Pairing{ .code = code, .address = pairAddress, .port = pairPort };
+    return Pairing{ .code = shown, .address = pairAddress, .port = pairPort };
 }
 
 void ProfileDesk::closePairing()
@@ -449,14 +454,14 @@ void ProfileDesk::closePairing()
     paired = {};
 }
 
-void ProfileDesk::applyCredentials(const consoles::PairedCredentials& credentials, bool createProfile)
+void ProfileDesk::applyCredentials(consoles::PairedCredentials credentials, bool createProfile)
 {
-    log::info("[ACCOUNTS] pair push: create={} active={} onlineId={} accountId={} npsso={} refresh={} mobile={}",
+    log::info("[ACCOUNTS] pair push: create={} active={} onlineId={} accountId={} npsso={}",
         createProfile, services.accounts.activeProfileId(), !credentials.onlineId.empty(), credentials.account.has_value(),
-        !credentials.npsso.empty(), !credentials.refreshToken.empty(), credentials.hasMobile);
+        credentials.npsso.has_value());
     if (createProfile || !services.accounts.activeProfile())
         services.accounts.setActiveProfileId(services.accounts.addProfile(accounts::Profile{}));
-    const accounts::Profile* profile = services.accounts.activeProfile();
+    const std::optional<accounts::Profile> profile = services.accounts.activeProfile();
     if (profile && profile->legacy)
     {
         log::warning("[ACCOUNTS] rejecting the pair: profile {} is legacy", profile->id);
@@ -475,14 +480,14 @@ void ProfileDesk::applyCredentials(const consoles::PairedCredentials& credential
     services.accounts.refreshLegacyGate();
     services.store.save();
     accounts::Accounts* psn = services.core.accounts();
-    if (!psn || credentials.npsso.empty())
+    if (!psn || !credentials.npsso)
     {
         log::warning("[ACCOUNTS] the pair push carried no usable NPSSO");
         notifier.notify(services.strings.format("akira/hosts/token_refresh_failed", "NPSSO"));
         return;
     }
     const std::int64_t profileId = services.accounts.activeProfileId();
-    psn->signIn(profileId, credentials.npsso, credentials.duid,
+    psn->signIn(profileId, std::move(*credentials.npsso), credentials.duid,
         [this, guard = alive, profileId](accounts::SignInOutcome outcome, const accounts::Accounts::User& user) {
             if (!*guard)
                 return;

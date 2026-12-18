@@ -4,7 +4,6 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
-#include <cerrno>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -13,10 +12,12 @@
 #include <sstream>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include <curl/curl.h>
 
 extern "C" {
+#include <switch/crypto/sha256.h>
 #include <switch/runtime/devices/romfs_dev.h>
 }
 
@@ -27,7 +28,7 @@ extern "C" {
 #include "util/curl_wrappers.hpp"
 #include "util/http.hpp"
 #include "util/semver.hpp"
-#include "util/sha256.hpp"
+#include "util/hex.hpp"
 
 namespace akira::platform::github
 {
@@ -81,7 +82,7 @@ int UpdateManager::compareSemver(const std::string& aStr, const std::string& bSt
     return akira::semver::compare(aStr, bStr);
 }
 
-UpdateInfo UpdateManager::checkForUpdate(const std::string& channel) {
+UpdateCheckResult UpdateManager::checkForUpdate(const std::string& channel) {
     UpdateInfo result;
     result.channel = channel;
 
@@ -95,21 +96,19 @@ UpdateInfo UpdateManager::checkForUpdate(const std::string& channel) {
 
     HttpResponse res = httpPerform(req);
     if (!res.ok()) {
-        result.error = res.error.empty() ? ("HTTP " + std::to_string(res.status)) : res.error;
-        log::warning("Update check failed: {}", result.error);
-        return result;
+        std::string error = res.error.empty() ? ("HTTP " + std::to_string(res.status)) : res.error;
+        log::warning("Update check failed: {}", error);
+        return std::unexpected(std::move(error));
     }
 
     nlohmann::json arr;
     try {
         arr = nlohmann::json::parse(res.body);
     } catch (...) {
-        result.error = "Failed to parse release list";
-        return result;
+        return std::unexpected("Failed to parse release list");
     }
     if (!arr.is_array()) {
-        result.error = "Unexpected release list";
-        return result;
+        return std::unexpected("Unexpected release list");
     }
 
     const std::string self = app::version::semver();
@@ -146,8 +145,7 @@ UpdateInfo UpdateManager::checkForUpdate(const std::string& channel) {
     }
 
     if (!best) {
-        result.error = "No releases found";
-        return result;
+        return std::unexpected("No releases found");
     }
 
     result.version = bestVersion;
@@ -166,9 +164,11 @@ UpdateInfo UpdateManager::checkForUpdate(const std::string& channel) {
         }
     }
 
-    result.available = compareSemver(bestVersion, self) > 0;
+    const bool newer = compareSemver(bestVersion, self) > 0;
     log::info("Update check ({}): latest {} vs self {} -> {}",
-                       channel, bestVersion, self, result.available ? "update available" : "up to date");
+                       channel, bestVersion, self, newer ? "update available" : "up to date");
+    if (!newer)
+        return std::nullopt;
     return result;
 }
 
@@ -192,9 +192,9 @@ std::string UpdateManager::resolveInstallPath() const {
     return kDefaultInstallPath;
 }
 
-std::string UpdateManager::fetchExpectedSha256(const UpdateInfo& info) {
+std::optional<std::string> UpdateManager::fetchExpectedSha256(const UpdateInfo& info) {
     if (info.sha256Url.empty())
-        return "";
+        return std::nullopt;
 
     HttpRequest req;
     req.url = info.sha256Url;
@@ -204,7 +204,7 @@ std::string UpdateManager::fetchExpectedSha256(const UpdateInfo& info) {
 
     HttpResponse res = httpPerform(req);
     if (!res.ok())
-        return "";
+        return std::nullopt;
 
     std::istringstream iss(res.body);
     std::string line;
@@ -216,7 +216,7 @@ std::string UpdateManager::fetchExpectedSha256(const UpdateInfo& info) {
         if (name.find("akira.nro") != std::string::npos)
             return toLowerHex(hash);
     }
-    return "";
+    return std::nullopt;
 }
 
 std::expected<std::string, std::string> UpdateManager::download(const UpdateInfo& info, const ProgressCallback& progress) {
@@ -283,15 +283,15 @@ std::expected<void, std::string> UpdateManager::verify(const std::string& path, 
         return std::unexpected("Size mismatch");
     }
 
-    akira::sha256::Ctx state;
-    akira::sha256::init(state);
-    std::array<unsigned char, 65536> buffer{};
+    Sha256Context state;
+    sha256ContextCreate(&state);
+    std::vector<std::byte> buffer(65536);
     while (file.read(reinterpret_cast<char*>(buffer.data()), static_cast<std::streamsize>(buffer.size())) || file.gcount() > 0)
-        akira::sha256::update(state, buffer.data(), static_cast<size_t>(file.gcount()));
+        sha256ContextUpdate(&state, buffer.data(), static_cast<size_t>(file.gcount()));
 
-    unsigned char digest[32];
-    akira::sha256::final(state, digest);
-    std::string got = akira::sha256::toHex(digest);
+    std::array<std::byte, SHA256_HASH_SIZE> digest{};
+    sha256ContextGetHash(&state, digest.data());
+    const std::string got = akira::hex::encode(digest);
 
     if (got != toLowerHex(expectedSha256Hex)) {
         return std::unexpected("Checksum mismatch");
@@ -311,22 +311,27 @@ std::expected<void, std::string> UpdateManager::applyDownloaded(const std::strin
 
     bool haveBak = false;
     if (hadTarget) {
-        std::remove(bak.c_str());
-        if (std::rename(target.c_str(), bak.c_str()) == 0) {
-            haveBak = true;
-        } else {
-            log::warning("Update: backup rename failed ({}), removing target", std::strerror(errno));
-            std::remove(target.c_str());
+        std::error_code removed;
+        std::filesystem::remove(bak, removed);
+        std::error_code backedUp;
+        std::filesystem::rename(target, bak, backedUp);
+        if (backedUp) {
+            std::filesystem::remove(tempPath, removed);
+            romfsInit();
+            return std::unexpected("backup rename failed: " + backedUp.message());
         }
+        haveBak = true;
     }
 
-    if (std::rename(tempPath.c_str(), target.c_str()) != 0) {
-        std::string failure = std::string("rename failed: ") + std::strerror(errno);
+    std::error_code placed;
+    std::filesystem::rename(tempPath, target, placed);
+    if (placed) {
+        std::error_code ignored;
         if (haveBak)
-            std::rename(bak.c_str(), target.c_str());
-        std::remove(tempPath.c_str());
+            std::filesystem::rename(bak, target, ignored);
+        std::filesystem::remove(tempPath, ignored);
         romfsInit();
-        return std::unexpected(std::move(failure));
+        return std::unexpected("rename failed: " + placed.message());
     }
 
     log::info("Update applied to {}{}", target, haveBak ? " (backup at " + bak + ")" : "");

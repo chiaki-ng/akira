@@ -21,10 +21,10 @@ public:
     void beginPin();
     void stopped();
     Notice pinEnded(Host::PairingOutcome outcome);
-    std::optional<Refusal> pinRefused(HostRegisterError result);
+    std::optional<Refusal> pinRefused(const RegisterStart& result);
 
     bool beginInternet();
-    [[nodiscard]] bool internetStarted(HostRegisterError result);
+    [[nodiscard]] bool internetStarted(const RegisterStart& result);
     void userCanceled();
     InternetEnd internetEnded(Host::PairingOutcome outcome);
 

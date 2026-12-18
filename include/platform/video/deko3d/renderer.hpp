@@ -117,6 +117,7 @@ private:
 
     struct FrameMapping {
         uint64_t cacheKey = 0;
+        uint64_t generation = 0;
         void* storage = nullptr;
         size_t size = 0;
         size_t chromaOffset = 0;
@@ -130,8 +131,8 @@ private:
     std::vector<FrameMapping> m_frame_mappings;
     int m_current_mapping_index = -1;
 
-    int m_luma_texture_id = 0;
-    int m_chroma_texture_id = 0;
+    std::optional<int> m_luma_texture_id;
+    std::optional<int> m_chroma_texture_id;
 
     bool m_textures_initialized = false;
 
@@ -139,6 +140,7 @@ private:
     bool setupTextures(const VideoFrame& frame);
     void initializePlaneLayout(dk::ImageLayout& layout, DkImageFormat format, int width, int height, uint32_t pitch) const;
     void releaseTextures();
+    void dropOtherGenerations(std::uint64_t generation);
     void updateFrameBindings(const VideoFrame& frame, FrameRecorder& recorder);
     void recordStaticVideoCommands();
 
@@ -181,12 +183,12 @@ private:
     dk::Image m_rt_easu_image;
     dk::ImageLayout m_rt_easu_layout;
     dk::ImageDescriptor m_rt_easu_desc;
-    int m_rt_easu_texture_id = 0;
+    std::optional<int> m_rt_easu_texture_id;
 
     GpuBuffer m_rt_rcas_handle;
     dk::Image m_rt_rcas_image;
     dk::ImageDescriptor m_rt_rcas_desc;
-    int m_rt_rcas_texture_id = 0;
+    std::optional<int> m_rt_rcas_texture_id;
 
     dk::UniqueCmdBuf m_fsr_static_cmdbuf;
     GpuBuffer m_fsr_static_cmdmem;

@@ -70,7 +70,7 @@ private:
     auto secret(const accounts::Accounts::User& user, CredentialKind kind, bool revealed) const -> std::optional<std::string>;
     static auto expiry(const std::vector<libchiaking::users::HeldCredential>& held, CredentialKind kind) -> Credential;
     void listen();
-    void applyCredentials(const consoles::PairedCredentials& credentials, bool createProfile);
+    void applyCredentials(consoles::PairedCredentials credentials, bool createProfile);
     void adopt(std::int64_t profileId, const accounts::Accounts::User& user);
     void finishQr(accounts::SignInOutcome outcome, const accounts::Accounts::User& user, bool createProfile, const Qr& progress);
 

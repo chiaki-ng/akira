@@ -37,16 +37,16 @@ bool ConsoleActions::wake(Host& host)
     return static_cast<bool>(host.wake(wireGuard));
 }
 
-HostRegisterError ConsoleActions::registerWithPin(Host& host, const std::string& pin, Host::PairingCallback done)
+auto ConsoleActions::registerWithPin(Host& host, const std::string& pin, Host::PairingCallback done) -> RegisterStart
 {
     auto parsed = libchiaking::consoles::PairingPin::parse(pin);
     if (!parsed)
-        return HOST_REGISTER_ERROR_INVALID_PIN;
+        return std::unexpected(RegisterRefusal::invalidPin);
     return host.registerHost(std::move(*parsed), keepingPairing(host, std::move(done)));
 }
 
-HostRegisterError ConsoleActions::registerOverInternet(Host& host, Host::PairingStageCallback stage,
-                                                       Host::PairingCallback done)
+auto ConsoleActions::registerOverInternet(Host& host, Host::PairingStageCallback stage, Host::PairingCallback done)
+    -> RegisterStart
 {
     return host.registerOverInternet(std::move(stage), keepingPairing(host, std::move(done)));
 }
@@ -84,20 +84,10 @@ std::expected<std::string, ConsoleActions::LinkRefusal> ConsoleActions::link(Hos
     return remoteName;
 }
 
-bool ConsoleActions::setConsolePin(Host& host, std::string text)
+void ConsoleActions::setConsolePin(Host& host, std::optional<libchiaking::AccessCode> pin)
 {
-    if (text.empty())
-    {
-        host.setConsolePIN(std::string());
-        store.save();
-        return true;
-    }
-    const auto pin = libchiaking::AccessCode::parse(text);
-    if (!pin)
-        return false;
-    host.setConsolePIN(std::string(pin->text()));
+    host.setConsolePin(std::move(pin));
     store.save();
-    return true;
 }
 
 std::expected<ConsoleActions::AddressChange, Host::AddressRefusal> ConsoleActions::moveTo(Host& host,

@@ -5,6 +5,7 @@
 #include <exception>
 
 #include "util/text_format.hpp"
+#include "util/local_time.hpp"
 
 namespace akira::log {
 
@@ -182,12 +183,7 @@ auto Log::subscribe(Listener listener) -> Subscription
 
 auto Log::formatLine(Clock::time_point time, Level level, std::string_view message) -> std::string
 {
-    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(time.time_since_epoch()).count() % 1000;
-    const std::time_t seconds = Clock::to_time_t(time);
-    std::tm local{};
-    localtime_r(&seconds, &local);
-    return akira::text::format("{:02}:{:02}:{:02}.{:03}\033{}[{}]\033[0m {}\n",
-        local.tm_hour, local.tm_min, local.tm_sec, static_cast<int>(ms), colour(level), label(level), message);
+    return akira::text::format("{}\033{}[{}]\033[0m {}\n", akira::time::clockText(time), colour(level), label(level), message);
 }
 
 auto Log::label(Level level) noexcept -> std::string_view

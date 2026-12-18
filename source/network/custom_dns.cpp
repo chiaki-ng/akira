@@ -1,6 +1,9 @@
 #include "network/custom_dns.hpp"
 #include "log/log.hpp"
+#include "util/text_trim.hpp"
 
+#include <arpa/inet.h>
+#include <sys/socket.h>
 #include <algorithm>
 #include <cctype>
 #include <charconv>
@@ -8,19 +11,15 @@
 
 namespace akira::network {
 
-std::optional<std::vector<Ipv4Address>> CustomDns::parseServers(std::string_view text)
+std::optional<std::vector<libchiaking::platform::IpAddress>> CustomDns::parseServers(std::string_view text)
 {
-    std::vector<Ipv4Address> servers;
+    std::vector<libchiaking::platform::IpAddress> servers;
     for (const auto part : std::views::split(text, ',')) {
-        std::string_view entry(part.begin(), part.end());
-        while (!entry.empty() && entry.front() == ' ')
-            entry.remove_prefix(1);
-        while (!entry.empty() && entry.back() == ' ')
-            entry.remove_suffix(1);
+        const std::string_view entry = akira::text::trimmed(std::string_view(part.begin(), part.end()));
         if (entry.empty())
             continue;
-        const auto address = Ipv4Address::parse(entry);
-        if (!address || address->isUnspecified() || servers.size() == MaxServers)
+        const auto address = libchiaking::platform::parse_ip_address(entry);
+        if (!address || !address->is_ipv4() || address->is_unspecified() || servers.size() == MaxServers)
             return std::nullopt;
         if (std::ranges::find(servers, *address) == servers.end())
             servers.push_back(*address);
@@ -28,18 +27,18 @@ std::optional<std::vector<Ipv4Address>> CustomDns::parseServers(std::string_view
     return servers;
 }
 
-std::string CustomDns::formatServers(std::span<const Ipv4Address> servers)
+std::string CustomDns::formatServers(std::span<const libchiaking::platform::IpAddress> servers)
 {
     std::string text;
-    for (const Ipv4Address& server : servers) {
+    for (const libchiaking::platform::IpAddress& server : servers) {
         if (!text.empty())
             text += ", ";
-        text += server.toString();
+        text += libchiaking::platform::to_string(server);
     }
     return text;
 }
 
-void CustomDns::configure(std::vector<Ipv4Address> servers)
+void CustomDns::configure(std::vector<libchiaking::platform::IpAddress> servers)
 {
     std::lock_guard lock(m_mutex);
     if (servers == m_servers)
@@ -47,17 +46,17 @@ void CustomDns::configure(std::vector<Ipv4Address> servers)
     m_servers = std::move(servers);
     m_cache.clear();
     log::info("[NET] PlayStation names resolve in akira through {}{}",
-        formatServers(m_servers.empty() ? std::span<const Ipv4Address>(DefaultServers) : std::span<const Ipv4Address>(m_servers)),
+        formatServers(m_servers.empty() ? std::span<const libchiaking::platform::IpAddress>(DefaultServers) : std::span<const libchiaking::platform::IpAddress>(m_servers)),
         m_servers.empty() ? " (built-in)" : "");
 }
 
-std::vector<Ipv4Address> CustomDns::servers() const
+std::vector<libchiaking::platform::IpAddress> CustomDns::servers() const
 {
     std::lock_guard lock(m_mutex);
     return m_servers;
 }
 
-std::vector<Ipv4Address> CustomDns::resolvers() const
+std::vector<libchiaking::platform::IpAddress> CustomDns::resolvers() const
 {
     std::lock_guard lock(m_mutex);
     if (m_servers.empty())
@@ -81,7 +80,7 @@ std::optional<std::uint16_t> CustomDns::parsePort(const char* service)
     return port;
 }
 
-std::optional<std::vector<Ipv4Address>> CustomDns::cached(const std::string& name)
+std::optional<std::vector<libchiaking::platform::IpAddress>> CustomDns::cached(const std::string& name)
 {
     std::lock_guard lock(m_mutex);
     const auto entry = m_cache.find(name);
@@ -94,16 +93,16 @@ std::optional<std::vector<Ipv4Address>> CustomDns::cached(const std::string& nam
     return entry->second.addresses;
 }
 
-std::expected<std::vector<Ipv4Address>, int> CustomDns::resolve(const std::string& name)
+std::expected<std::vector<libchiaking::platform::IpAddress>, int> CustomDns::resolve(const std::string& name)
 {
     if (auto hit = cached(name))
         return std::move(*hit);
 
     int error = EAI_AGAIN;
-    for (const Ipv4Address& server : resolvers()) {
+    for (const libchiaking::platform::IpAddress& server : resolvers()) {
         auto answer = m_client.queryA(server, name);
         if (!answer) {
-            log::warning("[NET] custom DNS {} via {} failed: {} errno={}", name, server.toString(),
+            log::warning("[NET] custom DNS {} via {} failed: {} errno={}", name, libchiaking::platform::to_string(server),
                 DnsClient::stepName(answer.error().step), answer.error().osErrno);
             if (answer.error().step == DnsClient::Step::NoSuchName) {
                 error = EAI_NONAME;
@@ -116,7 +115,7 @@ std::expected<std::vector<Ipv4Address>, int> CustomDns::resolve(const std::strin
             break;
         }
         const auto ttl = std::ranges::min(*answer | std::views::transform(&DnsClient::Record::ttl));
-        std::vector<Ipv4Address> addresses;
+        std::vector<libchiaking::platform::IpAddress> addresses;
         std::ranges::transform(*answer, std::back_inserter(addresses), &DnsClient::Record::address);
         std::lock_guard lock(m_mutex);
         m_cache[name] = {addresses, std::chrono::steady_clock::now() + std::clamp(ttl, MinTtl, MaxTtl)};
@@ -125,7 +124,7 @@ std::expected<std::vector<Ipv4Address>, int> CustomDns::resolve(const std::strin
     return std::unexpected(error);
 }
 
-std::unique_ptr<CustomDns::OwnedList> CustomDns::buildList(std::span<const Ipv4Address> addresses, std::uint16_t port,
+std::unique_ptr<CustomDns::OwnedList> CustomDns::buildList(std::span<const libchiaking::platform::IpAddress> addresses, std::uint16_t port,
     const addrinfo* hints, std::string_view name)
 {
     const int requestedType = hints ? hints->ai_socktype : 0;
@@ -141,12 +140,12 @@ std::unique_ptr<CustomDns::OwnedList> CustomDns::buildList(std::span<const Ipv4A
     list->canonicalName = name;
     list->addresses.reserve(addresses.size() * types.size());
     list->nodes.reserve(addresses.size() * types.size());
-    for (const Ipv4Address& address : addresses) {
+    for (const libchiaking::platform::IpAddress& address : addresses) {
         for (const int type : types) {
             sockaddr_in& socketAddress = list->addresses.emplace_back();
             socketAddress.sin_family = AF_INET;
             socketAddress.sin_port = htons(port);
-            socketAddress.sin_addr.s_addr = address.networkOrder();
+            socketAddress.sin_addr.s_addr = htonl(address.ipv4_number());
             addrinfo& node = list->nodes.emplace_back();
             node.ai_family = AF_INET;
             node.ai_socktype = type;

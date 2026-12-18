@@ -104,6 +104,7 @@ void Connection::feed(play::Session& running, const platform::StopToken& stop)
 
     for (auto& input : inputs)
         input.set_idle();
+    media.forgetTouches();
 
     while (!stop.stop_requested() && running.state() != play::SessionState::ended)
     {
@@ -134,13 +135,13 @@ void Connection::sendInput(play::Session& running)
 {
     if (inputSuppressed.load(std::memory_order_acquire))
     {
-        fingerIdTouchId.clear();
+        media.forgetTouches();
         for (auto& input : inputs)
             input.set_idle();
     }
     else
     {
-        media.UpdateControllerState(inputs[0], &fingerIdTouchId);
+        media.UpdateControllerState(inputs[0]);
         uint8_t count = 1;
         media.UpdateSecondaryPads(inputs, count);
         couchPadCount = count;
@@ -215,7 +216,7 @@ bool Connection::addPlayer(uint8_t slot, std::optional<int64_t> profileId)
     std::string label;
     if (ps5)
     {
-        const accounts::Profile* profile = profileId ? this->accounts.findProfile(*profileId) : nullptr;
+        const std::optional<accounts::Profile> profile = profileId ? this->accounts.findProfile(*profileId) : std::nullopt;
         if (!profile)
             return false;
         account = profile->account;
@@ -258,20 +259,14 @@ void Connection::removePlayer(uint8_t slot)
     }
 }
 
-void Connection::sendSeatPasscode(uint8_t slot, std::string_view passcode)
+void Connection::sendSeatPasscode(uint8_t slot, libchiaking::AccessCode passcode)
 {
     const auto seat = libchiaking::controllers::SeatNumber::create(slot);
     const auto running = session();
     if (!seat || !running)
         return;
-    auto code = libchiaking::AccessCode::parse(passcode);
-    if (!code)
-    {
-        askPasscodeAgain(slot);
-        return;
-    }
     seats[slot].phase = SeatPhase::Joining;
-    const auto entered = running->seats().enter_passcode(*seat, std::move(*code));
+    const auto entered = running->seats().enter_passcode(*seat, std::move(passcode));
     if (entered)
         return;
     log::warning("Couch: passcode for player {} refused: {}", slot + 1, static_cast<int>(entered.error()));

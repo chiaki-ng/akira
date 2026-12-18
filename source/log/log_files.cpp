@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "util/text_format.hpp"
+#include "util/local_time.hpp"
 
 namespace akira::log {
 
@@ -48,11 +49,7 @@ std::string LogFiles::appLogPath()
 
     pruneOldLogs();
 
-    time_t now = time(nullptr);
-    struct tm* t = localtime(&now);
-    return akira::text::format("{}/{:02}{:02}{:02}_{:02}{:02}{:02}.log",
-             directory, t->tm_mday, t->tm_mon + 1, t->tm_year % 100,
-             t->tm_hour, t->tm_min, t->tm_sec);
+    return akira::text::format("{}/{}.log", directory, akira::time::formatted(std::time(nullptr), "%d%m%y_%H%M%S"));
 }
 
 std::string LogFiles::connectionLogPath(const std::string& connType)
@@ -61,11 +58,7 @@ std::string LogFiles::connectionLogPath(const std::string& connType)
 
     pruneOldLogs();
 
-    time_t now = time(nullptr);
-    struct tm* t = localtime(&now);
-    return akira::text::format("{}/{:02}{:02}{:02}_{:02}{:02}{:02}_{}.log",
-             directory, t->tm_mday, t->tm_mon + 1, t->tm_year % 100,
-             t->tm_hour, t->tm_min, t->tm_sec, connType);
+    return akira::text::format("{}/{}_{}.log", directory, akira::time::formatted(std::time(nullptr), "%d%m%y_%H%M%S"), connType);
 }
 
 }

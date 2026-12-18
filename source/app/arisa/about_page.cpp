@@ -35,6 +35,7 @@
 #include "app/arisa/artwork.hpp"
 #include "app/version.hpp"
 #include "art/address.hpp"
+#include "util/text_trim.hpp"
 
 namespace akira::app::arisa {
 
@@ -65,11 +66,7 @@ auto AboutPage::contributors(const provider::AssetProvider& assets) -> std::vect
     std::vector<std::string> found;
     for (const auto line : text | std::views::split('\n'))
     {
-        std::string_view login(line.begin(), line.end());
-        while (!login.empty() && (login.back() == '\r' || login.back() == ' '))
-            login.remove_suffix(1);
-        while (!login.empty() && login.front() == ' ')
-            login.remove_prefix(1);
+        const std::string_view login = akira::text::trimmed(std::string_view(line.begin(), line.end()));
         if (!login.empty())
             found.emplace_back(login);
     }

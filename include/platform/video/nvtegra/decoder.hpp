@@ -90,9 +90,9 @@ private:
 
 
     const AVCodec* m_codec = nullptr;
-    AVCodecContext* m_codec_context = nullptr;
-    AVBufferRef* m_hw_device_ctx = nullptr;
-    AVFrame* m_tmp_frame = nullptr;
+    AVCodecContextHandle m_codec_context;
+    AVBufferRefHandle m_hw_device_ctx;
+    AVFrameHandle m_tmp_frame;
 
     FrameReadyCallback m_frame_ready_callback;
 

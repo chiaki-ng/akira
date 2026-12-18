@@ -354,7 +354,7 @@ public:
           developer(store),
           stream(store, false),
           controllers(store),
-          network(store, [this](const std::vector<akira::network::Ipv4Address>& servers) { dnsServers = servers; }),
+          network(store, [this](const std::vector<libchiaking::platform::IpAddress>& servers) { dnsServers = servers; }),
           accounts(store, [this](bool legacy) { legacyGate = legacy; }),
           consoles(store),
           app(store)
@@ -362,7 +362,7 @@ public:
         store.finishLoading();
     }
 
-    std::vector<akira::network::Ipv4Address> dnsServers;
+    std::vector<libchiaking::platform::IpAddress> dnsServers;
     std::optional<bool> legacyGate;
     akira::settings::SettingsStore store;
     akira::settings::DeveloperSettings developer;
@@ -475,12 +475,12 @@ TEST(settings_round_trip_reads_every_typed_value)
     CHECK_EQ(switchProfile.freq_high, 320.0f);
     CHECK_EQ(switchProfile.envelope_decay, 0.875f);
     CHECK(controllers.rumbleProfile(play::kRumbleKeyGeneric).output_mode == play::PadOutputMode::Basic);
-    const auto& mapping = controllers.buttonMapping();
-    CHECK(mapping.at(remapKey(RemapTarget::Cross)) == std::vector<uint64_t>{bits(SwitchButton::A)});
-    CHECK(mapping.at(remapKey(RemapTarget::Ps)) ==
+    const auto mapping = controllers.buttonMapping();
+    CHECK(mapping->at(remapKey(RemapTarget::Cross)) == std::vector<uint64_t>{bits(SwitchButton::A)});
+    CHECK(mapping->at(remapKey(RemapTarget::Ps)) ==
           (std::vector<uint64_t>{bits(SwitchButton::L), bits(SwitchButton::R), bits(SwitchButton::Minus)}));
-    CHECK(mapping.at(play::SWIPE_TOUCHPAD_UP) == std::vector<uint64_t>{bits(SwitchButton::StickRUp)});
-    CHECK(mapping.at(play::SWIPE_TOUCHPAD_DOWN).empty());
+    CHECK(mapping->at(play::SWIPE_TOUCHPAD_UP) == std::vector<uint64_t>{bits(SwitchButton::StickRUp)});
+    CHECK(mapping->at(play::SWIPE_TOUCHPAD_DOWN).empty());
     CHECK(!controllers.isButtonEnabled(remapKey(RemapTarget::Touchpad)));
     CHECK(!controllers.isButtonEnabled(play::SWIPE_TOUCHPAD_UP));
     CHECK(controllers.isButtonEnabled(play::SWIPE_TOUCHPAD_DOWN));
@@ -494,7 +494,7 @@ TEST(settings_round_trip_reads_every_typed_value)
     CHECK_EQ(network.portGuessingSocks(), 90);
     CHECK_EQ(network.discoverySubnets(), std::string("192.168.1.0/24"));
     REQUIRE(network.customDnsServers().size() == 2);
-    CHECK_EQ(network.customDnsServers()[1].toString(), std::string("9.9.9.9"));
+    CHECK_EQ(libchiaking::platform::to_string(network.customDnsServers()[1]), std::string("9.9.9.9"));
     CHECK_EQ(settings.dnsServers.size(), size_t{2});
     CHECK(!network.autoReconnect());
     CHECK_EQ(network.companionPort(), 9090);
@@ -535,8 +535,8 @@ TEST(settings_round_trip_reads_every_typed_value)
     CHECK(accounts.psnAccountId() == libchiaking::AccountId::from_base64("CQoLDA0ODxA="));
     CHECK(!accounts.isLegacyProfileActive());
     CHECK(settings.legacyGate == std::optional<bool>{false});
-    const accounts::Profile* home = accounts.findProfile(1);
-    REQUIRE(home != nullptr);
+    const std::optional<accounts::Profile> home = accounts.findProfile(1);
+    REQUIRE(home.has_value());
     CHECK(home->legacy);
     CHECK(!home->trophiesEnabled);
     const auto signIns = settings.accounts.signIns().load_saved_users();
@@ -548,7 +548,7 @@ TEST(settings_round_trip_reads_every_typed_value)
     const consoles::HostRecord& livingRoom = records.at("Living Room");
     CHECK_EQ(livingRoom.consoleId, int64_t{3});
     CHECK(livingRoom.hostType == consoles::HostType::Manual);
-    CHECK_EQ(livingRoom.consolePin, std::string("1234"));
+    CHECK(livingRoom.consolePin && livingRoom.consolePin->text() == "1234");
     CHECK_EQ(livingRoom.haptic, 2);
     CHECK(livingRoom.pinnedTakionVersion == std::optional<std::uint32_t>{15});
     REQUIRE(livingRoom.hardwareId.has_value());
@@ -637,7 +637,7 @@ TEST(settings_store_converts_a_legacy_config)
         const auto& den = records.at("Den");
         CHECK(den.hostType == akira::consoles::HostType::Manual);
         CHECK_EQ(den.hostAddr, std::string("192.168.1.30"));
-        CHECK_EQ(den.consolePin, std::string("4321"));
+        CHECK(den.consolePin && den.consolePin->text() == "4321");
         CHECK_EQ(den.haptic, 2);
         CHECK_EQ(den.consoleId, int64_t{1});
         REQUIRE(den.legacyRegistrations.size() == 1);

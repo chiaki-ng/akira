@@ -71,7 +71,7 @@ std::optional<std::shared_ptr<FramePool>> FramePool::create(std::uint32_t width,
     std::shared_ptr<FramePool> pool(new FramePool(width, height));
     for (auto& slot : pool->m_slots)
     {
-        slot.reset(static_cast<std::byte*>(std::aligned_alloc(BackingAlignment, pool->m_backing_size)));
+        slot = AlignedBuffer::allocate(pool->m_backing_size, BackingAlignment);
         if (!slot)
             return std::nullopt;
     }

@@ -26,6 +26,7 @@ struct VideoFrame
     PlaneLayout layout = PlaneLayout::PitchLinear;
     std::uint32_t blockHeightLog2 = 0;
     std::uint64_t cacheKey = 0;
+    std::uint64_t generation = 0;
     std::shared_ptr<const void> lifetime;
     std::function<void()> prepareCpuRead;
 };

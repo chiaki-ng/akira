@@ -6,7 +6,10 @@
 #include <array>
 #include <format>
 #include <fstream>
+#include <ranges>
+#include <span>
 #include <sstream>
+#include <string_view>
 #include <cstring>
 #include <charconv>
 #include <sys/socket.h>
@@ -14,6 +17,7 @@
 #include <arpa/inet.h>
 #include "log/log.hpp"
 #include "util/text_format.hpp"
+#include "util/text_trim.hpp"
 
 namespace akira::network {
 
@@ -32,6 +36,7 @@ WireGuardManager::WireGuardManager(const settings::DeveloperSettings& developer,
 
 WireGuardManager::~WireGuardManager() {
     disconnect();
+    libchiaking::memory::secure_zero(std::span(&config, 1));
     libraryLogSettings.store(nullptr, std::memory_order_release);
 }
 
@@ -48,55 +53,68 @@ std::optional<uint16_t> WireGuardManager::uint16Of(std::string_view text) {
     return value;
 }
 
-std::string WireGuardManager::parseValue(const std::string& line) {
-    size_t pos = line.find('=');
-    if (pos == std::string::npos)
-        return "";
-    std::string value = line.substr(pos + 1);
-    size_t start = value.find_first_not_of(" \t");
-    size_t end = value.find_last_not_of(" \t\r\n");
-    if (start == std::string::npos)
-        return "";
-    return value.substr(start, end - start + 1);
+auto WireGuardManager::valueOf(std::string_view line) -> std::string_view {
+    const size_t pos = line.find('=');
+    if (pos == std::string_view::npos)
+        return {};
+    return akira::text::trimmed(line.substr(pos + 1));
+}
+
+auto WireGuardManager::readSecret(const std::string& path) -> std::optional<libchiaking::SecretString> {
+    std::ifstream file(path, std::ios::binary | std::ios::ate);
+    if (!file.is_open())
+        return std::nullopt;
+    const std::streamoff size = file.tellg();
+    if (size < 0)
+        return std::nullopt;
+    file.seekg(0);
+    libchiaking::SecretString text;
+    text.resize(static_cast<std::size_t>(size));
+    if (!file.read(text.data(), size))
+        return std::nullopt;
+    return text;
+}
+
+auto WireGuardManager::terminated(std::string_view value) -> libchiaking::SecretString {
+    libchiaking::SecretString text{value};
+    text += '\0';
+    return text;
 }
 
 bool WireGuardManager::parseConfigFile(const std::string& path, WgConfig& cfg) {
     log::info("WG: parseConfigFile({})", path);
-    std::ifstream file(path);
-    if (!file.is_open()) {
+    const std::optional<libchiaking::SecretString> text = readSecret(path);
+    if (!text) {
         lastError = "Cannot open config file";
         log::error("WG: cannot open config file");
         return false;
     }
     log::info("WG: config file opened");
 
-    std::string line;
     std::string section;
-    std::string privateKey, publicKey, endpoint, address, presharedKey;
+    libchiaking::SecretString privateKey;
+    libchiaking::SecretString presharedKey;
+    std::string publicKey, endpoint, address;
     uint16_t port = 51820;
     uint16_t keepalive = 25;
     uint16_t mtu = WG_DEFAULT_MTU;
     std::vector<RoutingNetworkProvider::Prefix> allowed;
 
-    while (std::getline(file, line)) {
+    for (const auto piece : std::views::split(text->view(), '\n')) {
+        const std::string_view line(piece.begin(), piece.end());
         if (line.empty() || line[0] == '#')
             continue;
 
         if (line[0] == '[') {
             size_t end = line.find(']');
-            if (end != std::string::npos)
+            if (end != std::string_view::npos)
                 section = line.substr(1, end - 1);
             continue;
         }
 
-        std::string key = line.substr(0, line.find('='));
-        size_t keyStart = key.find_first_not_of(" \t");
-        size_t keyEnd = key.find_last_not_of(" \t");
-        if (keyStart != std::string::npos)
-            key = key.substr(keyStart, keyEnd - keyStart + 1);
-
+        const std::string_view key = akira::text::trimmed(line.substr(0, line.find('=')));
         if (section == "Interface" && key == "MTU") {
-            std::string value = parseValue(line);
+            const std::string_view value = valueOf(line);
             int parsed = 0;
             auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), parsed);
             if (error != std::errc{} || end != value.data() + value.size() ||
@@ -108,27 +126,25 @@ bool WireGuardManager::parseConfigFile(const std::string& path, WgConfig& cfg) {
             mtu = static_cast<uint16_t>(parsed);
             log::info("WG: configured MTU: {}", mtu);
         } else if (section == "Peer" && key == "AllowedIPs") {
-            std::stringstream list(parseValue(line));
+            std::stringstream list{std::string(valueOf(line))};
             std::string entry;
             while (std::getline(list, entry, ',')) {
-                const auto start = entry.find_first_not_of(" \t");
-                const auto end = entry.find_last_not_of(" \t\r\n");
-                if (start == std::string::npos)
+                const std::string_view trimmed = akira::text::trimmed(entry);
+                if (trimmed.empty())
                     continue;
-                const auto trimmed = entry.substr(start, end - start + 1);
                 if (auto prefix = RoutingNetworkProvider::Prefix::parse(trimmed))
                     allowed.push_back(*prefix);
                 else
                     log::info("WG: AllowedIPs entry {} is not routed through the tunnel", trimmed);
             }
-        } else if (line.find("PrivateKey") != std::string::npos) {
-            privateKey = parseValue(line);
+        } else if (line.find("PrivateKey") != std::string_view::npos) {
+            privateKey = libchiaking::SecretString{valueOf(line)};
             log::info("WG: found PrivateKey");
-        } else if (line.find("PublicKey") != std::string::npos) {
-            publicKey = parseValue(line);
+        } else if (line.find("PublicKey") != std::string_view::npos) {
+            publicKey = valueOf(line);
             log::info("WG: found PublicKey");
-        } else if (line.find("Endpoint") != std::string::npos) {
-            std::string ep = parseValue(line);
+        } else if (line.find("Endpoint") != std::string_view::npos) {
+            std::string ep(valueOf(line));
             log::info("WG: found Endpoint: {}", ep);
             size_t colonPos = ep.rfind(':');
             if (colonPos != std::string::npos) {
@@ -146,8 +162,8 @@ bool WireGuardManager::parseConfigFile(const std::string& path, WgConfig& cfg) {
                 endpoint = ep;
             }
             log::info("WG: endpoint={} port={}", endpoint, port);
-        } else if (line.find("Address") != std::string::npos) {
-            address = parseValue(line);
+        } else if (line.find("Address") != std::string_view::npos) {
+            address = valueOf(line);
             log::info("WG: found Address: {}", address);
             size_t slashPos = address.find('/');
             if (slashPos != std::string::npos)
@@ -156,11 +172,11 @@ bool WireGuardManager::parseConfigFile(const std::string& path, WgConfig& cfg) {
             if (commaPos != std::string::npos)
                 address = address.substr(0, commaPos);
             log::info("WG: parsed address: {}", address);
-        } else if (line.find("PresharedKey") != std::string::npos) {
-            presharedKey = parseValue(line);
+        } else if (line.find("PresharedKey") != std::string_view::npos) {
+            presharedKey = libchiaking::SecretString{valueOf(line)};
             log::info("WG: found PresharedKey");
-        } else if (line.find("PersistentKeepalive") != std::string::npos) {
-            std::string kaStr = parseValue(line);
+        } else if (line.find("PersistentKeepalive") != std::string_view::npos) {
+            const std::string_view kaStr = valueOf(line);
             log::info("WG: found PersistentKeepalive: {}", kaStr);
             const std::optional<uint16_t> parsed = uint16Of(kaStr);
             if (!parsed) {
@@ -195,7 +211,7 @@ bool WireGuardManager::parseConfigFile(const std::string& path, WgConfig& cfg) {
     }
 
     log::info("WG: decoding private key");
-    if (wg_key_from_base64(cfg.private_key, privateKey.c_str()) != 0) {
+    if (wg_key_from_base64(cfg.private_key, terminated(privateKey.view()).data()) != 0) {
         lastError = "Invalid PrivateKey format";
         log::error("WG: {}", lastError);
         return false;
@@ -220,7 +236,7 @@ bool WireGuardManager::parseConfigFile(const std::string& path, WgConfig& cfg) {
     cfg.keepalive_interval = keepalive;
     cfg.mtu = mtu;
     if (!presharedKey.empty()) {
-        if (wg_key_from_base64(cfg.preshared_key, presharedKey.c_str()) != 0) {
+        if (wg_key_from_base64(cfg.preshared_key, terminated(presharedKey.view()).data()) != 0) {
             lastError = "Invalid PresharedKey format";
             log::error("WG: {}", lastError);
             return false;
@@ -273,6 +289,7 @@ bool WireGuardManager::connect() {
             log::info("WG: config loaded successfully");
         }
         connecting = true;
+        abandoned = false;
     }
 
     std::string failure;
@@ -310,6 +327,12 @@ bool WireGuardManager::connect() {
 
     std::lock_guard<std::mutex> lock(mutex);
     connecting = false;
+    if (opened && abandoned) {
+        log::info("WG: disconnected while connecting; dropping the new tunnel");
+        opened->stop();
+        lastError = "Disconnected while connecting";
+        return false;
+    }
     if (!opened) {
         lastError = std::move(failure);
         return false;
@@ -324,6 +347,8 @@ bool WireGuardManager::connect() {
 
 void WireGuardManager::disconnect() {
     std::lock_guard<std::mutex> lock(mutex);
+    if (connecting)
+        abandoned = true;
 
     if (stack) {
         stack->stop();

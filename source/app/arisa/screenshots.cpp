@@ -18,6 +18,7 @@
 #include "log/log.hpp"
 #include "play/switch_button.hpp"
 #include "util/text_format.hpp"
+#include "util/local_time.hpp"
 
 namespace akira::app::arisa {
 
@@ -80,10 +81,7 @@ void Screenshots::tick()
 
 auto Screenshots::stamp() -> std::string
 {
-    const std::time_t now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
-    std::tm local{};
-    localtime_r(&now, &local);
-    return Screenshot::fileName(local);
+    return Screenshot::fileName(akira::time::local(std::chrono::system_clock::now()).value_or(std::tm{}));
 }
 
 void Screenshots::take()

@@ -72,60 +72,73 @@ void AccountSettings::write(toml::table& config) const
         config.insert("active_profile_id", activeId);
 }
 
-std::vector<Profile> AccountSettings::profilesSnapshot() const
+auto AccountSettings::profiles() const -> std::vector<Profile>
 {
     std::lock_guard<std::recursive_mutex> lock(mutex);
     return entries;
 }
 
-Profile* AccountSettings::findProfile(int64_t id)
+auto AccountSettings::entry(int64_t id) -> Profile*
 {
-    for (Profile& p : entries)
-        if (p.id == id) return &p;
-    return nullptr;
+    const auto found = std::ranges::find(entries, id, &Profile::id);
+    return found == entries.end() ? nullptr : &*found;
 }
 
-const Profile* AccountSettings::findProfile(int64_t id) const
+auto AccountSettings::entry(int64_t id) const -> const Profile*
 {
-    for (const Profile& p : entries)
-        if (p.id == id) return &p;
-    return nullptr;
+    const auto found = std::ranges::find(entries, id, &Profile::id);
+    return found == entries.end() ? nullptr : &*found;
 }
 
-Profile* AccountSettings::activeProfile()
+auto AccountSettings::findProfile(int64_t id) const -> std::optional<Profile>
 {
-    return findProfile(activeId);
+    std::lock_guard<std::recursive_mutex> lock(mutex);
+    const Profile* found = entry(id);
+    return found ? std::optional(*found) : std::nullopt;
 }
 
-const Profile* AccountSettings::activeProfile() const
+auto AccountSettings::activeProfile() const -> std::optional<Profile>
 {
-    return findProfile(activeId);
+    std::lock_guard<std::recursive_mutex> lock(mutex);
+    const Profile* found = entry(activeId);
+    return found ? std::optional(*found) : std::nullopt;
 }
 
-Profile* AccountSettings::ensureActiveProfile()
+auto AccountSettings::activeProfileId() const -> int64_t
 {
-    if (Profile* p = activeProfile())
-        return p;
-    const int64_t id = addProfile(Profile{});
-    activeId = id;
-    return findProfile(id);
+    std::lock_guard<std::recursive_mutex> lock(mutex);
+    return activeId;
+}
+
+auto AccountSettings::ensureActiveEntry() -> Profile&
+{
+    if (Profile* found = entry(activeId))
+        return *found;
+    Profile created;
+    created.id = nextId++;
+    activeId = created.id;
+    return entries.emplace_back(std::move(created));
 }
 
 void AccountSettings::setActiveProfileId(int64_t id)
 {
-    if (activeId != id) {
-        const Profile* from = findProfile(activeId);
-        const Profile* to = findProfile(id);
-        log::info("Active profile {} ({}) -> {} ({})",
-            activeId, from ? from->label() : std::string("<none>"),
-            id, to ? to->label() : std::string("<none>"));
+    {
+        std::lock_guard<std::recursive_mutex> lock(mutex);
+        if (activeId != id) {
+            const Profile* from = entry(activeId);
+            const Profile* to = entry(id);
+            log::info("Active profile {} ({}) -> {} ({})",
+                activeId, from ? from->label() : std::string("<none>"),
+                id, to ? to->label() : std::string("<none>"));
+        }
+        activeId = id;
     }
-    activeId = id;
     refreshLegacyGate();
 }
 
 void AccountSettings::logProfileCensus(const char* stage) const
 {
+    std::lock_guard<std::recursive_mutex> lock(mutex);
     log::info("Profile census [{}]: active={} count={}", stage, activeId, entries.size());
     for (const Profile& p : entries) {
         log::info("  profile id={} label='{}' legacy={} account={}",
@@ -136,7 +149,7 @@ void AccountSettings::logProfileCensus(const char* stage) const
 bool AccountSettings::readProfile(int64_t id, const std::function<void(const Profile&)>& fn) const
 {
     std::lock_guard<std::recursive_mutex> lock(mutex);
-    const Profile* p = findProfile(id);
+    const Profile* p = entry(id);
     if (!p)
         return false;
     fn(*p);
@@ -146,7 +159,7 @@ bool AccountSettings::readProfile(int64_t id, const std::function<void(const Pro
 bool AccountSettings::updateProfile(int64_t id, const std::function<void(Profile&)>& fn)
 {
     std::lock_guard<std::recursive_mutex> lock(mutex);
-    Profile* p = findProfile(id);
+    Profile* p = entry(id);
     if (!p)
         return false;
     fn(*p);
@@ -155,13 +168,15 @@ bool AccountSettings::updateProfile(int64_t id, const std::function<void(Profile
 
 bool AccountSettings::activeProfileTrophiesEnabled() const
 {
-    const Profile* p = activeProfile();
+    std::lock_guard<std::recursive_mutex> lock(mutex);
+    const Profile* p = entry(activeId);
     return p ? p->trophiesEnabled : true;
 }
 
 void AccountSettings::setActiveProfileTrophiesEnabled(bool enabled)
 {
-    if (Profile* p = activeProfile())
+    std::lock_guard<std::recursive_mutex> lock(mutex);
+    if (Profile* p = entry(activeId))
         p->trophiesEnabled = enabled;
 }
 
@@ -204,7 +219,8 @@ void AccountSettings::removeProfile(int64_t id)
 
 bool AccountSettings::isLegacyProfileActive() const
 {
-    const Profile* p = activeProfile();
+    std::lock_guard<std::recursive_mutex> lock(mutex);
+    const Profile* p = entry(activeId);
     return p && p->legacy;
 }
 
@@ -216,24 +232,28 @@ void AccountSettings::refreshLegacyGate() const
 
 std::string AccountSettings::psnOnlineId() const
 {
-    const Profile* p = activeProfile();
+    std::lock_guard<std::recursive_mutex> lock(mutex);
+    const Profile* p = entry(activeId);
     return p ? p->onlineId : "";
 }
 
 void AccountSettings::setPsnOnlineId(const std::string& id)
 {
-    ensureActiveProfile()->onlineId = id;
+    std::lock_guard<std::recursive_mutex> lock(mutex);
+    ensureActiveEntry().onlineId = id;
 }
 
 std::optional<libchiaking::AccountId> AccountSettings::psnAccountId() const
 {
-    const Profile* p = activeProfile();
+    std::lock_guard<std::recursive_mutex> lock(mutex);
+    const Profile* p = entry(activeId);
     return p ? p->account : std::nullopt;
 }
 
 void AccountSettings::setPsnAccountId(std::optional<libchiaking::AccountId> account)
 {
-    ensureActiveProfile()->account = account;
+    std::lock_guard<std::recursive_mutex> lock(mutex);
+    ensureActiveEntry().account = account;
 }
 
 }

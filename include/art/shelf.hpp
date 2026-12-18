@@ -5,6 +5,7 @@
 #include <deque>
 #include <filesystem>
 #include <mutex>
+#include <shared_mutex>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -50,6 +51,7 @@ private:
     const std::size_t memoryLimit;
     const std::size_t itemLimit;
 
+    std::shared_mutex clearing;
     mutable std::mutex diskMutex;
     Disk disk = Disk::unprepared;
 

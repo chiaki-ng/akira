@@ -35,7 +35,6 @@ auto TrophyModel::errorKey(accounts::Status status) -> const char*
         case accounts::Status::SessionExpired: return "akira/trophies/error_session_expired";
         case accounts::Status::Offline: return "akira/trophies/error_offline";
         case accounts::Status::RateLimited: return "akira/trophies/error_rate_limited";
-        case accounts::Status::Ok:
         case accounts::Status::ServerError: break;
     }
     return "akira/trophies/error_generic";

@@ -1,7 +1,7 @@
 #include "network/nifm_session.hpp"
 #include "consoles/pair_advertiser.hpp"
 
-#include "network/net_wrappers.hpp"
+#include "network/socket.hpp"
 
 #include <cstring>
 #include <vector>
@@ -24,11 +24,9 @@ const char kServiceB[] = "_tcp";
 const char kLocal[] = "local";
 
 uint32_t localAddr() {
-    uint32_t addr = 0;
-    uint32_t mask = 0;
-    if (const auto nifm = akira::network::NifmSession::open())
-        nifmGetCurrentIpConfigInfo(&addr, &mask, nullptr, nullptr, nullptr);
-    return addr;
+    const auto nifm = akira::network::NifmSession::open();
+    const auto config = nifm ? nifm->ipConfig() : std::unexpected(nifm.error());
+    return config ? htonl(config->address.ipv4_number()) : 0;
 }
 
 void putU16(std::vector<uint8_t>& b, uint16_t v) {
@@ -161,9 +159,10 @@ void PairAdvertiser::run(int port, const libchiaking::platform::StopToken& stop)
     if (addr == 0)
         return;
 
-    network::SocketGuard sock(socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP));
-    if (sock < 0)
+    const auto opened = network::Socket::open(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (!opened)
         return;
+    const int sock = opened->descriptor();
 
     int one = 1;
     setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));

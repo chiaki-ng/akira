@@ -59,7 +59,7 @@ public:
     [[nodiscard]] virtual auto addPlayer(std::uint8_t slot, std::optional<std::int64_t> profile) -> bool = 0;
     virtual void removePlayer(std::uint8_t slot) = 0;
     virtual void release(PadId pad) = 0;
-    virtual void sendPasscode(std::uint8_t slot, const std::string& passcode) = 0;
+    virtual void sendPasscode(std::uint8_t slot, libchiaking::AccessCode passcode) = 0;
 };
 
 }

@@ -12,6 +12,7 @@
 #include <cstdint>
 
 #include <libchiaking/consoles_types.hpp>
+#include <libchiaking/users_types.hpp>
 
 #include "network/routing_network_provider.hpp"
 #include "network/wireguard_tunnel.hpp"
@@ -54,7 +55,9 @@ private:
     static constexpr const char* CONFIG_PATH = "sdmc:/switch/akira/wg0.conf";
 
     bool parseConfigFile(const std::string& path, WgConfig& config);
-    std::string parseValue(const std::string& line);
+    static auto valueOf(std::string_view line) -> std::string_view;
+    static auto readSecret(const std::string& path) -> std::optional<libchiaking::SecretString>;
+    static auto terminated(std::string_view value) -> libchiaking::SecretString;
     static std::optional<uint16_t> uint16Of(std::string_view text);
     auto routesFor(const std::string& consoleAddress) const -> std::vector<RoutingNetworkProvider::Prefix>;
 
@@ -63,6 +66,7 @@ private:
     WgConfig config = {};
     bool configLoaded = false;
     bool connecting = false;
+    bool abandoned = false;
     std::atomic<bool> connected{false};
     std::string lastError;
     std::string tunnelIP;

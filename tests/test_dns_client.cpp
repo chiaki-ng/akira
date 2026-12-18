@@ -8,7 +8,6 @@
 #include <vector>
 
 using akira::network::DnsClient;
-using akira::network::Ipv4Address;
 
 static std::vector<uint8_t> answerPacket(uint16_t flags, std::vector<std::pair<std::array<uint8_t, 4>, uint32_t>> answers)
 {
@@ -53,8 +52,8 @@ TEST(dns_client_reads_a_records_and_ttls)
     const auto records = DnsClient::parseResponse(packet, 0x1234);
     REQUIRE(records.has_value());
     REQUIRE(records->size() == 2);
-    CHECK((*records)[0].address == *Ipv4Address::parse("104.18.32.7"));
-    CHECK((*records)[1].address == *Ipv4Address::parse("104.18.33.7"));
+    CHECK((*records)[0].address == *libchiaking::platform::parse_ip_address("104.18.32.7"));
+    CHECK((*records)[1].address == *libchiaking::platform::parse_ip_address("104.18.33.7"));
     CHECK((*records)[0].ttl.count() == 300);
     CHECK((*records)[1].ttl.count() == 60);
 }

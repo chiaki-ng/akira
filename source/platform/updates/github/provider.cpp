@@ -21,12 +21,12 @@ std::span<const char* const> GithubUpdateProvider::helpFiles() const
     return files;
 }
 
-UpdateInfo GithubUpdateProvider::checkForUpdate(const std::string& channel)
+UpdateCheckResult GithubUpdateProvider::checkForUpdate(const std::string& channel)
 {
     return m_manager.checkForUpdate(channel);
 }
 
-std::string GithubUpdateProvider::fetchExpectedSha256(const UpdateInfo& info)
+std::optional<std::string> GithubUpdateProvider::fetchExpectedSha256(const UpdateInfo& info)
 {
     return m_manager.fetchExpectedSha256(info);
 }

@@ -6,11 +6,12 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cerrno>
 #include <ranges>
 
-#include "network/net_wrappers.hpp"
+#include "network/socket.hpp"
 
 namespace akira::network {
 
@@ -109,25 +110,26 @@ std::expected<std::vector<DnsClient::Record>, DnsClient::Step> DnsClient::parseR
         if (offset + length > packet.size())
             return std::unexpected(Step::Malformed);
         if (type == TypeA && klass == ClassIn && length == 4) {
-            std::uint32_t networkOrder = 0;
-            std::copy_n(packet.begin() + static_cast<std::ptrdiff_t>(offset), 4, reinterpret_cast<std::uint8_t*>(&networkOrder));
-            records.push_back({Ipv4Address::fromNetworkOrder(networkOrder), std::chrono::seconds(ttl)});
+            std::array<std::uint8_t, 4> octets{};
+            std::copy_n(packet.begin() + static_cast<std::ptrdiff_t>(offset), 4, octets.begin());
+            records.push_back({libchiaking::platform::IpAddress::ipv4(octets), std::chrono::seconds(ttl)});
         }
         offset += length;
     }
     return records;
 }
 
-std::expected<std::vector<DnsClient::Record>, DnsClient::Failure> DnsClient::queryA(Ipv4Address server, std::string_view name) const
+std::expected<std::vector<DnsClient::Record>, DnsClient::Failure> DnsClient::queryA(libchiaking::platform::IpAddress server, std::string_view name) const
 {
     const std::uint16_t id = nextId();
     const auto query = encodeQuery(id, name);
     if (!query)
         return std::unexpected(Failure{Step::EncodeQuestion});
 
-    SocketGuard socketFd(socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP));
-    if (socketFd < 0)
-        return std::unexpected(Failure{Step::Socket, errno});
+    const auto opened = Socket::open(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (!opened)
+        return std::unexpected(Failure{Step::Socket, opened.error()});
+    const int socketFd = opened->descriptor();
 
     const auto micros = std::chrono::duration_cast<std::chrono::microseconds>(m_timeout).count();
     const timeval timeout{.tv_sec = static_cast<time_t>(micros / 1'000'000), .tv_usec = static_cast<suseconds_t>(micros % 1'000'000)};
@@ -138,21 +140,21 @@ std::expected<std::vector<DnsClient::Record>, DnsClient::Failure> DnsClient::que
     sockaddr_in destination{};
     destination.sin_family = AF_INET;
     destination.sin_port = htons(53);
-    destination.sin_addr.s_addr = server.networkOrder();
+    destination.sin_addr.s_addr = htonl(server.ipv4_number());
     const ssize_t sent = sendto(socketFd, query->data(), query->size(), 0, reinterpret_cast<const sockaddr*>(&destination),
         sizeof(destination));
     if (sent != static_cast<ssize_t>(query->size()))
         return std::unexpected(Failure{Step::SendQuery, sent < 0 ? errno : 0});
 
     std::vector<std::uint8_t> response(MaxPacket);
-    for (;;) {
+    for (int stray = 0; stray <= MaxStrayReplies; ++stray) {
         sockaddr_in source{};
         socklen_t sourceLength = sizeof(source);
         const ssize_t received = recvfrom(socketFd, response.data(), response.size(), 0, reinterpret_cast<sockaddr*>(&source),
             &sourceLength);
         if (received <= 0)
             return std::unexpected(Failure{Step::ReceiveAnswer, received < 0 ? errno : 0});
-        if (sourceLength < sizeof(sockaddr_in) || source.sin_family != AF_INET || source.sin_addr.s_addr != server.networkOrder() ||
+        if (sourceLength < sizeof(sockaddr_in) || source.sin_family != AF_INET || source.sin_addr.s_addr != htonl(server.ipv4_number()) ||
             source.sin_port != htons(53))
             return std::unexpected(Failure{Step::UnexpectedSource});
         auto parsed = parseResponse(std::span(response).first(static_cast<std::size_t>(received)), id);
@@ -162,6 +164,7 @@ std::expected<std::vector<DnsClient::Record>, DnsClient::Failure> DnsClient::que
             return std::unexpected(Failure{parsed.error()});
         return std::move(parsed).value();
     }
+    return std::unexpected(Failure{Step::ReceiveAnswer, 0});
 }
 
 const char* DnsClient::stepName(Step step)

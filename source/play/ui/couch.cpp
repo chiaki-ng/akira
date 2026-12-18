@@ -282,7 +282,7 @@ void Couch::askPasscode(std::uint8_t slot, bool retry, Closed closed)
     state.write(&View::passcode, std::optional<Passcode>(Passcode{ .slot = slot, .retry = retry }));
 }
 
-void Couch::submitPasscode(const std::string& passcode)
+void Couch::submitPasscode(libchiaking::AccessCode passcode)
 {
     const std::optional<Passcode> asked = state.get().passcode;
     if (!asked)
@@ -290,7 +290,7 @@ void Couch::submitPasscode(const std::string& passcode)
     Closed done = std::move(passcodeClosed);
     passcodeClosed = {};
     state.write(&View::passcode, std::optional<Passcode>());
-    seats->sendPasscode(asked->slot, passcode);
+    seats->sendPasscode(asked->slot, std::move(passcode));
     if (done)
         done();
 }

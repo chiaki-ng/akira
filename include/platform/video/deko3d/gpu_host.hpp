@@ -53,7 +53,7 @@ public:
     virtual auto allocate(GpuBuffer::Kind kind, std::uint32_t size, std::uint32_t alignment) -> std::optional<GpuBuffer> = 0;
     virtual auto framesInFlight() const -> std::uint32_t = 0;
     virtual auto displaySize() const -> DisplaySize = 0;
-    virtual auto allocateImageSlot() -> int = 0;
+    virtual auto allocateImageSlot() -> std::optional<int> = 0;
     virtual void freeImageSlot(int slot) = 0;
     virtual auto writeImageSlot(dk::CmdBuf commands, int slot, const dk::ImageDescriptor& descriptor) -> bool = 0;
     virtual void invalidateImageSlots(dk::CmdBuf commands) = 0;

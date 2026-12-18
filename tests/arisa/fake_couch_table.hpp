@@ -69,7 +69,10 @@ public:
         seats.erase(slot);
     }
     void release(akira::play::PadId gone) override { released.push_back(gone); }
-    void sendPasscode(std::uint8_t slot, const std::string& passcode) override { passcodes.emplace_back(slot, passcode); }
+    void sendPasscode(std::uint8_t slot, libchiaking::AccessCode passcode) override
+    {
+        passcodes.emplace_back(slot, std::string(passcode.text()));
+    }
 
     void seatPad(std::size_t index, std::uint8_t slot, akira::play::CouchSeat state)
     {

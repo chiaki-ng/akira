@@ -2,6 +2,7 @@
 #include "accounts/account_settings.hpp"
 #include <libchiaking/platform/platform.hpp>
 #include "util/base64.hpp"
+#include "util/hex.hpp"
 #include "log/log.hpp"
 
 #include <array>
@@ -160,12 +161,11 @@ void Accounts::setRenewedObserver(RenewedObserver observer)
     shared->renewed = std::move(observer);
 }
 
-void Accounts::signIn(int64_t profileId, std::string_view npsso, std::string_view deviceId, SignedInCallback done)
+void Accounts::signIn(int64_t profileId, libchiaking::users::Npsso npsso, std::string_view deviceId, SignedInCallback done)
 {
     auto deliver = beginSignIn(std::move(done)).second;
 
-    const libchiaking::users::Npsso seed{npsso};
-    if (seed.refusal()) {
+    if (npsso.refusal()) {
         deliver(SignInOutcome::Rejected, nullptr);
         return;
     }
@@ -179,7 +179,7 @@ void Accounts::signIn(int64_t profileId, std::string_view npsso, std::string_vie
     }
 
     log::info("PSN: signing in profile {}", profileId);
-    auto work = [this, seed = std::make_shared<libchiaking::users::Npsso>(seed.clone()),
+    auto work = [this, seed = std::make_shared<libchiaking::users::Npsso>(std::move(npsso)),
                  device = std::make_shared<DeviceId>(std::move(*device)), correlation = correlationId(),
                  deliver](platform::StopToken stop) {
         auto signedIn = chiaki.users().sign_in(*seed, *device, correlation, stop);
@@ -433,13 +433,9 @@ auto Accounts::correlationId() -> std::string
         return "00000000-0000-4000-8000-000000000000";
     bytes[6] = (bytes[6] & std::byte{0x0f}) | std::byte{0x40};
     bytes[8] = (bytes[8] & std::byte{0x3f}) | std::byte{0x80};
-    std::string text;
-    for (std::size_t i = 0; i < bytes.size(); ++i) {
-        if (i == 4 || i == 6 || i == 8 || i == 10)
-            text.push_back('-');
-        std::format_to(std::back_inserter(text), "{:02x}", std::to_integer<unsigned>(bytes[i]));
-    }
-    return text;
+    const std::span<const std::byte> all(bytes);
+    return std::format("{}-{}-{}-{}-{}", akira::hex::encode(all.subspan(0, 4)), akira::hex::encode(all.subspan(4, 2)),
+        akira::hex::encode(all.subspan(6, 2)), akira::hex::encode(all.subspan(8, 2)), akira::hex::encode(all.subspan(10, 6)));
 }
 
 void Accounts::notifyStateChanged()

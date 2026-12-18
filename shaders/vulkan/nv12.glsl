@@ -12,7 +12,6 @@ layout(push_constant) uniform VideoParams
     vec4 colour;
 };
 
-#ifdef TEXEL_BUFFER
 layout(set = 0, binding = 0) uniform samplerBuffer lumaTexels;
 layout(set = 0, binding = 1) uniform samplerBuffer chromaTexels;
 
@@ -48,30 +47,11 @@ vec2 sampleChroma(vec2 uv)
     return mix(top, bottom, f.y);
 }
 
-vec4 gatherLuma(vec2 corner, vec2 rcpSize)
+vec4 gatherLuma(vec2 corner)
 {
     ivec2 i = ivec2(corner) - 1;
     return vec4(lumaTexel(i + ivec2(0, 1)), lumaTexel(i + ivec2(1, 1)), lumaTexel(i + ivec2(1, 0)), lumaTexel(i));
 }
-#else
-layout(set = 0, binding = 0) uniform sampler2D lumaPlane;
-layout(set = 0, binding = 1) uniform sampler2D chromaPlane;
-
-float sampleLuma(vec2 uv)
-{
-    return texture(lumaPlane, uv).r;
-}
-
-vec2 sampleChroma(vec2 uv)
-{
-    return texture(chromaPlane, uv).rg;
-}
-
-vec4 gatherLuma(vec2 corner, vec2 rcpSize)
-{
-    return textureGather(lumaPlane, corner * rcpSize);
-}
-#endif
 
 vec3 decodeYuv(float y_raw, vec2 uv_raw)
 {

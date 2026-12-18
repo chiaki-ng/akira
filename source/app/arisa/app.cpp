@@ -13,7 +13,7 @@
 #include "app/arisa/about_page.hpp"
 #include "app/arisa/thread_plan.hpp"
 #include "app/build_info.hpp"
-#include "app/crash_report.hpp"
+#include "app/boot_trace.hpp"
 #include "consoles/host.hpp"
 #include "log/log.hpp"
 #include "log/log_files.hpp"
@@ -51,7 +51,7 @@ App::~App() = default;
 
 void App::installCrashReporter()
 {
-    CrashReport::stage("arisa crash reporter");
+    BootTrace::stage("arisa crash reporter");
     auto installed = provider::CrashReporter::install({ .directory = crashDirectory, .app = crashApp });
     if (!installed)
     {
@@ -64,7 +64,7 @@ void App::installCrashReporter()
 
 bool App::openProviders()
 {
-    CrashReport::stage("arisa providers");
+    BootTrace::stage("arisa providers");
     auto created = provider::horizon::HorizonProviderFactory::create(provider::Providers{ .threading = threading }, {},
         Gpu::options());
     if (!created)
@@ -92,7 +92,7 @@ bool App::openProviders()
 
 bool App::openApplication()
 {
-    CrashReport::stage("arisa application");
+    BootTrace::stage("arisa application");
     runtime::ApplicationOptions options{};
     options.appearance = themes.options();
     options.appearance->storage = appearanceStore;
@@ -120,25 +120,23 @@ bool App::openApplication()
 
 void App::startServices()
 {
-    CrashReport::stage("arisa log");
+    BootTrace::stage("arisa log");
     graph->openLog();
     log::info("[ARISA] ui thread core {}", svcGetCurrentProcessorNumber());
-    CrashReport::stage("arisa ffmpeg log");
+    BootTrace::stage("arisa ffmpeg log");
     graph->startFfmpegLog();
-    CrashReport::stage("arisa core");
+    BootTrace::stage("arisa core");
     graph->startCore();
-    CrashReport::stage("arisa services");
+    BootTrace::stage("arisa services");
     graph->startServices();
-    CrashReport::stage("arisa display");
+    BootTrace::stage("arisa display");
     graph->platform().display().prepare();
     graph->platform().updates().prepare(static_cast<int>(arguments.size()), arguments.data());
-    CrashReport::stage("arisa sdl");
-    static_cast<void>(graph->startSdl(false));
-    CrashReport::stage("arisa focus");
+    BootTrace::stage("arisa focus");
     graph->followFocus();
-    CrashReport::stage("arisa async log");
+    BootTrace::stage("arisa async log");
     graph->startAsyncLogging();
-    CrashReport::stage("arisa prepare video");
+    BootTrace::stage("arisa prepare video");
     graph->platform().prepareVideo();
     buildScreens();
 }
@@ -146,7 +144,7 @@ void App::startServices()
 void App::buildScreens()
 {
     Services& services = graph->services();
-    CrashReport::stage("arisa settings screens");
+    BootTrace::stage("arisa settings screens");
     chooseLanguage();
     services.trophies.preferLanguage(strings->language());
     if (application->appearance() && ThemePacks::migrate(*application->appearance(), services.appSettings))
@@ -162,6 +160,10 @@ void App::buildScreens()
         [this] {
             if (consoleOperations)
                 consoleOperations->refresh();
+        },
+        [this] {
+            if (trophyModel)
+                trophyModel->reset();
         },
         [this] { quitting = true; });
     padBench.emplace(services, *rumble);
@@ -182,7 +184,7 @@ void App::buildScreens()
         .features = features(),
     });
     mapping.emplace(services.controllers, services.store, *controls, *capture);
-    CrashReport::stage("arisa accounts");
+    BootTrace::stage("arisa accounts");
     desk.emplace(services, notices, [this] { profileChanged(); });
     accountModel.emplace(accounts::ui::AccountModel::Parts{
         .desk = *desk,
@@ -191,9 +193,9 @@ void App::buildScreens()
         .emptied = [this] { model.showSettings(false); },
     });
     logs.emplace(log::LogFiles::directory);
-    CrashReport::stage("arisa couch");
+    BootTrace::stage("arisa couch");
     buildCouch();
-    CrashReport::stage("arisa stream driver");
+    BootTrace::stage("arisa stream driver");
     driver = std::make_shared<StreamDriver>(services, *stage, *window, model, notices, *controls, *picture, *sound, *mapping,
         StreamDriver::Couch{ .table = couchBridge ? &*couchBridge : nullptr, .model = couch ? &*couch : nullptr },
         [this] {
@@ -209,13 +211,13 @@ void App::buildScreens()
                     driver->padArrived(pad);
             },
         });
-    CrashReport::stage("arisa discovery");
+    BootTrace::stage("arisa discovery");
     consoleOperations.emplace(services, shelf, recent, notices, *driver,
         [this] {
             if (accountModel)
                 accountModel->welcome(false, accountModel->view().get().entries.empty());
         });
-    CrashReport::stage("arisa pages");
+    BootTrace::stage("arisa pages");
     buildPages();
     parts = ShellScreen::Parts{
         .shelf = &shelf,
@@ -237,7 +239,7 @@ void App::buildScreens()
         .trophies = &*trophyModel,
     };
     offerPages();
-    CrashReport::stage("arisa shell ready");
+    BootTrace::stage("arisa shell ready");
     accountModel->reload();
     model.ready();
     accountModel->openIfEmpty();
@@ -348,7 +350,7 @@ bool App::frame()
     if (!firstFrameShown)
     {
         firstFrameShown = true;
-        CrashReport::stage("arisa first frame");
+        BootTrace::stage("arisa first frame");
         consoleOperations->follow();
         if (settingsModel && settingsModel->features().selfUpdate)
             upkeep->checkOnLaunch(notices);
@@ -378,7 +380,7 @@ int App::runRestricted()
         static_cast<int>(appletGetAppletType()));
     chooseLanguage();
     model.restricted();
-    CrashReport::stage("arisa applet notice");
+    BootTrace::stage("arisa applet notice");
     const auto ran = application->run_until([this](runtime::Root&) {
         window->tick();
         return model.view().get().exitConfirmed || !appletMainLoop();
@@ -402,7 +404,7 @@ int App::run()
     screenshots.emplace(providers->gpu(), *gpu, notices, graph->services().appSettings, *strings, *dispatcher);
     screenshotWatch.emplace(application->observe(*screenshots));
 
-    CrashReport::stage("arisa main loop");
+    BootTrace::stage("arisa main loop");
     const auto ran = application->run_until([this](runtime::Root&) { return frame(); });
     if (!ran)
         log::error("[ARISA] the frame loop stopped: {}", ran.error().explanation());

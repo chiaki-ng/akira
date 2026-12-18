@@ -3,9 +3,10 @@
 #include <algorithm>
 #include <utility>
 
+#include <libchiaking/consoles_types.hpp>
+
 #include "app/app_settings.hpp"
 #include "app/notifier.hpp"
-#include "consoles/discovery_sweep.hpp"
 #include "network/custom_dns.hpp"
 #include "network/network_settings.hpp"
 #include "settings/developer_settings.hpp"
@@ -140,9 +141,10 @@ auto SettingsModel::addSubnet(const std::string& text) -> bool
     if (text.empty())
         return true;
     const std::string cidr = text.contains('/') ? text : text + "/24";
-    if (!consoles::isValidSweepCidr(cidr))
+    const std::optional<libchiaking::consoles::Subnet> subnet = libchiaking::consoles::Subnet::parse(cidr);
+    if (!subnet)
         return false;
-    const std::string normalized = consoles::normalizeSweepCidr(cidr);
+    const std::string normalized = subnet->text();
     std::vector<std::string> listed = subnets();
     if (std::ranges::contains(listed, normalized))
         return true;

@@ -83,6 +83,7 @@ private:
     auto findsRemote() const -> bool;
     void publishScan();
     auto saveConsolePin(Host& target, const std::string& pin) -> std::optional<std::string>;
+    static auto pinText(const Host& target) -> std::string;
     auto saveAddress(Host& target, const std::string& address) -> std::optional<std::string>;
     void saveTakion(Host& target, int choice);
     auto takionLabels(Host& target) -> std::vector<std::string>;

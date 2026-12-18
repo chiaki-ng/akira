@@ -29,27 +29,32 @@ auto PsnTrophyDesk::enabled() const -> bool
 }
 
 template <typename Value>
-auto PsnTrophyDesk::failed(Answer<Value> done) -> std::function<void(accounts::Status, const std::string&)>
+auto PsnTrophyDesk::relay(Answer<Value> done) -> std::function<void(std::expected<Value, accounts::Error>)>
 {
-    return [done = std::move(done)](accounts::Status status, const std::string& message) {
-        log::warning("[TROPHY] request failed [{}] {}", accounts::statusName(status), message);
-        done(std::unexpected(status));
+    return [done = std::move(done)](const std::expected<Value, accounts::Error>& answer) {
+        if (answer)
+        {
+            done(*answer);
+            return;
+        }
+        log::warning("[TROPHY] request failed [{}] {}", accounts::statusName(answer.error().status), answer.error().message);
+        done(std::unexpected(answer.error().status));
     };
 }
 
 void PsnTrophyDesk::summary(bool force, Answer<Summary> done)
 {
-    services.trophies.fetchSummary(force, [done](const Summary& shown) { done(shown); }, failed(done));
+    services.trophies.fetchSummary(force, relay(std::move(done)));
 }
 
 void PsnTrophyDesk::library(bool force, Answer<std::vector<Title>> done)
 {
-    services.trophies.fetchLibrary(force, [done](const std::vector<Title>& titles) { done(titles); }, failed(done));
+    services.trophies.fetchLibrary(force, relay(std::move(done)));
 }
 
 void PsnTrophyDesk::detail(const Title& title, bool force, Answer<Detail> done)
 {
-    services.trophies.fetchTitleDetail(title, force, [done](const Detail& shown) { done(shown); }, failed(done));
+    services.trophies.fetchTitleDetail(title, force, relay(std::move(done)));
 }
 
 auto PsnTrophyDesk::played(const TitleId& title) const -> std::optional<Played>

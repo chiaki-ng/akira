@@ -36,18 +36,20 @@ RegisterFlow::Notice RegisterFlow::pinEnded(Host::PairingOutcome outcome)
     return Notice::Failed;
 }
 
-std::optional<RegisterFlow::Refusal> RegisterFlow::pinRefused(HostRegisterError result)
+std::optional<RegisterFlow::Refusal> RegisterFlow::pinRefused(const RegisterStart& result)
 {
-    if (result == HOST_REGISTER_OK)
+    if (result)
         return std::nullopt;
     m_registering = false;
-    switch (result) {
-        case HOST_REGISTER_ERROR_SETTING_PSNACCOUNTID: return Refusal::AccountId;
-        case HOST_REGISTER_ERROR_SETTING_PSNONLINEID: return Refusal::OnlineId;
-        case HOST_REGISTER_ERROR_UNDEFINED_TARGET: return Refusal::ConsoleType;
-        case HOST_REGISTER_ERROR_INVALID_PIN: return Refusal::Pin;
-        default: return Refusal::Failed;
+    switch (result.error()) {
+        case RegisterRefusal::accountId: return Refusal::AccountId;
+        case RegisterRefusal::onlineId: return Refusal::OnlineId;
+        case RegisterRefusal::consoleType: return Refusal::ConsoleType;
+        case RegisterRefusal::invalidPin: return Refusal::Pin;
+        case RegisterRefusal::holepunch:
+        case RegisterRefusal::noThread: break;
     }
+    return Refusal::Failed;
 }
 
 bool RegisterFlow::beginInternet()
@@ -59,9 +61,9 @@ bool RegisterFlow::beginInternet()
     return true;
 }
 
-bool RegisterFlow::internetStarted(HostRegisterError result)
+bool RegisterFlow::internetStarted(const RegisterStart& result)
 {
-    if (result == HOST_REGISTER_OK)
+    if (result)
         return true;
     m_registering = false;
     return false;

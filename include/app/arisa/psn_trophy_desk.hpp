@@ -2,12 +2,14 @@
 
 #include <chrono>
 #include <cstdint>
+#include <expected>
 #include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "accounts/status.hpp"
 #include "app/services.hpp"
 #include "trophies/trophy_desk.hpp"
 
@@ -36,7 +38,7 @@ public:
 
 private:
     template <typename Value>
-    static auto failed(Answer<Value> done) -> std::function<void(accounts::Status, const std::string&)>;
+    static auto relay(Answer<Value> done) -> std::function<void(std::expected<Value, accounts::Error>)>;
 
     Services& services;
 };

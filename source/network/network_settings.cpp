@@ -26,10 +26,10 @@ void NetworkSettings::read(const toml::table& config)
         holepunch = *val;
     if (auto val = network["port_guessing"].value<bool>())
         guessPorts = *val;
-    if (auto val = network["port_guessing_count"].value<int64_t>())
-        guessCount = static_cast<int>(*val);
-    if (auto val = network["port_guessing_socks"].value<int64_t>())
-        guessSocks = static_cast<int>(*val);
+    if (auto val = network["port_guessing_count"].value<int64_t>(); val && std::in_range<int>(*val))
+        setPortGuessingCount(static_cast<int>(*val));
+    if (auto val = network["port_guessing_socks"].value<int64_t>(); val && std::in_range<int>(*val))
+        setPortGuessingSocks(static_cast<int>(*val));
     if (auto val = network["discovery_subnets"].value<std::string>())
         subnets = *val;
     if (auto val = network["custom_dns"].value<std::string>()) {
@@ -38,8 +38,8 @@ void NetworkSettings::read(const toml::table& config)
         else
             log::warning("Ignoring invalid network.custom_dns \"{}\"", *val);
     }
-    if (auto val = network["companion_port"].value<int64_t>())
-        companion = static_cast<int>(*val);
+    if (auto val = network["companion_port"].value<int64_t>(); val && std::in_range<int>(*val))
+        setCompanionPort(static_cast<int>(*val));
 
     if (auto val = config["stream"]["auto_reconnect"].value<bool>())
         reconnect = *val;
@@ -73,7 +73,7 @@ void NetworkSettings::setPortGuessingSocks(int count)
         guessSocks = count;
 }
 
-void NetworkSettings::setCustomDnsServers(std::vector<Ipv4Address> servers)
+void NetworkSettings::setCustomDnsServers(std::vector<libchiaking::platform::IpAddress> servers)
 {
     dnsServers = std::move(servers);
     if (dnsChanged)

@@ -4,12 +4,12 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
 #include <memory>
 #include <optional>
 #include <span>
 
 #include "platform/video/nv12_frame.hpp"
+#include "util/aligned_buffer.hpp"
 
 namespace akira::platform::software
 {
@@ -67,13 +67,8 @@ private:
     static constexpr std::size_t PitchAlignment = 256;
     static constexpr std::size_t BackingAlignment = 0x10000;
 
-    struct AlignedFree
-    {
-        void operator()(std::byte* bytes) const { std::free(bytes); }
-    };
-
     FramePool(std::uint32_t width, std::uint32_t height);
-    std::byte* slotBytes(std::uint32_t slot) const { return m_slots[slot].get(); }
+    std::byte* slotBytes(std::uint32_t slot) const { return m_slots[slot]->data(); }
     void release(std::uint32_t slot);
 
     std::uint32_t m_width;
@@ -82,7 +77,7 @@ private:
     std::size_t m_chroma_offset;
     std::size_t m_backing_size;
     std::uint64_t m_generation;
-    std::array<std::unique_ptr<std::byte, AlignedFree>, Slots> m_slots;
+    std::array<std::optional<AlignedBuffer>, Slots> m_slots;
     std::array<std::atomic<bool>, Slots> m_busy{};
 };
 

@@ -22,7 +22,7 @@ struct HostRecord {
     std::string hostAddr;
     std::optional<libchiaking::consoles::Firmware> firmware;
     std::optional<libchiaking::consoles::HardwareId> hardwareId;
-    std::string consolePin;
+    std::optional<libchiaking::AccessCode> consolePin;
     int haptic = -1;
     std::optional<std::uint32_t> pinnedTakionVersion;
     std::optional<libchiaking::media::VideoCodec> codec;

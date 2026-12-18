@@ -9,14 +9,14 @@
 #include <string_view>
 #include <vector>
 
-#include "network/ipv4_address.hpp"
+#include <libchiaking/platform/platform.hpp>
 
 namespace akira::network {
 
 class DnsClient {
 public:
     struct Record {
-        Ipv4Address address;
+        libchiaking::platform::IpAddress address;
         std::chrono::seconds ttl;
     };
 
@@ -40,7 +40,7 @@ public:
 
     explicit DnsClient(std::chrono::milliseconds timeout) : m_timeout(timeout) {}
 
-    [[nodiscard]] std::expected<std::vector<Record>, Failure> queryA(Ipv4Address server, std::string_view name) const;
+    [[nodiscard]] std::expected<std::vector<Record>, Failure> queryA(libchiaking::platform::IpAddress server, std::string_view name) const;
 
     static std::optional<std::vector<std::uint8_t>> encodeQuery(std::uint16_t id, std::string_view name);
     [[nodiscard]] static std::expected<std::vector<Record>, Step> parseResponse(std::span<const std::uint8_t> packet,
@@ -51,6 +51,7 @@ private:
     static constexpr std::uint16_t TypeA = 1;
     static constexpr std::uint16_t ClassIn = 1;
     static constexpr std::size_t MaxPacket = 1232;
+    static constexpr int MaxStrayReplies = 8;
 
     static std::uint16_t nextId();
     static bool skipName(std::span<const std::uint8_t> packet, std::size_t& offset);

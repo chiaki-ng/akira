@@ -3,14 +3,14 @@
 
 #include <switch.h>
 
-#include "app/crash_report.hpp"
+#include "app/boot_trace.hpp"
 
 namespace akira::platform::per_mode
 {
 
 void PerModeDisplayProvider::prepare()
 {
-    app::CrashReport::stage("window size");
+    app::BootTrace::stage("window size");
     if (const Result rc = nwindowSetModeDimensions(nwindowGetDefault(), 0, 0, 0, 0); R_FAILED(rc))
         log::warning("switch: per-mode window size refused (0x{:x}), drawing at the default window size", rc);
 }

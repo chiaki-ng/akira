@@ -3,14 +3,20 @@
 
 #include "play/chiaki_core.hpp"
 #include "consoles/pair_crypto.hpp"
-#include "network/net_wrappers.hpp"
+#include "network/socket.hpp"
 #include "util/json_document.hpp"
 
 #include <array>
+#include <bit>
 #include <chrono>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
+#include <format>
+#include <limits>
+#include <span>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include <switch.h>
@@ -27,8 +33,6 @@ namespace akira::consoles {
 
 namespace {
 
-constexpr std::size_t kSealedHeaderLen = 5 + kPubKeyLen + kIvLen + 4;
-constexpr std::size_t kMaxCiphertext = 65536;
 
 bool recvExact(int fd, uint8_t* buf, std::size_t n) {
     std::size_t got = 0;
@@ -59,43 +63,24 @@ std::string jsonStr(json_object* obj, const char* key) {
     return "";
 }
 
-int64_t jsonInt(json_object* obj, const char* key) {
-    json_object* v = nullptr;
-    if (json_object_object_get_ex(obj, key, &v) && v)
-        return json_object_get_int64(v);
-    return 0;
-}
-
-bool jsonBool(json_object* obj, const char* key) {
-    json_object* v = nullptr;
-    if (json_object_object_get_ex(obj, key, &v) && v)
-        return json_object_get_boolean(v);
-    return false;
-}
-
-bool parsePayload(const std::vector<uint8_t>& plaintext, PairedCredentials& out) {
-    std::string text(plaintext.begin(), plaintext.end());
-    const std::optional<json::Document> document = json::Document::parse(text);
+std::optional<PairedCredentials> parsePayload(const libchiaking::SecretBytes& plaintext) {
+    const std::optional<json::Document> document =
+        json::Document::parse(std::string_view(reinterpret_cast<const char*>(plaintext.data()), plaintext.size()));
     if (!document)
-        return false;
+        return std::nullopt;
     json_object* root = document->root();
 
+    PairedCredentials out;
     out.duid = jsonStr(root, "duid");
     out.account = libchiaking::AccountId::from_base64(jsonStr(root, "account_id"));
     out.onlineId = jsonStr(root, "online_id");
-    out.accessToken = jsonStr(root, "access_token");
-    out.refreshToken = jsonStr(root, "refresh_token");
-    out.expiresIn = static_cast<int>(jsonInt(root, "expires_in"));
-    out.expiresAt = jsonInt(root, "expires_at");
-    out.isExpired = jsonBool(root, "is_expired");
-    out.npsso = jsonStr(root, "npsso");
-
-    out.mobileAccessToken = jsonStr(root, "psn_mobile_sso_access_token");
-    out.mobileRefreshToken = jsonStr(root, "psn_mobile_sso_refresh_token");
-    out.mobileExpiresAt = jsonInt(root, "psn_mobile_sso_expires_at");
-    out.hasMobile = !out.mobileAccessToken.empty();
-
-    return !out.accessToken.empty() || !out.duid.empty();
+    json_object* npsso = nullptr;
+    if (json_object_object_get_ex(root, "npsso", &npsso) && npsso && json_object_get_string_len(npsso) > 0)
+        out.npsso.emplace(libchiaking::SecretString{std::string_view(json_object_get_string(npsso),
+            static_cast<std::size_t>(json_object_get_string_len(npsso)))});
+    if (!out.npsso && out.duid.empty())
+        return std::nullopt;
+    return out;
 }
 
 }  // namespace
@@ -108,42 +93,34 @@ PairListener::PairListener(play::ChiakiCore& core)
     : core_(core) {
 }
 
-std::string PairListener::generateCode() {
-    std::array<std::byte, 2> raw{};
-    if (!core_.random().fill_bytes(raw))
-        raw = {};
-    unsigned value = ((std::to_integer<unsigned>(raw[0]) << 8) | std::to_integer<unsigned>(raw[1])) % 10000u;
-    char buf[8];
-    std::snprintf(buf, sizeof(buf), "%04u", value);
-    return std::string(buf);
+std::optional<libchiaking::AccessCode> PairListener::generateCode() {
+    constexpr std::uint32_t codes = 10000;
+    constexpr std::uint32_t fair = std::numeric_limits<std::uint32_t>::max() - std::numeric_limits<std::uint32_t>::max() % codes;
+    while (true) {
+        std::array<std::byte, 4> raw{};
+        if (!core_.random().fill_bytes(raw))
+            return std::nullopt;
+        const auto value = std::bit_cast<std::uint32_t>(raw);
+        if (value < fair)
+            return libchiaking::AccessCode::parse(std::format("{:04}", value % codes));
+    }
 }
 
 std::string PairListener::localIpv4() {
-    uint32_t addr = 0;
-    uint32_t mask = 0;
-    {
-        const auto nifm = network::NifmSession::open();
-        if (!nifm)
-            return "";
-        nifmGetCurrentIpConfigInfo(&addr, &mask, nullptr, nullptr, nullptr);
-    }
-    if (addr == 0)
+    const auto nifm = network::NifmSession::open();
+    const auto config = nifm ? nifm->ipConfig() : std::unexpected(nifm.error());
+    if (!config || config->address.is_unspecified())
         return "";
-    struct in_addr a = {};
-    a.s_addr = addr;
-    char buf[INET_ADDRSTRLEN] = {};
-    if (!inet_ntop(AF_INET, &a, buf, sizeof(buf)))
-        return "";
-    return std::string(buf);
+    return libchiaking::platform::to_string(config->address);
 }
 
-void PairListener::start(int port, const std::string& code, EventCallback onEvent, ImportCallback onImport) {
+void PairListener::start(int port, libchiaking::AccessCode code, EventCallback onEvent, ImportCallback onImport) {
     stop();
     onEvent_ = std::move(onEvent);
     onImport_ = std::move(onImport);
     auto started = libchiaking::platform::Thread::start(core_.threading(), "pair-listener",
         libchiaking::platform::ThreadRole::unspecified,
-        [this, port, code](libchiaking::platform::StopToken stop) { run(port, code, stop); });
+        [this, port, code = std::move(code)](libchiaking::platform::StopToken stop) { run(port, code, stop); });
     if (!started) {
         if (onEvent_) onEvent_(ListenerEvent::Error);
         return;
@@ -156,12 +133,13 @@ void PairListener::stop() {
     thread_ = libchiaking::platform::Thread{};
 }
 
-void PairListener::run(int port, const std::string& code, const libchiaking::platform::StopToken& stop) {
-    network::SocketGuard listenSock(socket(AF_INET, SOCK_STREAM, IPPROTO_TCP));
-    if (listenSock < 0) {
+void PairListener::run(int port, const libchiaking::AccessCode& code, const libchiaking::platform::StopToken& stop) {
+    const auto listening = network::Socket::open(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (!listening) {
         if (onEvent_) onEvent_(ListenerEvent::Error);
         return;
     }
+    const int listenSock = listening->descriptor();
 
     int one = 1;
     setsockopt(listenSock, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
@@ -206,11 +184,11 @@ void PairListener::run(int port, const std::string& code, const libchiaking::pla
 
         struct sockaddr_in clientAddr = {};
         socklen_t clientLen = sizeof(clientAddr);
-        int client = accept(listenSock, reinterpret_cast<struct sockaddr*>(&clientAddr), &clientLen);
-        if (client < 0)
+        const std::optional<network::Socket> accepted =
+            network::Socket::adopt(accept(listenSock, reinterpret_cast<struct sockaddr*>(&clientAddr), &clientLen));
+        if (!accepted)
             continue;
-
-        network::SocketGuard clientSock(client);
+        const int clientSock = accepted->descriptor();
         int clientFlags = fcntl(clientSock, F_GETFL, 0);
         fcntl(clientSock, F_SETFL, clientFlags & ~O_NONBLOCK);
         struct timeval ctv = {5, 0};
@@ -218,63 +196,59 @@ void PairListener::run(int port, const std::string& code, const libchiaking::pla
 
         if (onEvent_) onEvent_(ListenerEvent::ClientConnected);
 
-        Hello hello;
-        auto switchKey = exchange.makeHello(hello);
-        if (!switchKey) {
+        std::optional<KeyExchange::Offer> offered = exchange.offer();
+        if (!offered) {
             if (onEvent_) onEvent_(ListenerEvent::Error);
             continue;
         }
 
-        std::vector<uint8_t> helloBytes = hello.encode();
-        if (!sendExact(clientSock, helloBytes.data(), helloBytes.size())) {
+        const std::vector<std::byte> helloBytes = offered->hello.encode();
+        if (!sendExact(clientSock, reinterpret_cast<const uint8_t*>(helloBytes.data()), helloBytes.size())) {
             if (onEvent_) onEvent_(ListenerEvent::Error);
             continue;
         }
 
-        std::vector<uint8_t> buf(kSealedHeaderLen);
-        if (!recvExact(clientSock, buf.data(), kSealedHeaderLen)) {
+        std::vector<std::byte> buf(KeyExchange::sealedHeaderSize);
+        if (!recvExact(clientSock, reinterpret_cast<uint8_t*>(buf.data()), KeyExchange::sealedHeaderSize)) {
             if (onEvent_) onEvent_(ListenerEvent::Error);
             continue;
         }
 
-        std::size_t lenOff = 5 + kPubKeyLen + kIvLen;
-        std::size_t ctLen = (static_cast<std::size_t>(buf[lenOff]) << 24) |
-                            (static_cast<std::size_t>(buf[lenOff + 1]) << 16) |
-                            (static_cast<std::size_t>(buf[lenOff + 2]) << 8) |
-                            static_cast<std::size_t>(buf[lenOff + 3]);
-        if (ctLen > kMaxCiphertext) {
+        const std::size_t ctLen =
+            KeyExchange::ciphertextSize(std::span(buf).first<KeyExchange::sealedHeaderSize>());
+        if (ctLen > KeyExchange::largestCiphertext) {
             if (onEvent_) onEvent_(ListenerEvent::Error);
             continue;
         }
 
-        buf.resize(kSealedHeaderLen + ctLen + kMacLen);
-        if (!recvExact(clientSock, buf.data() + kSealedHeaderLen, ctLen + kMacLen)) {
+        buf.resize(KeyExchange::sealedHeaderSize + ctLen + KeyExchange::macSize);
+        if (!recvExact(clientSock, reinterpret_cast<uint8_t*>(buf.data()) + KeyExchange::sealedHeaderSize,
+                ctLen + KeyExchange::macSize)) {
             if (onEvent_) onEvent_(ListenerEvent::Error);
             continue;
         }
 
-        std::vector<uint8_t> plaintext;
-        OpenResult result = exchange.openSealed(hello, *switchKey, buf.data(), buf.size(), code, plaintext);
+        const auto opened = exchange.open(offered->hello, *offered->key, buf, code);
+        std::optional<PairedCredentials> creds;
+        if (opened)
+            creds = parsePayload(*opened);
 
-        PairedCredentials creds;
-        bool parsed = (result == OpenResult::Ok) && parsePayload(plaintext, creds);
-
-        bool imported = parsed;
+        bool imported = creds.has_value();
 
         uint8_t ack = 0x02;
         if (imported)
             ack = 0x01;
-        else if (result == OpenResult::BadMac)
+        else if (!opened && opened.error() == KeyExchange::OpenFailure::badMac)
             ack = 0x00;
         sendExact(clientSock, &ack, 1);
 
         if (imported) {
-            if (onImport_) onImport_(creds);
+            if (onImport_) onImport_(std::move(*creds));
             if (onEvent_) onEvent_(ListenerEvent::Imported);
             break;
         }
 
-        if (result == OpenResult::BadMac) {
+        if (!opened && opened.error() == KeyExchange::OpenFailure::badMac) {
             tries++;
             if (tries >= kMaxTries) {
                 if (onEvent_) onEvent_(ListenerEvent::LockedOut);

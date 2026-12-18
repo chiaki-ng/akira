@@ -8,6 +8,7 @@
 
 #include "accounts/account_settings.hpp"
 #include "app/app_settings.hpp"
+#include "app/curl_global.hpp"
 #include "art/library.hpp"
 #include "app/services.hpp"
 #include "app/ui_dispatcher.hpp"
@@ -74,7 +75,6 @@ public:
     [[nodiscard]] bool startCurl();
     void startCore();
     void startServices();
-    [[nodiscard]] bool startSdl(bool audio);
     void followFocus();
     void startAsyncLogging();
     void shutDown();
@@ -91,6 +91,7 @@ private:
     std::function<void()> signInRenewed();
 
     UiSeams seams;
+    std::optional<CurlGlobal> curl;
     network::CustomDns dns;
     network::ResolverHook resolverHook;
     settings::SettingsStore store;

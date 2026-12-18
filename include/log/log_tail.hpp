@@ -22,7 +22,6 @@ public:
 
 private:
     static void replaceAll(std::string& text, const std::string& needle, const std::string& replacement);
-    static std::string clock();
 
     std::size_t capacity;
     Stamp stamp;

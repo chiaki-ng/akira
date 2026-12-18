@@ -24,7 +24,6 @@ private:
     static std::string withoutImages(std::string_view line);
     static std::string linked(std::string_view line);
     static std::string reshaped(std::string_view body);
-    static std::string_view trimmed(std::string_view line);
     static bool isRule(std::string_view line);
     static bool isFence(std::string_view line);
     static bool isTableRow(std::string_view line);

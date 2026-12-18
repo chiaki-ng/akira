@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <expected>
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -29,11 +30,11 @@ public:
     void setSelfPath(const std::string& path);
     std::string resolveInstallPath() const;
 
-    UpdateInfo checkForUpdate(const std::string& channel);
+    [[nodiscard]] UpdateCheckResult checkForUpdate(const std::string& channel);
 
     using ProgressCallback = UpdateProvider::ProgressCallback;
 
-    std::string fetchExpectedSha256(const UpdateInfo& info);
+    std::optional<std::string> fetchExpectedSha256(const UpdateInfo& info);
     [[nodiscard]] std::expected<std::string, std::string> download(const UpdateInfo& info,
                                                                    const ProgressCallback& progress);
     [[nodiscard]] std::expected<void, std::string> verify(const std::string& path, const std::string& expectedSha256Hex,

@@ -105,7 +105,7 @@ auto Deko3dHost::displaySize() const -> DisplaySize
     return DisplaySize{ .width = static_cast<int>(size.width.value()), .height = static_cast<int>(size.height.value()) };
 }
 
-auto Deko3dHost::allocateImageSlot() -> int
+auto Deko3dHost::allocateImageSlot() -> std::optional<int>
 {
     for (std::uint32_t slot = 0; slot < imageSlots; ++slot)
     {
@@ -116,7 +116,7 @@ auto Deko3dHost::allocateImageSlot() -> int
         }
     }
     log::error("[ARISA] the video pass ran out of image slots");
-    return 0;
+    return std::nullopt;
 }
 
 void Deko3dHost::freeImageSlot(int slot)

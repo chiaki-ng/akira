@@ -123,10 +123,10 @@ TEST(menu_hold_opens_after_three_seconds)
 TEST(stream_recovery_login_pin)
 {
     using Step = StreamRecovery::LoginPinStep;
-    CHECK(StreamRecovery::loginPin(false, "1234", true) == Step::SubmitSaved);
-    CHECK(StreamRecovery::loginPin(true, "1234", true) == Step::Ask);
-    CHECK(StreamRecovery::loginPin(false, "", true) == Step::Ask);
-    CHECK(StreamRecovery::loginPin(false, "1234", false) == Step::Ask);
+    CHECK(StreamRecovery::loginPin(false, true, true) == Step::SubmitSaved);
+    CHECK(StreamRecovery::loginPin(true, true, true) == Step::Ask);
+    CHECK(StreamRecovery::loginPin(false, false, true) == Step::Ask);
+    CHECK(StreamRecovery::loginPin(false, true, false) == Step::Ask);
 }
 
 TEST(stream_recovery_focus_prompts_only_for_a_dead_console_session)

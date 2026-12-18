@@ -125,6 +125,7 @@ private:
 
     void applyView(uint64_t generation, const SeenNetwork& seen);
     Host* hostFor(const libchiaking::consoles::Console& console);
+    std::string catalogNameFor(const libchiaking::consoles::Console& console);
     void reconcile(const SeenNetwork& seen);
 
     void runRemoteRefresh(const libchiaking::platform::StopToken& stop, uint64_t generation);

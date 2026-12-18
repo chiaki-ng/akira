@@ -4,7 +4,7 @@
 #include "consoles/console_settings.hpp"
 #include "settings/developer_settings.hpp"
 #include "settings/settings_store.hpp"
-#include "app/crash_report.hpp"
+#include "app/boot_trace.hpp"
 
 #include <chrono>
 #include <cstdint>
@@ -32,10 +32,10 @@ ChiakiCore::ChiakiCore(Settings settings, app::UiDispatcher& dispatcher, std::fu
     : settings(settings),
       dispatcher(dispatcher),
       signInRenewed(std::move(signInRenewed)),
-      threadingProvider((app::CrashReport::stage("core threading"), threadPlacement())),
-      httpProvider((app::CrashReport::stage("core http"), transportSettings()), threadingProvider, steadyClock, &coreLog),
-      webSocketProvider((app::CrashReport::stage("core websocket"), threadingProvider), steadyClock),
-      factory((app::CrashReport::stage("core factory"), platform::PlatformProviders{
+      threadingProvider((app::BootTrace::stage("core threading"), threadPlacement())),
+      httpProvider((app::BootTrace::stage("core http"), transportSettings()), threadingProvider, steadyClock, &coreLog),
+      webSocketProvider((app::BootTrace::stage("core websocket"), threadingProvider), steadyClock),
+      factory((app::BootTrace::stage("core factory"), platform::PlatformProviders{
           .threading = &threadingProvider,
           .clock = &steadyClock,
           .wall_clock = &systemClock,
@@ -45,14 +45,14 @@ ChiakiCore::ChiakiCore(Settings settings, app::UiDispatcher& dispatcher, std::fu
           .websocket = &gatedWebSocket,
           .diagnostics = &coreLog,
       })),
-      recordStore((app::CrashReport::stage("core records"), recordRoot)),
-      chiakiNg((app::CrashReport::stage("core open"), libchiaking::ChiakiNg::open(
+      recordStore((app::BootTrace::stage("core records"), recordRoot)),
+      chiakiNg((app::BootTrace::stage("core open"), libchiaking::ChiakiNg::open(
           factory, libchiaking::ChiakiNg::Stores{settings.accounts.signIns(), settings.consoles.pairings(), datacenters, nullptr,
                                                  recordStore})))
 {
-    app::CrashReport::stage("core ready");
+    app::BootTrace::stage("core ready");
     settings.developer.setCoreLog(&coreLog);
-    app::CrashReport::stage("core remember saved");
+    app::BootTrace::stage("core remember saved");
     rememberSaved();
 }
 

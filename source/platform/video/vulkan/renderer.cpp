@@ -13,7 +13,6 @@
 #include <bit>
 #include <cmath>
 #include <format>
-#include <limits>
 #include <numeric>
 #include <ranges>
 
@@ -24,67 +23,34 @@ extern "C"
 }
 
 #include "border_frag.h"
-#include "easu_image_frag.h"
-#include "easu_texel_frag.h"
+#include "easu_frag.h"
 #include "fullscreen_vert.h"
 #include "overlay_frag.h"
 #include "overlay_vert.h"
 #include "pass_frag.h"
 #include "rcas_frag.h"
 #include "util/text_format.hpp"
-#include "video_image_frag.h"
-#include "video_texel_frag.h"
+#include "video_frag.h"
 
 namespace akira::platform::vulkan
 {
 
-VulkanRenderer::PlaneImport::PlaneImport(PlaneLayout layout, std::variant<ImagePlanes, TexelPlanes> planes,
-    VkDescriptorSet set)
+VulkanRenderer::PlaneImport::PlaneImport(PlaneLayout layout, TexelPlanes planes, VkDescriptorSet set)
     : m_layout(layout), m_planes(std::move(planes)), m_set(set)
 {
-    if (const auto* texels = std::get_if<TexelPlanes>(&m_planes))
-        m_bases = texels->bases;
-    else
-        m_bases = {};
 }
 
 std::size_t VulkanRenderer::PlaneImport::copyFrom(const void* backing)
 {
-    auto* texels = std::get_if<TexelPlanes>(&m_planes);
-    if (!texels || !texels->mapped || !backing)
+    if (!m_planes.mapped || !backing)
         return 0;
-    armDCacheFlush(const_cast<void*>(backing), texels->size);
-    std::memcpy(texels->mapped, backing, texels->size);
-    return texels->size;
+    armDCacheFlush(const_cast<void*>(backing), m_planes.size);
+    std::memcpy(m_planes.mapped, backing, m_planes.size);
+    return m_planes.size;
 }
 
-void VulkanRenderer::PlaneImport::appendAcquireBarriers(std::vector<VkImageMemoryBarrier2>& barriers)
-{
-    const auto* images = std::get_if<ImagePlanes>(&m_planes);
-    if (!images || !m_needs_layout)
-        return;
-
-    for (VkImage image : { images->luma.get(), images->chroma.get() })
-    {
-        barriers.push_back(VkImageMemoryBarrier2{
-            .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
-            .srcStageMask = VK_PIPELINE_STAGE_2_HOST_BIT,
-            .srcAccessMask = VK_ACCESS_2_HOST_WRITE_BIT,
-            .dstStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
-            .dstAccessMask = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
-            .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
-            .newLayout = VK_IMAGE_LAYOUT_GENERAL,
-            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-            .image = image,
-            .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
-        });
-    }
-    m_needs_layout = false;
-}
-
-VulkanRenderer::ImportCache::ImportCache(std::uint64_t generation, PlanePath path, DescriptorPool pool)
-    : m_generation(generation), m_path(path), m_pool(std::move(pool))
+VulkanRenderer::ImportCache::ImportCache(std::uint64_t generation, DescriptorPool pool)
+    : m_generation(generation), m_pool(std::move(pool))
 {
 }
 
@@ -343,7 +309,7 @@ bool VulkanRenderer::decoderSamplingMatches(const PlaneLayout& layout)
 
 std::shared_ptr<akira::platform::viddec::OutputMemory> VulkanRenderer::decoderOutputMemory() const
 {
-    if (m_device == VK_NULL_HANDLE || m_path != PlanePath::TexelBuffer)
+    if (m_device == VK_NULL_HANDLE || !m_caps.texelPlanes)
         return nullptr;
     return std::make_shared<akira::platform::vulkan::DecoderOutput>(m_device, m_gpu.physicalDevice());
 }
@@ -438,125 +404,22 @@ bool VulkanRenderer::queryCapabilities()
         return false;
     }
 
-    m_get_host_pointer_properties = reinterpret_cast<PFN_vkGetMemoryHostPointerPropertiesEXT>(
-        vkGetDeviceProcAddr(m_device, "vkGetMemoryHostPointerPropertiesEXT"));
-    if (!m_get_host_pointer_properties)
-    {
-        log::error("VulkanRenderer: vkGetMemoryHostPointerPropertiesEXT is unavailable");
-        return false;
-    }
-
-    VkPhysicalDeviceExternalMemoryHostPropertiesEXT host{
-        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_MEMORY_HOST_PROPERTIES_EXT,
-    };
     VkPhysicalDeviceProperties2 properties{
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,
-        .pNext = &host,
     };
     vkGetPhysicalDeviceProperties2(m_gpu.physicalDevice(), &properties);
 
-    m_caps.hostPointerAlignment = std::max<VkDeviceSize>(host.minImportedHostPointerAlignment, 1);
     m_caps.maxTexelBufferElements = properties.properties.limits.maxTexelBufferElements;
     m_caps.texelOffsetAlignment = std::max<VkDeviceSize>(properties.properties.limits.minTexelBufferOffsetAlignment, 1);
-    const auto imageExtent = m_gpu.hasDeviceExtension(VK_EXT_IMAGE_DRM_FORMAT_MODIFIER_EXTENSION_NAME)
-        ? queryImagePlanes()
-        : std::nullopt;
-    m_caps.imagePlanes = imageExtent.has_value();
-    m_caps.imageMaxExtent = imageExtent.value_or(VkExtent3D{});
     m_caps.texelPlanes = queryTexelPlanes();
-
-    if (m_caps.texelPlanes)
-        m_path = PlanePath::TexelBuffer;
-    else
+    if (!m_caps.texelPlanes)
     {
-        log::error("VulkanRenderer: neither linear host images nor host texel buffers can be imported, "
-            "decoded frames cannot be sampled in place");
+        log::error("VulkanRenderer: R8/RG8 uniform texel buffers are unsupported, decoded frames cannot be sampled");
         return false;
     }
 
     log::info("VulkanRenderer: decoded planes are sampled through uniform texel buffers");
     return true;
-}
-
-std::optional<VkExtent3D> VulkanRenderer::queryImagePlanes() const
-{
-    VkExtent3D maxExtent{
-        std::numeric_limits<std::uint32_t>::max(),
-        std::numeric_limits<std::uint32_t>::max(),
-        1,
-    };
-
-    for (VkFormat format : { VK_FORMAT_R8_UNORM, VK_FORMAT_R8G8_UNORM })
-    {
-        VkDrmFormatModifierPropertiesListEXT list{
-            .sType = VK_STRUCTURE_TYPE_DRM_FORMAT_MODIFIER_PROPERTIES_LIST_EXT,
-        };
-        VkFormatProperties2 formatProperties{
-            .sType = VK_STRUCTURE_TYPE_FORMAT_PROPERTIES_2,
-            .pNext = &list,
-        };
-        vkGetPhysicalDeviceFormatProperties2(m_gpu.physicalDevice(), format, &formatProperties);
-        std::vector<VkDrmFormatModifierPropertiesEXT> modifiers(list.drmFormatModifierCount);
-        list.pDrmFormatModifierProperties = modifiers.data();
-        vkGetPhysicalDeviceFormatProperties2(m_gpu.physicalDevice(), format, &formatProperties);
-
-        constexpr VkFormatFeatureFlags required =
-            VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
-        const auto linear = std::ranges::find(modifiers, LinearModifier,
-            &VkDrmFormatModifierPropertiesEXT::drmFormatModifier);
-        if (linear == modifiers.end() || linear->drmFormatModifierPlaneCount != 1 ||
-            (linear->drmFormatModifierTilingFeatures & required) != required)
-        {
-            log::info("VulkanRenderer: format {} has no sampleable linear DRM modifier",
-                static_cast<int>(format));
-            return std::nullopt;
-        }
-
-        const VkPhysicalDeviceImageDrmFormatModifierInfoEXT modifierInfo{
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_DRM_FORMAT_MODIFIER_INFO_EXT,
-            .drmFormatModifier = LinearModifier,
-            .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
-        };
-        const VkPhysicalDeviceExternalImageFormatInfo externalInfo{
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_IMAGE_FORMAT_INFO,
-            .pNext = &modifierInfo,
-            .handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT,
-        };
-        const VkPhysicalDeviceImageFormatInfo2 info{
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_FORMAT_INFO_2,
-            .pNext = &externalInfo,
-            .format = format,
-            .type = VK_IMAGE_TYPE_2D,
-            .tiling = VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT,
-            .usage = VK_IMAGE_USAGE_SAMPLED_BIT,
-        };
-        VkExternalImageFormatProperties external{
-            .sType = VK_STRUCTURE_TYPE_EXTERNAL_IMAGE_FORMAT_PROPERTIES,
-        };
-        VkImageFormatProperties2 imageProperties{
-            .sType = VK_STRUCTURE_TYPE_IMAGE_FORMAT_PROPERTIES_2,
-            .pNext = &external,
-        };
-        const VkResult result =
-            vkGetPhysicalDeviceImageFormatProperties2(m_gpu.physicalDevice(), &info, &imageProperties);
-        if (result != VK_SUCCESS)
-        {
-            log::info("VulkanRenderer: linear host-memory images of format {} are unsupported ({})",
-                static_cast<int>(format), static_cast<int>(result));
-            return std::nullopt;
-        }
-        if ((external.externalMemoryProperties.externalMemoryFeatures & VK_EXTERNAL_MEMORY_FEATURE_IMPORTABLE_BIT) == 0)
-        {
-            log::info("VulkanRenderer: format {} images cannot import host allocations",
-                static_cast<int>(format));
-            return std::nullopt;
-        }
-
-        maxExtent.width = std::min(maxExtent.width, imageProperties.imageFormatProperties.maxExtent.width);
-        maxExtent.height = std::min(maxExtent.height, imageProperties.imageFormatProperties.maxExtent.height);
-    }
-
-    return maxExtent;
 }
 
 bool VulkanRenderer::queryTexelPlanes() const
@@ -580,10 +443,8 @@ bool VulkanRenderer::createSharedObjects()
     const std::array<std::span<const std::uint32_t>, ShaderCount> codes{
         std::span<const std::uint32_t>(fullscreen_vert),
         std::span<const std::uint32_t>(overlay_vert),
-        std::span<const std::uint32_t>(video_image_frag),
-        std::span<const std::uint32_t>(video_texel_frag),
-        std::span<const std::uint32_t>(easu_image_frag),
-        std::span<const std::uint32_t>(easu_texel_frag),
+        std::span<const std::uint32_t>(video_frag),
+        std::span<const std::uint32_t>(easu_frag),
         std::span<const std::uint32_t>(rcas_frag),
         std::span<const std::uint32_t>(pass_frag),
         std::span<const std::uint32_t>(overlay_frag),
@@ -613,24 +474,19 @@ bool VulkanRenderer::createSharedObjects()
         return false;
     m_shared.sampler = Sampler(m_device, sampler);
 
-    auto imageSetLayout = createSetLayout(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 2);
     auto texelSetLayout = createSetLayout(VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER, 2);
     auto textureSetLayout = createSetLayout(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1);
-    if (!imageSetLayout || !texelSetLayout || !textureSetLayout)
+    if (!texelSetLayout || !textureSetLayout)
         return false;
-    m_shared.imageSetLayout = std::move(*imageSetLayout);
     m_shared.texelSetLayout = std::move(*texelSetLayout);
     m_shared.textureSetLayout = std::move(*textureSetLayout);
 
-    auto imagePipelineLayout = createPipelineLayout(m_shared.imageSetLayout.get(), pushStages(Program::Video),
-        sizeof(VideoPush));
     auto texelPipelineLayout = createPipelineLayout(m_shared.texelSetLayout.get(), pushStages(Program::Video),
         sizeof(VideoPush));
     auto texturePipelineLayout = createPipelineLayout(m_shared.textureSetLayout.get(), pushStages(Program::Pass),
         sizeof(QuadPush));
-    if (!imagePipelineLayout || !texelPipelineLayout || !texturePipelineLayout)
+    if (!texelPipelineLayout || !texturePipelineLayout)
         return false;
-    m_shared.imagePipelineLayout = std::move(*imagePipelineLayout);
     m_shared.texelPipelineLayout = std::move(*texelPipelineLayout);
     m_shared.texturePipelineLayout = std::move(*texturePipelineLayout);
     return true;
@@ -792,7 +648,7 @@ std::optional<VulkanRenderer::RenderTarget> VulkanRenderer::createRenderTarget(V
     return RenderTarget(std::move(memory), std::move(image), std::move(view), extent, set);
 }
 
-std::optional<VulkanRenderer::HostRange> VulkanRenderer::hostRange(const PlaneLayout& layout) const
+std::optional<VkDeviceSize> VulkanRenderer::hostSize(const PlaneLayout& layout) const
 {
     if (!layout.backing || layout.width == 0 || layout.height == 0)
     {
@@ -806,147 +662,15 @@ std::optional<VulkanRenderer::HostRange> VulkanRenderer::hostRange(const PlaneLa
             "span", layout.backingSize, required);
         return std::nullopt;
     }
-    return HostRange{ ~0U, required };
-}
-
-std::optional<VulkanRenderer::DeviceMemory> VulkanRenderer::importHostMemory(const PlaneLayout& layout,
-    std::uint32_t typeBits, VkDeviceSize size) const
-{
-    const auto type = m_gpu.findMemoryType(typeBits, 0);
-    if (!type)
-    {
-        log::error("VulkanRenderer: the planes and the decoder backing share no memory type (bits {:#x})",
-            typeBits);
-        return std::nullopt;
-    }
-
-    const VkImportMemoryHostPointerInfoEXT import{
-        .sType = VK_STRUCTURE_TYPE_IMPORT_MEMORY_HOST_POINTER_INFO_EXT,
-        .handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT,
-        .pHostPointer = const_cast<void*>(layout.backing),
-    };
-    const VkMemoryAllocateInfo allocation{
-        .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
-        .pNext = &import,
-        .allocationSize = size,
-        .memoryTypeIndex = *type,
-    };
-    VkDeviceMemory memory = VK_NULL_HANDLE;
-    if (!succeeded(vkAllocateMemory(m_device, &allocation, nullptr, &memory), "vkAllocateMemory (host import)"))
-        return std::nullopt;
-    return DeviceMemory(m_device, memory);
-}
-
-std::optional<VulkanRenderer::ImagePlanes> VulkanRenderer::importImagePlanes(const PlaneLayout& layout,
-    const HostRange& range) const
-{
-    if (layout.width > m_caps.imageMaxExtent.width || layout.height > m_caps.imageMaxExtent.height)
-    {
-        log::error("VulkanRenderer: {}x{} exceeds the linear image limit {}x{}", layout.width, layout.height,
-            m_caps.imageMaxExtent.width, m_caps.imageMaxExtent.height);
-        return std::nullopt;
-    }
-
-    const auto createPlane = [this](VkFormat format, std::uint32_t width, std::uint32_t height,
-                                 const akira::platform::Nv12Plane& plane) -> std::optional<Image>
-    {
-        const VkSubresourceLayout subresource{
-            .offset = plane.offset,
-            .size = 0,
-            .rowPitch = plane.pitch,
-            .arrayPitch = 0,
-            .depthPitch = 0,
-        };
-        const VkImageDrmFormatModifierExplicitCreateInfoEXT modifier{
-            .sType = VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_EXPLICIT_CREATE_INFO_EXT,
-            .drmFormatModifier = LinearModifier,
-            .drmFormatModifierPlaneCount = 1,
-            .pPlaneLayouts = &subresource,
-        };
-        const VkExternalMemoryImageCreateInfo external{
-            .sType = VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO,
-            .pNext = &modifier,
-            .handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT,
-        };
-        const VkImageCreateInfo info{
-            .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
-            .pNext = &external,
-            .imageType = VK_IMAGE_TYPE_2D,
-            .format = format,
-            .extent = { width, height, 1 },
-            .mipLevels = 1,
-            .arrayLayers = 1,
-            .samples = VK_SAMPLE_COUNT_1_BIT,
-            .tiling = VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT,
-            .usage = VK_IMAGE_USAGE_SAMPLED_BIT,
-            .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
-            .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
-        };
-        VkImage image = VK_NULL_HANDLE;
-        if (!succeeded(vkCreateImage(m_device, &info, nullptr, &image), "vkCreateImage (host plane)"))
-            return std::nullopt;
-        return Image(m_device, image);
-    };
-
-    auto luma = createPlane(VK_FORMAT_R8_UNORM, layout.width, layout.height, layout.luma);
-    auto chroma = createPlane(VK_FORMAT_R8G8_UNORM, layout.chromaWidth(), layout.chromaHeight(), layout.chroma);
-    if (!luma || !chroma)
-        return std::nullopt;
-
-    VkMemoryRequirements lumaRequirements{};
-    VkMemoryRequirements chromaRequirements{};
-    vkGetImageMemoryRequirements(m_device, luma->get(), &lumaRequirements);
-    vkGetImageMemoryRequirements(m_device, chroma->get(), &chromaRequirements);
-    if (lumaRequirements.size > range.size || chromaRequirements.size > range.size)
-    {
-        log::error("VulkanRenderer: linear planes need {:#x}/{:#x} bytes but only {:#x} are importable",
-            lumaRequirements.size, chromaRequirements.size, range.size);
-        return std::nullopt;
-    }
-
-    auto memory = importHostMemory(layout,
-        range.typeBits & lumaRequirements.memoryTypeBits & chromaRequirements.memoryTypeBits, range.size);
-    if (!memory)
-        return std::nullopt;
-    if (!succeeded(vkBindImageMemory(m_device, luma->get(), memory->get(), 0), "vkBindImageMemory (luma)") ||
-        !succeeded(vkBindImageMemory(m_device, chroma->get(), memory->get(), 0), "vkBindImageMemory (chroma)"))
-        return std::nullopt;
-
-    const auto createView = [this](VkImage image, VkFormat format) -> std::optional<ImageView>
-    {
-        const VkImageViewCreateInfo info{
-            .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
-            .image = image,
-            .viewType = VK_IMAGE_VIEW_TYPE_2D,
-            .format = format,
-            .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
-        };
-        VkImageView view = VK_NULL_HANDLE;
-        if (!succeeded(vkCreateImageView(m_device, &info, nullptr, &view), "vkCreateImageView (host plane)"))
-            return std::nullopt;
-        return ImageView(m_device, view);
-    };
-
-    auto lumaView = createView(luma->get(), VK_FORMAT_R8_UNORM);
-    auto chromaView = createView(chroma->get(), VK_FORMAT_R8G8_UNORM);
-    if (!lumaView || !chromaView)
-        return std::nullopt;
-
-    return ImagePlanes{
-        .memory = std::move(*memory),
-        .luma = std::move(*luma),
-        .chroma = std::move(*chroma),
-        .lumaView = std::move(*lumaView),
-        .chromaView = std::move(*chromaView),
-    };
+    return required;
 }
 
 std::optional<VulkanRenderer::TexelPlanes> VulkanRenderer::stagingTexelPlanes(const PlaneLayout& layout,
-    const HostRange& range) const
+    VkDeviceSize size) const
 {
     const VkBufferCreateInfo info{
         .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
-        .size = range.size,
+        .size = size,
         .usage = VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT,
         .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
     };
@@ -985,7 +709,7 @@ std::optional<VulkanRenderer::TexelPlanes> VulkanRenderer::stagingTexelPlanes(co
     planes->memory = std::move(memory);
     planes->buffer = std::move(buffer);
     planes->mapped = mapped;
-    planes->size = static_cast<std::size_t>(range.size);
+    planes->size = static_cast<std::size_t>(size);
     return planes;
 }
 
@@ -1039,40 +763,15 @@ std::optional<VulkanRenderer::TexelPlanes> VulkanRenderer::texelViews(const Plan
 }
 
 std::unique_ptr<VulkanRenderer::PlaneImport> VulkanRenderer::importPlanes(const PlaneLayout& layout,
-    const HostRange& range, ImportCache& cache) const
+    VkDeviceSize size, ImportCache& cache) const
 {
-    if (cache.path() == PlanePath::Image)
-    {
-        auto planes = importImagePlanes(layout, range);
-        if (!planes)
-            return nullptr;
-        const auto set = allocateSet(cache.pool(), m_shared.imageSetLayout.get());
-        if (!set)
-            return nullptr;
-
-        const std::array descriptors{
-            VkDescriptorImageInfo{ m_shared.sampler.get(), planes->lumaView.get(), VK_IMAGE_LAYOUT_GENERAL },
-            VkDescriptorImageInfo{ m_shared.sampler.get(), planes->chromaView.get(), VK_IMAGE_LAYOUT_GENERAL },
-        };
-        const VkWriteDescriptorSet write{
-            .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-            .dstSet = *set,
-            .dstBinding = 0,
-            .descriptorCount = static_cast<std::uint32_t>(descriptors.size()),
-            .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-            .pImageInfo = descriptors.data(),
-        };
-        vkUpdateDescriptorSets(m_device, 1, &write, 0, nullptr);
-        return std::make_unique<PlaneImport>(layout, std::move(*planes), *set);
-    }
-
     if (layout.chroma.offset % 2 != 0 || layout.chroma.pitch % 2 != 0)
     {
         log::error("VulkanRenderer: chroma plane offset {:#x} / pitch {} is not RG8 addressable",
             layout.chroma.offset, layout.chroma.pitch);
         return nullptr;
     }
-    auto planes = layout.decoderBuffer ? texelViews(layout, layout.decoderBuffer) : stagingTexelPlanes(layout, range);
+    auto planes = layout.decoderBuffer ? texelViews(layout, layout.decoderBuffer) : stagingTexelPlanes(layout, size);
     if (!planes)
         return nullptr;
     const auto set = allocateSet(cache.pool(), m_shared.texelSetLayout.get());
@@ -1095,14 +794,11 @@ std::unique_ptr<VulkanRenderer::PlaneImport> VulkanRenderer::importPlanes(const 
 std::shared_ptr<VulkanRenderer::ImportCache> VulkanRenderer::createImportCache(std::uint64_t generation) const
 {
     constexpr std::uint32_t slots = akira::platform::Nv12Frame::SlotCount;
-    auto pool = createDescriptorPool(m_path == PlanePath::Image ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER
-                                                                : VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER,
-        slots, slots * 2);
+    auto pool = createDescriptorPool(VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER, slots, slots * 2);
     if (!pool)
         return nullptr;
-    log::info("VulkanRenderer: importing decoder generation {} through {}", generation,
-        m_path == PlanePath::Image ? "linear images" : "texel buffers");
-    return std::make_shared<ImportCache>(generation, m_path, std::move(*pool));
+    log::info("VulkanRenderer: importing decoder generation {} through texel buffers", generation);
+    return std::make_shared<ImportCache>(generation, std::move(*pool));
 }
 
 VulkanRenderer::PlaneImport* VulkanRenderer::acquireImport(const Frame& frame)
@@ -1126,7 +822,7 @@ VulkanRenderer::PlaneImport* VulkanRenderer::acquireImport(const Frame& frame)
         return nullptr;
     }
 
-    bool stale = !m_cache || m_cache->generation() != frame->generation() || m_cache->path() != m_path;
+    bool stale = !m_cache || m_cache->generation() != frame->generation();
     if (!stale)
     {
         if (const PlaneImport* existing = m_cache->find(slot); existing && !(existing->layout() == layout))
@@ -1164,14 +860,14 @@ VulkanRenderer::PlaneImport* VulkanRenderer::acquireImport(const Frame& frame)
     if (m_cache->failed(slot))
         return nullptr;
 
-    const auto range = hostRange(layout);
-    if (!range)
+    const auto size = hostSize(layout);
+    if (!size)
     {
         m_cache->markFailed(slot);
         return nullptr;
     }
 
-    auto created = importPlanes(layout, *range, *m_cache);
+    auto created = importPlanes(layout, *size, *m_cache);
     if (!created && layout.decoderBuffer)
     {
         log::warning("VulkanRenderer: slot {} of generation {} cannot be sampled in place, frames are copied",
@@ -1182,13 +878,6 @@ VulkanRenderer::PlaneImport* VulkanRenderer::acquireImport(const Frame& frame)
     if (!created)
     {
         m_cache->markFailed(slot);
-        if (m_path == PlanePath::Image && m_caps.texelPlanes)
-        {
-            log::warning("VulkanRenderer: linear image import of slot {} failed, switching to texel buffer "
-                "planes", slot);
-            m_path = PlanePath::TexelBuffer;
-            return acquireImport(frame);
-        }
         log::error("VulkanRenderer: slot {} of generation {} cannot be sampled in place, its frames are "
             "dropped", slot, frame->generation());
         return nullptr;
@@ -1206,7 +895,7 @@ VulkanRenderer::PlaneImport* VulkanRenderer::acquireImport(const Frame& frame)
 VkPipelineLayout VulkanRenderer::layoutFor(const PipelineKey& key) const
 {
     if (key.program == Program::Video || key.program == Program::Easu)
-        return key.path == PlanePath::Image ? m_shared.imagePipelineLayout.get() : m_shared.texelPipelineLayout.get();
+        return m_shared.texelPipelineLayout.get();
     return m_shared.texturePipelineLayout.get();
 }
 
@@ -1221,13 +910,12 @@ VkPipeline VulkanRenderer::pipeline(const PipelineKey& key)
 
 std::optional<VulkanRenderer::Pipeline> VulkanRenderer::createPipeline(const PipelineKey& key) const
 {
-    const bool image = key.path == PlanePath::Image;
     const Shader fragment = [&]
     {
         switch (key.program)
         {
-            case Program::Video: return image ? Shader::VideoImage : Shader::VideoTexel;
-            case Program::Easu: return image ? Shader::EasuImage : Shader::EasuTexel;
+            case Program::Video: return Shader::Video;
+            case Program::Easu: return Shader::Easu;
             case Program::Rcas: return Shader::Rcas;
             case Program::Pass: return Shader::Pass;
             case Program::Overlay: return Shader::Overlay;
@@ -1577,7 +1265,7 @@ void VulkanRenderer::renderVideo(FrameRecorder& frameRecorder)
         drawVideoFsr(frameRecorder, *import, *m_fsr, push);
     else if (frameRecorder.beginRendering())
         drawPass(cmd,
-            PipelineKey{ .program = Program::Video, .target = Target::Swapchain, .path = m_cache->path(),
+            PipelineKey{ .program = Program::Video, .target = Target::Swapchain,
                 .dithering = m_dithering_enabled.load(std::memory_order_relaxed) },
             extent, import->descriptorSet(), std::as_bytes(std::span(&push, 1)));
 
@@ -1586,11 +1274,8 @@ void VulkanRenderer::renderVideo(FrameRecorder& frameRecorder)
     recordPresentedFrame();
 }
 
-void VulkanRenderer::recordAcquire(FrameRecorder& frame, PlaneImport& import)
+void VulkanRenderer::recordAcquire(FrameRecorder& frame, const PlaneImport& import)
 {
-    std::vector<VkImageMemoryBarrier2> images;
-    import.appendAcquireBarriers(images);
-
     const VkCommandBuffer upload = frame.uploads();
     const bool fromDecoder = import.layout().decoderBuffer != VK_NULL_HANDLE;
     const VkMemoryBarrier2 memory{
@@ -1618,8 +1303,6 @@ void VulkanRenderer::recordAcquire(FrameRecorder& frame, PlaneImport& import)
         .pMemoryBarriers = &memory,
         .bufferMemoryBarrierCount = fromDecoder ? 1u : 0u,
         .pBufferMemoryBarriers = fromDecoder ? &decoderWrite : nullptr,
-        .imageMemoryBarrierCount = static_cast<std::uint32_t>(images.size()),
-        .pImageMemoryBarriers = images.data(),
     };
     vkCmdPipelineBarrier2(upload, &acquire);
 }
@@ -1679,16 +1362,14 @@ void VulkanRenderer::drawVideoFsr(FrameRecorder& frame, const PlaneImport& impor
     const VkCommandBuffer cmd = frame.commands();
     const FsrConfig& config = fsr.config();
     const VkExtent2D extent = frame.extent();
-    const PlanePath path = m_cache->path();
     push.easu = config.easuConstants;
 
     frame.endRendering();
 
     const RenderTarget& easu = fsr.easuTarget();
     const PipelineKey first = config.easu
-        ? PipelineKey{ .program = Program::Easu, .target = Target::Offscreen, .path = path,
-              .dithering = config.dithering }
-        : PipelineKey{ .program = Program::Video, .target = Target::Offscreen, .path = path,
+        ? PipelineKey{ .program = Program::Easu, .target = Target::Offscreen, .dithering = config.dithering }
+        : PipelineKey{ .program = Program::Video, .target = Target::Offscreen,
               .dithering = m_dithering_enabled.load(std::memory_order_relaxed) };
     renderOffscreen(cmd, easu, first, import.descriptorSet(), std::as_bytes(std::span(&push, 1)));
 

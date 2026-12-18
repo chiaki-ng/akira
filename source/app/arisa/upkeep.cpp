@@ -1,24 +1,18 @@
 #include "app/arisa/upkeep.hpp"
 
-#include <cstdio>
 #include <ctime>
-#include <format>
 #include <iterator>
 #include <utility>
 
 #include "accounts/account_settings.hpp"
 #include "app/app_settings.hpp"
 #include "app/ghash_benchmark.hpp"
-#include "app/notifier.hpp"
 #include "app/strings.hpp"
 #include "app/ui_dispatcher.hpp"
-#include "app/version.hpp"
 #include "consoles/discovery_manager.hpp"
 #include "log/log.hpp"
-#include "platform/factory.hpp"
 #include "play/chiaki_core.hpp"
 #include "settings/developer_settings.hpp"
-#include "settings/settings_store.hpp"
 #include "trophies/trophy_manager.hpp"
 #include "util/http.hpp"
 #include "util/http_pool.hpp"
@@ -26,17 +20,19 @@
 
 namespace akira::app::arisa {
 
-Upkeep::Upkeep(Services& services, std::function<void()> refreshConsoles, std::function<void()> stop)
+Upkeep::Upkeep(Services& services, std::function<void()> refreshConsoles, std::function<void()> trophiesFlushed,
+    std::function<void()> stop)
     : services(services)
     , refreshConsoles(std::move(refreshConsoles))
+    , trophiesFlushed(std::move(trophiesFlushed))
     , stop(std::move(stop))
+    , updater(services)
 {
 }
 
 Upkeep::~Upkeep()
 {
     alive->store(false);
-    cancelled->store(true);
     stopBenchmark();
 }
 
@@ -61,11 +57,13 @@ void Upkeep::runBenchmark(std::function<void(std::string)> line, std::function<v
 {
     stopBenchmark();
     play::ChiakiCore& core = services.core;
-    auto deliver = [this, line](std::string text) { post([line, text = std::move(text)] { line(text); }); };
+    auto deliver = [&services = services, guard = alive, line](std::string text) {
+        services.dispatcher.postWhile(guard, [line, text = std::move(text)] { line(text); });
+    };
     auto started = libchiaking::platform::Thread::start(core.threading(), "benchmark", libchiaking::platform::ThreadRole::crypto,
-        [this, &core, deliver, done](libchiaking::platform::StopToken token) {
+        [&services = services, guard = alive, &core, deliver, done](libchiaking::platform::StopToken token) {
             GhashBenchmark(core.crypto(), core.clock(), services.strings).run(token, deliver);
-            post(done);
+            services.dispatcher.postWhile(guard, done);
         });
     if (!started)
     {
@@ -80,14 +78,6 @@ void Upkeep::stopBenchmark()
 {
     static_cast<void>(benchmark.request_stop());
     benchmark = libchiaking::platform::Thread{};
-}
-
-void Upkeep::post(std::function<void()> work)
-{
-    services.dispatcher.post([guard = alive, work = std::move(work)] {
-        if (guard->load())
-            work();
-    });
 }
 
 auto Upkeep::legacyProfile() const -> bool
@@ -111,6 +101,8 @@ void Upkeep::restartDiscovery()
 void Upkeep::flushTrophyCache()
 {
     services.trophies.flushCache();
+    if (trophiesFlushed)
+        trophiesFlushed();
 }
 
 void Upkeep::accountNameDisplayChanged()
@@ -173,136 +165,38 @@ void Upkeep::runTlsProbe(HttpSession& session, const std::function<void(std::str
 
 void Upkeep::probeTls(std::function<void(std::string)> report)
 {
-    services.http.submit([this, guard = alive, report = std::move(report)](HttpSession& session) {
+    services.http.submit([&services = services, guard = alive, report = std::move(report)](HttpSession& session) {
         if (!guard->load())
             return;
-        runTlsProbe(session, [this, guard, report](std::string text) {
-            if (guard->load())
-                post([report, text = std::move(text)] { report(text); });
-        });
-    });
-}
-
-void Upkeep::checkForUpdate(std::string channel, std::function<void(UpdateCheck)> done)
-{
-    platform::UpdateProvider& updates = services.platform.updates();
-    services.http.submit([this, guard = alive, channel = std::move(channel), done = std::move(done), &updates](HttpSession&) {
-        platform::UpdateInfo info = updates.checkForUpdate(channel);
-        if (!guard->load())
-            return;
-        post([this, info = std::move(info), done] {
-            if (!info.error.empty())
-            {
-                done(UpdateCheck{ .outcome = UpdateCheck::Outcome::Failed });
-                return;
-            }
-            if (!info.available)
-            {
-                done(UpdateCheck{ .outcome = UpdateCheck::Outcome::UpToDate });
-                return;
-            }
-            offered = info;
-            done(UpdateCheck{ .outcome = UpdateCheck::Outcome::Available, .version = info.version, .notes = info.notes });
+        runTlsProbe(session, [&services, guard, report](std::string text) {
+            services.dispatcher.postWhile(guard, [report, text = std::move(text)] { report(text); });
         });
     });
 }
 
 void Upkeep::checkOnLaunch(Notifier& notifier)
 {
-    if (!services.appSettings.autoCheckUpdates() || app::version::isDev())
-        return;
-    const auto now = static_cast<std::int64_t>(std::time(nullptr));
-    const std::int64_t last = services.appSettings.lastUpdateCheck();
-    if (last != 0 && now - last < launchCheckInterval)
-        return;
-    services.appSettings.setLastUpdateCheck(now);
-    services.store.save();
-    checkForUpdate(services.appSettings.updateChannel(), [this, &notifier](UpdateCheck check) {
-        if (check.outcome == UpdateCheck::Outcome::Available)
-            notifier.notify(services.strings.format("akira/update/available", check.version));
-    });
+    updater.checkOnLaunch(notifier);
+}
+
+void Upkeep::checkForUpdate(std::string channel, std::function<void(UpdateCheck)> done)
+{
+    updater.check(std::move(channel), std::move(done));
 }
 
 void Upkeep::simulateUpdate(std::string server, std::function<void(UpdateCheck)> done)
 {
-    std::string base = server;
-    if (!base.starts_with("http://") && !base.starts_with("https://"))
-        base = "http://" + base;
-    platform::UpdateInfo info;
-    info.available = true;
-    info.channel = services.appSettings.updateChannel();
-    info.version = "9.9.9";
-    info.tag = "v9.9.9";
-    info.notes = std::format("### Simulated release\n\n- Served from {}\n- Stands in for the GitHub release notes\n- Long enough to check the list layout\n\n### Fixes\n\n- Installing an update no longer fails with a file-exists error\n- The download shows its size while it runs", base);
-    info.nroUrl = base + "/akira.nro";
-    info.sha256Url = base + "/SHA256SUMS";
-    offered = info;
-    done(UpdateCheck{ .outcome = UpdateCheck::Outcome::Available, .version = info.version, .notes = info.notes });
-}
-
-void Upkeep::install(const platform::UpdateInfo& info, const std::function<void(UpdateProgress)>& progress)
-{
-    platform::UpdateProvider& updates = services.platform.updates();
-    auto report = [this, progress](UpdateProgress step) { post([progress, step = std::move(step)] { progress(step); }); };
-    const std::string sha = info.sha256.empty() ? updates.fetchExpectedSha256(info) : info.sha256;
-    int last = -1;
-    const auto downloaded = updates.download(info, [&](std::int64_t received, std::int64_t total) {
-        if (cancelled->load())
-            return false;
-        const int percent = total > 0 ? static_cast<int>((received * 100) / total) : 0;
-        if (percent != last)
-        {
-            last = percent;
-            report(UpdateProgress{ .stage = UpdateProgress::Stage::Downloading, .received = received, .total = total });
-        }
-        return true;
-    });
-    if (!downloaded)
-    {
-        if (!cancelled->load())
-            report(UpdateProgress{ .stage = UpdateProgress::Stage::Failed,
-                .error = services.strings.text("akira/update/failed") + "\n" + downloaded.error() });
-        return;
-    }
-    if (cancelled->load())
-    {
-        std::remove(downloaded->c_str());
-        return;
-    }
-    report(UpdateProgress{ .stage = UpdateProgress::Stage::Verifying });
-    if (auto verified = updates.verify(*downloaded, sha, info.size); !verified)
-    {
-        std::remove(downloaded->c_str());
-        report(UpdateProgress{ .stage = UpdateProgress::Stage::Failed,
-            .error = services.strings.text("akira/update/verify_failed") + "\n" + verified.error() });
-        return;
-    }
-    if (auto applied = updates.applyDownloaded(*downloaded); !applied)
-    {
-        report(UpdateProgress{ .stage = UpdateProgress::Stage::Failed,
-            .error = services.strings.text("akira/update/install_failed") + "\n" + applied.error() });
-        return;
-    }
-    report(UpdateProgress{ .stage = UpdateProgress::Stage::Installed });
+    updater.simulate(std::move(server), std::move(done));
 }
 
 void Upkeep::installUpdate(std::function<void(UpdateProgress)> progress)
 {
-    if (!offered)
-    {
-        progress(UpdateProgress{ .stage = UpdateProgress::Stage::Failed, .error = services.strings.text("akira/update/failed") });
-        return;
-    }
-    cancelled->store(false);
-    services.http.submit([this, guard = alive, info = *offered, progress = std::move(progress)](HttpSession&) {
-        if (guard->load())
-            install(info, progress);
-    });
+    updater.install(std::move(progress));
 }
 
 void Upkeep::cancelUpdate()
 {
-    cancelled->store(true);
+    updater.cancel();
 }
 
 void Upkeep::quit()

@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-#include "network/ipv4_address.hpp"
+#include <libchiaking/platform/platform.hpp>
 #include "settings/section.hpp"
 
 namespace akira::settings {
@@ -15,7 +15,7 @@ namespace akira::network {
 
 class NetworkSettings final : public settings::Section {
 public:
-    using DnsListener = std::function<void(const std::vector<Ipv4Address>&)>;
+    using DnsListener = std::function<void(const std::vector<libchiaking::platform::IpAddress>&)>;
 
     NetworkSettings(settings::SettingsStore& store, DnsListener dnsChanged);
     ~NetworkSettings() override;
@@ -36,8 +36,8 @@ public:
 
     const std::string& discoverySubnets() const { return subnets; }
     void setDiscoverySubnets(const std::string& value) { subnets = value; }
-    const std::vector<Ipv4Address>& customDnsServers() const { return dnsServers; }
-    void setCustomDnsServers(std::vector<Ipv4Address> servers);
+    const std::vector<libchiaking::platform::IpAddress>& customDnsServers() const { return dnsServers; }
+    void setCustomDnsServers(std::vector<libchiaking::platform::IpAddress> servers);
 
     bool autoReconnect() const { return reconnect; }
     void setAutoReconnect(bool enabled) { reconnect = enabled; }
@@ -56,7 +56,7 @@ private:
     int guessCount = 75;
     int guessSocks = 120;
     std::string subnets;
-    std::vector<Ipv4Address> dnsServers;
+    std::vector<libchiaking::platform::IpAddress> dnsServers;
     bool reconnect = true;
     int companion = 8080;
 };

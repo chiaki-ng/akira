@@ -51,7 +51,7 @@ public:
     void setStateObserver(StateObserver observer);
     void setRenewedObserver(RenewedObserver observer);
 
-    void signIn(int64_t profileId, std::string_view npsso, std::string_view deviceId, SignedInCallback done);
+    void signIn(int64_t profileId, libchiaking::users::Npsso npsso, std::string_view deviceId, SignedInCallback done);
     void signInWithQr(QrProgress progress, SignedInCallback done);
     void cancelSignIn();
     void refreshNow(RefreshedCallback done);

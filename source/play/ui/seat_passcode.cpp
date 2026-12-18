@@ -14,8 +14,6 @@
 #include <arisa/theme/space.hpp>
 #include <arisa/theme/typography.hpp>
 
-#include <algorithm>
-#include <cctype>
 #include <utility>
 #include <vector>
 
@@ -32,12 +30,6 @@ SeatPasscode::SeatPasscode(Couch& couch, const app::Strings& strings)
     : couch(&couch)
     , strings(&strings)
 {
-}
-
-auto SeatPasscode::complete(const std::string& passcode) -> bool
-{
-    return passcode.size() == length
-        && std::ranges::all_of(passcode, [](char digit) { return std::isdigit(static_cast<unsigned char>(digit)) != 0; });
 }
 
 auto SeatPasscode::body(composition::Context& context) const -> composition::Element
@@ -57,10 +49,11 @@ auto SeatPasscode::body(composition::Context& context) const -> composition::Ele
                            .foreground_style(theme::ColourRole::red)
                            .id(composition::ElementKey{ "seat-passcode.error" }));
     auto submit = [held, typed](const std::string& passcode) {
-        if (!complete(passcode))
+        std::optional<libchiaking::AccessCode> code = libchiaking::AccessCode::parse(passcode);
+        if (!code)
             return;
         typed.set(std::string());
-        held->submitPasscode(passcode);
+        held->submitPasscode(std::move(*code));
     };
     rows.push_back(structure::PinField(length,
         composition::Binding<std::string>([typed] { return typed.get(); }, [typed](std::string value) { typed.set(std::move(value)); }),
@@ -76,7 +69,7 @@ auto SeatPasscode::body(composition::Context& context) const -> composition::Ele
             .id(composition::ElementKey{ "seat-passcode.cancel" }),
         components::Button(strings->text("akira/couch/join"), [submit, typed] { submit(typed.get()); })
             .button_style(components::ButtonStyle::glass_prominent())
-            .disabled(!complete(typed.get()))
+            .disabled(!libchiaking::AccessCode::parse(typed.get()))
             .id(composition::ElementKey{ "seat-passcode.join" })));
     return components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
                                   .spacing = theme::Space{ 14.0F } },

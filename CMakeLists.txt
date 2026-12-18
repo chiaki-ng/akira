@@ -151,7 +151,6 @@ set(AKIRA_SERVICE_LIBRARIES
     libchiaking_simdutf
     CURL::libcurl
     tomlplusplus::tomlplusplus
-    ${SDL2_LIB}
     PkgConfig::FFMPEG
     ${DAV1D_LIB}
     ${JSONC_LIB}
@@ -170,11 +169,6 @@ if (AKIRA_DRAKO3D)
     include(drako3d_shaders)
 endif()
 target_compile_definitions(${AKIRA_TARGET} PRIVATE AKIRA_DRAKO3D=$<BOOL:${AKIRA_DRAKO3D}> AKIRA_VULKAN=$<BOOL:${AKIRA_VULKAN}>)
-
-# SDL2 depends on EGL/OpenGL libraries on Switch
-if (AKIRA_PLATFORM_NX)
-    target_link_libraries(${AKIRA_TARGET} PRIVATE EGL glapi drm_nouveau)
-endif()
 
 target_link_options(${AKIRA_TARGET} PRIVATE -Wl,-Map,akira.map)
 if (PLATFORM_SWITCH)

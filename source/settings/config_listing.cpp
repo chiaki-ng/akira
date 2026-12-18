@@ -1,4 +1,5 @@
 #include "settings/config_listing.hpp"
+#include "util/text_trim.hpp"
 
 #include <fstream>
 #include <utility>
@@ -80,14 +81,6 @@ auto ConfigListing::value(std::string_view text) -> Token
     return scalar(text.substr(element));
 }
 
-auto ConfigListing::trimmed(std::string_view text) -> std::string_view
-{
-    const std::size_t begin = text.find_first_not_of(" \t");
-    if (begin == std::string_view::npos)
-        return {};
-    return text.substr(begin, text.find_last_not_of(" \t") - begin + 1);
-}
-
 auto ConfigListing::indent(std::string_view line) -> std::string_view
 {
     const std::size_t begin = line.find_first_not_of(" \t");
@@ -118,7 +111,7 @@ auto ConfigListing::section(std::string lead, std::string_view body) -> Line
 auto ConfigListing::parse(std::string_view raw) -> Line
 {
     const std::string lead(indent(raw));
-    const std::string_view body = trimmed(raw);
+    const std::string_view body = akira::text::trimmed(raw);
     if (body.empty())
         return Line{};
     if (body.starts_with('#'))
@@ -128,8 +121,8 @@ auto ConfigListing::parse(std::string_view raw) -> Line
     const std::size_t equals = body.find('=');
     if (equals == std::string_view::npos)
         return Line{ .pieces = { { lead + std::string(body), Token::Plain } } };
-    const std::string_view key = trimmed(body.substr(0, equals));
-    const std::string_view assigned = trimmed(body.substr(equals + 1));
+    const std::string_view key = akira::text::trimmed(body.substr(0, equals));
+    const std::string_view assigned = akira::text::trimmed(body.substr(equals + 1));
     return Line{ .pieces = { { lead + std::string(key), Token::Key }, { " = ", Token::Punct },
                      { std::string(assigned), value(assigned) } } };
 }

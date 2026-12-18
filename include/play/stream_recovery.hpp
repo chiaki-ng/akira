@@ -11,7 +11,7 @@ class StreamRecovery {
 public:
     enum class LoginPinStep { SubmitSaved, Ask };
 
-    static LoginPinStep loginPin(bool previousWrong, const std::string& savedPin, bool connected);
+    static LoginPinStep loginPin(bool previousWrong, bool hasSavedPin, bool connected);
     static bool watchesFocus(bool autoReconnect, bool sessionStarted);
     static bool sessionAlive(std::optional<libchiaking::play::SessionState> state);
     static bool lost(bool streamActive, bool alive);

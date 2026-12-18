@@ -44,12 +44,12 @@ public:
 
     std::optional<PsnIdentity::Missing> missingIdentity(const Host& host) const;
     [[nodiscard]] bool wake(Host& host);
-    [[nodiscard]] HostRegisterError registerWithPin(Host& host, const std::string& pin, Host::PairingCallback done);
-    [[nodiscard]] HostRegisterError registerOverInternet(Host& host, Host::PairingStageCallback stage,
-                                                         Host::PairingCallback done);
+    [[nodiscard]] auto registerWithPin(Host& host, const std::string& pin, Host::PairingCallback done) -> RegisterStart;
+    [[nodiscard]] auto registerOverInternet(Host& host, Host::PairingStageCallback stage,
+                                                         Host::PairingCallback done) -> RegisterStart;
     void cancelRegistration(Host& host);
     [[nodiscard]] std::expected<std::string, LinkRefusal> link(Host& remote, const std::string& localName);
-    [[nodiscard]] bool setConsolePin(Host& host, std::string text);
+    void setConsolePin(Host& host, std::optional<libchiaking::AccessCode> pin);
     [[nodiscard]] std::expected<AddressChange, Host::AddressRefusal> moveTo(Host& host, const std::string& text);
     TakionPinChoice takionPins(const Host& host) const;
     void pinTakion(Host& host, std::optional<std::uint32_t> version);

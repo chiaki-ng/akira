@@ -16,8 +16,8 @@ public:
     void prepare(int argc, char* argv[]) override;
     std::span<const char* const> helpFiles() const override;
 
-    UpdateInfo checkForUpdate(const std::string& channel) override;
-    std::string fetchExpectedSha256(const UpdateInfo& info) override;
+    UpdateCheckResult checkForUpdate(const std::string& channel) override;
+    std::optional<std::string> fetchExpectedSha256(const UpdateInfo& info) override;
     std::expected<std::string, std::string> download(const UpdateInfo& info, const ProgressCallback& progress) override;
     std::expected<void, std::string> verify(const std::string& path, const std::string& expectedSha256Hex,
                                             int64_t expectedSize) override;

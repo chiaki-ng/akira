@@ -68,7 +68,7 @@ public:
     [[nodiscard]] auto addPlayer(std::uint8_t slot, std::optional<std::int64_t> profile) -> bool override;
     void removePlayer(std::uint8_t slot) override;
     void release(play::PadId pad) override;
-    void sendPasscode(std::uint8_t slot, const std::string& passcode) override;
+    void sendPasscode(std::uint8_t slot, libchiaking::AccessCode passcode) override;
 
 private:
     static auto npadOf(play::PadId pad) -> HidNpadIdType { return static_cast<HidNpadIdType>(pad); }

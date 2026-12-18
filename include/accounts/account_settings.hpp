@@ -29,14 +29,10 @@ public:
 
     void write(toml::table& config) const override;
 
-    const std::vector<Profile>& profiles() const { return entries; }
-    std::vector<Profile> profilesSnapshot() const;
-    Profile* findProfile(int64_t id);
-    const Profile* findProfile(int64_t id) const;
-    Profile* activeProfile();
-    const Profile* activeProfile() const;
-    Profile* ensureActiveProfile();
-    int64_t activeProfileId() const { return activeId; }
+    auto profiles() const -> std::vector<Profile>;
+    auto findProfile(int64_t id) const -> std::optional<Profile>;
+    auto activeProfile() const -> std::optional<Profile>;
+    auto activeProfileId() const -> int64_t;
     void setActiveProfileId(int64_t id);
     void logProfileCensus(const char* stage) const;
     bool readProfile(int64_t id, const std::function<void(const Profile&)>& fn) const;
@@ -71,6 +67,9 @@ public:
 
 private:
     void read(const toml::table& config);
+    auto entry(int64_t id) -> Profile*;
+    auto entry(int64_t id) const -> const Profile*;
+    auto ensureActiveEntry() -> Profile&;
 
     settings::SettingsStore& store;
     LegacyGate legacyGate;

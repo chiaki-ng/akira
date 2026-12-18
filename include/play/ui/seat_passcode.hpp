@@ -24,7 +24,6 @@ public:
 
     auto body(::arisa::composition::Context& context) const -> ::arisa::composition::Element override;
 
-    static auto complete(const std::string& passcode) -> bool;
 
 private:
     Couch* couch;

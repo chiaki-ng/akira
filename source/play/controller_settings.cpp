@@ -145,6 +145,7 @@ RumbleProfile ControllerSettings::legacySwitchProfile(const toml::table* rumble)
 
 void ControllerSettings::readButtonMapping(const toml::table& table)
 {
+    ButtonMapping loaded = *buttonMapping();
     for (const auto& [key, value] : table) {
         const uint32_t chiakiButton = chiakiButtonOf(std::string(key.str()));
         if (chiakiButton == 0)
@@ -158,7 +159,7 @@ void ControllerSettings::readButtonMapping(const toml::table& table)
                         combo.push_back(hidButton);
                 }
             }
-            mapping[chiakiButton] = combo;
+            loaded[chiakiButton] = combo;
         }
     }
     if (auto val = table["touchpad_enabled"].value<bool>())
@@ -172,6 +173,7 @@ void ControllerSettings::readButtonMapping(const toml::table& table)
     if (auto val = table["swipe_right_enabled"].value<bool>())
         swipeRight = *val;
 
+    setButtonMapping(std::move(loaded));
     log::info("Loaded button mapping from config");
 }
 
@@ -208,8 +210,9 @@ void ControllerSettings::write(toml::table& config) const
     input.insert("rumble", std::move(rumble));
 
     toml::table buttons;
-    if (mapping != defaultButtonMapping()) {
-        for (const auto& [chiakiButton, combo] : mapping) {
+    const std::shared_ptr<const ButtonMapping> current = buttonMapping();
+    if (*current != defaultButtonMapping()) {
+        for (const auto& [chiakiButton, combo] : *current) {
             const std::string key = chiakiButtonKey(chiakiButton);
             if (key.empty())
                 continue;
@@ -222,11 +225,11 @@ void ControllerSettings::write(toml::table& config) const
             buttons.insert(key, std::move(names));
         }
     }
-    buttons.insert("touchpad_enabled", touchpad);
-    buttons.insert("swipe_up_enabled", swipeUp);
-    buttons.insert("swipe_down_enabled", swipeDown);
-    buttons.insert("swipe_left_enabled", swipeLeft);
-    buttons.insert("swipe_right_enabled", swipeRight);
+    buttons.insert("touchpad_enabled", touchpad.load());
+    buttons.insert("swipe_up_enabled", swipeUp.load());
+    buttons.insert("swipe_down_enabled", swipeDown.load());
+    buttons.insert("swipe_left_enabled", swipeLeft.load());
+    buttons.insert("swipe_right_enabled", swipeRight.load());
     input.insert("button_mapping", std::move(buttons));
 
     config.insert("input", std::move(input));
@@ -279,6 +282,19 @@ bool ControllerSettings::isButtonEnabled(uint32_t chiakiButton) const
     }
 }
 
+auto ControllerSettings::buttonMapping() const -> std::shared_ptr<const ButtonMapping>
+{
+    std::lock_guard<std::mutex> lock(mappingMutex);
+    return mapping;
+}
+
+void ControllerSettings::setButtonMapping(ButtonMapping value)
+{
+    auto published = std::make_shared<const ButtonMapping>(std::move(value));
+    std::lock_guard<std::mutex> lock(mappingMutex);
+    mapping = std::move(published);
+}
+
 ButtonMapping ControllerSettings::defaultButtonMapping()
 {
     ButtonMapping defaults;
@@ -319,124 +335,25 @@ RumbleSource ControllerSettings::sourceFromLegacyPreset(HapticPreset preset)
 
 std::string ControllerSettings::hidButtonName(uint64_t button)
 {
-    switch (static_cast<SwitchButton>(button)) {
-        case SwitchButton::A: return "A";
-        case SwitchButton::B: return "B";
-        case SwitchButton::X: return "X";
-        case SwitchButton::Y: return "Y";
-        case SwitchButton::L: return "L";
-        case SwitchButton::R: return "R";
-        case SwitchButton::ZL: return "ZL";
-        case SwitchButton::ZR: return "ZR";
-        case SwitchButton::Plus: return "Plus";
-        case SwitchButton::Minus: return "Minus";
-        case SwitchButton::StickL: return "L Stick";
-        case SwitchButton::StickR: return "R Stick";
-        case SwitchButton::LeftSL: return "SL(L)";
-        case SwitchButton::LeftSR: return "SR(L)";
-        case SwitchButton::RightSL: return "SL(R)";
-        case SwitchButton::RightSR: return "SR(R)";
-        case SwitchButton::Up: return "D-Up";
-        case SwitchButton::Down: return "D-Down";
-        case SwitchButton::Left: return "D-Left";
-        case SwitchButton::Right: return "D-Right";
-        case SwitchButton::StickLUp: return "LS-Up";
-        case SwitchButton::StickLDown: return "LS-Down";
-        case SwitchButton::StickLLeft: return "LS-Left";
-        case SwitchButton::StickLRight: return "LS-Right";
-        case SwitchButton::StickRUp: return "RS-Up";
-        case SwitchButton::StickRDown: return "RS-Down";
-        case SwitchButton::StickRLeft: return "RS-Left";
-        case SwitchButton::StickRRight: return "RS-Right";
-        default: return "";
-    }
+    return std::string(nameOf(static_cast<SwitchButton>(button)).value_or(std::string_view()));
 }
 
 uint64_t ControllerSettings::hidButtonOf(const std::string& name)
 {
-    static constexpr std::array<std::pair<std::string_view, SwitchButton>, 28> names{{
-        {"A", SwitchButton::A},
-        {"B", SwitchButton::B},
-        {"X", SwitchButton::X},
-        {"Y", SwitchButton::Y},
-        {"L", SwitchButton::L},
-        {"R", SwitchButton::R},
-        {"ZL", SwitchButton::ZL},
-        {"ZR", SwitchButton::ZR},
-        {"Plus", SwitchButton::Plus},
-        {"Minus", SwitchButton::Minus},
-        {"L Stick", SwitchButton::StickL},
-        {"R Stick", SwitchButton::StickR},
-        {"SL(L)", SwitchButton::LeftSL},
-        {"SR(L)", SwitchButton::LeftSR},
-        {"SL(R)", SwitchButton::RightSL},
-        {"SR(R)", SwitchButton::RightSR},
-        {"D-Up", SwitchButton::Up},
-        {"D-Down", SwitchButton::Down},
-        {"D-Left", SwitchButton::Left},
-        {"D-Right", SwitchButton::Right},
-        {"LS-Up", SwitchButton::StickLUp},
-        {"LS-Down", SwitchButton::StickLDown},
-        {"LS-Left", SwitchButton::StickLLeft},
-        {"LS-Right", SwitchButton::StickLRight},
-        {"RS-Up", SwitchButton::StickRUp},
-        {"RS-Down", SwitchButton::StickRDown},
-        {"RS-Left", SwitchButton::StickRLeft},
-        {"RS-Right", SwitchButton::StickRRight},
-    }};
-    const auto found = std::ranges::find(names, name, &std::pair<std::string_view, SwitchButton>::first);
-    return found == names.end() ? 0 : bits(found->second);
+    const std::optional<SwitchButton> button = switchButtonNamed(name);
+    return button ? bits(*button) : 0;
 }
 
 std::string ControllerSettings::chiakiButtonKey(uint32_t button)
 {
-    switch (button) {
-        case remapKey(RemapTarget::Cross): return "cross";
-        case remapKey(RemapTarget::Moon): return "circle";
-        case remapKey(RemapTarget::Box): return "square";
-        case remapKey(RemapTarget::Pyramid): return "triangle";
-        case remapKey(RemapTarget::L1): return "l1";
-        case remapKey(RemapTarget::R1): return "r1";
-        case remapKey(RemapTarget::L2): return "l2";
-        case remapKey(RemapTarget::R2): return "r2";
-        case remapKey(RemapTarget::L3): return "l3";
-        case remapKey(RemapTarget::R3): return "r3";
-        case remapKey(RemapTarget::Options): return "options";
-        case remapKey(RemapTarget::Share): return "share";
-        case remapKey(RemapTarget::Touchpad): return "touchpad";
-        case remapKey(RemapTarget::Ps): return "ps";
-        case SWIPE_TOUCHPAD_UP: return "swipe_up";
-        case SWIPE_TOUCHPAD_DOWN: return "swipe_down";
-        case SWIPE_TOUCHPAD_LEFT: return "swipe_left";
-        case SWIPE_TOUCHPAD_RIGHT: return "swipe_right";
-        default: return "";
-    }
+    const auto found = std::ranges::find(remapKeys, button, &std::pair<std::string_view, uint32_t>::second);
+    return found == remapKeys.end() ? std::string() : std::string(found->first);
 }
 
 uint32_t ControllerSettings::chiakiButtonOf(const std::string& key)
 {
-    static constexpr std::array<std::pair<std::string_view, uint32_t>, 18> keys{{
-        {"cross", remapKey(RemapTarget::Cross)},
-        {"circle", remapKey(RemapTarget::Moon)},
-        {"square", remapKey(RemapTarget::Box)},
-        {"triangle", remapKey(RemapTarget::Pyramid)},
-        {"l1", remapKey(RemapTarget::L1)},
-        {"r1", remapKey(RemapTarget::R1)},
-        {"l2", remapKey(RemapTarget::L2)},
-        {"r2", remapKey(RemapTarget::R2)},
-        {"l3", remapKey(RemapTarget::L3)},
-        {"r3", remapKey(RemapTarget::R3)},
-        {"options", remapKey(RemapTarget::Options)},
-        {"share", remapKey(RemapTarget::Share)},
-        {"touchpad", remapKey(RemapTarget::Touchpad)},
-        {"ps", remapKey(RemapTarget::Ps)},
-        {"swipe_up", SWIPE_TOUCHPAD_UP},
-        {"swipe_down", SWIPE_TOUCHPAD_DOWN},
-        {"swipe_left", SWIPE_TOUCHPAD_LEFT},
-        {"swipe_right", SWIPE_TOUCHPAD_RIGHT},
-    }};
-    const auto found = std::ranges::find(keys, key, &std::pair<std::string_view, uint32_t>::first);
-    return found == keys.end() ? 0 : found->second;
+    const auto found = std::ranges::find(remapKeys, key, &std::pair<std::string_view, uint32_t>::first);
+    return found == remapKeys.end() ? 0 : found->second;
 }
 
 }

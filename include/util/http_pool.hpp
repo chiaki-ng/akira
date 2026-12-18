@@ -26,8 +26,6 @@ public:
     void submit(Task task);
     void stop();
 
-    size_t threadCount() const { return threads.size(); }
-
 private:
     void ensureStarted();
     void run(int index);

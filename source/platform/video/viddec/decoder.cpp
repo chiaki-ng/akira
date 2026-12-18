@@ -2,6 +2,7 @@
 #include "platform/video/viddec/h264_sps.hpp"
 #include "settings/developer_settings.hpp"
 #include "log/log.hpp"
+#include "util/hex.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -202,9 +203,7 @@ std::vector<std::uint8_t> ViddecDecoder::codecConfig() const
 
 void ViddecDecoder::rememberDecoderSps()
 {
-    std::string hex;
-    for (const std::uint8_t byte : m_sps)
-        std::format_to(std::back_inserter(hex), "{:02x}", byte);
+    const std::string hex = akira::hex::encode(std::as_bytes(std::span(m_sps)));
     const auto sps = akira::platform::viddec::H264Sps::parse(m_sps);
     if (!sps)
     {

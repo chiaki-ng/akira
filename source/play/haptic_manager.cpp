@@ -22,9 +22,20 @@ HapticManager::~HapticManager()
 }
 
 
+void HapticManager::apply(const RumbleProfile& profile)
+{
+    m_profile = profile;
+    m_haptic_base = HapticBaseForIntensity(profile.haptic_intensity);
+}
+
 RumbleSource HapticManager::effectiveSource() const
 {
-    return m_pad->effectiveSource(m_rumble_source);
+    return m_pad->effectiveSource(m_profile.rumble_source);
+}
+
+float HapticManager::rumbleStrength() const
+{
+    return m_profile.rumble_source == RumbleSource::Off ? 0.0f : m_profile.strength;
 }
 
 float HapticManager::consoleVibrationScale() const
@@ -36,7 +47,7 @@ float HapticManager::consoleVibrationScale() const
 void HapticManager::emitHaptic(float left, float right)
 {
     m_haptic_val = (int)((left > right ? left : right) * 255.0f);
-    m_haptic_lock_time = std::chrono::high_resolution_clock::now();
+    m_haptic_lock_time = std::chrono::steady_clock::now();
     m_haptic_lock = m_haptic_val != 0;
 
     emit(left, right);
@@ -49,16 +60,16 @@ void HapticManager::emit(float left, float right)
 
     const float nonNativeScale = consoleVibrationScale();
 
-    if (left  > m_ceiling) left  = m_ceiling;
-    if (right > m_ceiling) right = m_ceiling;
+    left = std::min(left, m_profile.ceiling);
+    right = std::min(right, m_profile.ceiling);
 
-    m_input->sendRumble(left, right, m_freq_low, m_freq_high, nonNativeScale);
+    m_input->sendRumble(left, right, m_profile.freq_low, m_profile.freq_high, nonNativeScale);
 }
 
 void HapticManager::setRumble(uint8_t left, uint8_t right)
 {
     if (m_developer.chiakiDebugLogging() && (left > 0 || right > 0))
-        log::info("setRumble: left={}, right={}, strength={:.2f}", left, right, m_rumble_strength);
+        log::info("setRumble: left={}, right={}, strength={:.2f}", left, right, rumbleStrength());
 
     m_rumble_events++;
     if (m_rumble_events == 1)
@@ -68,8 +79,9 @@ void HapticManager::setRumble(uint8_t left, uint8_t right)
     if (effectiveSource() != RumbleSource::Game)
         return;
 
-    float leftAmp  = (left  > 0) ? ((float)left  / 255.0f) * m_rumble_strength : 0.0f;
-    float rightAmp = (right > 0) ? ((float)right / 255.0f) * m_rumble_strength : 0.0f;
+    const float strength = rumbleStrength();
+    float leftAmp  = (left  > 0) ? ((float)left  / 255.0f) * strength : 0.0f;
+    float rightAmp = (right > 0) ? ((float)right / 255.0f) * strength : 0.0f;
 
     emit(leftAmp, rightAmp);
 }
@@ -141,7 +153,7 @@ void HapticManager::setHapticRumble(uint8_t left, uint8_t right)
 {
     uint8_t val = left > right ? left : right;
     m_haptic_val = val;
-    m_haptic_lock_time = std::chrono::high_resolution_clock::now();
+    m_haptic_lock_time = std::chrono::steady_clock::now();
 
 
     if (m_profile.haptic_intensity == HapticIntensity::Off) {
@@ -150,22 +162,23 @@ void HapticManager::setHapticRumble(uint8_t left, uint8_t right)
         return;
     }
 
-    float amplitude = (float)val / (float)hapticBase;
+    float amplitude = (float)val / (float)m_haptic_base;
     if (amplitude > 1.0f) amplitude = 1.0f;
-    amplitude *= m_rumble_strength;
+    amplitude *= rumbleStrength();
 
+    const float attack = m_profile.envelope_attack;
+    const float decay = m_profile.envelope_decay;
     if (amplitude >= m_envelope)
-        m_envelope = m_envelope * (1.0f - m_envelope_attack) + amplitude * m_envelope_attack;
+        m_envelope = m_envelope * (1.0f - attack) + amplitude * attack;
     else
-        m_envelope = m_envelope * m_envelope_decay + amplitude * (1.0f - m_envelope_decay);
+        m_envelope = m_envelope * decay + amplitude * (1.0f - decay);
 
     emit(m_envelope, m_envelope);
 }
 
-void HapticManager::cleanupHaptic()
+void HapticManager::releaseAfterHold()
 {
-    std::chrono::system_clock::time_point now = std::chrono::high_resolution_clock::now();
-    auto dur = now - m_haptic_lock_time;
+    auto dur = std::chrono::steady_clock::now() - m_haptic_lock_time;
     auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(dur).count();
     if (m_haptic_val == 0)
     {

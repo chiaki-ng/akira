@@ -4,6 +4,7 @@
 #include <atomic>
 #include <cstdint>
 #include <deque>
+#include <expected>
 #include <functional>
 #include <map>
 #include <memory>
@@ -39,7 +40,8 @@ class TrophyManager {
 public:
     template <typename T>
     using Callback = std::function<void(const T&)>;
-    using ErrorCallback = std::function<void(accounts::Status, const std::string&)>;
+    template <typename T>
+    using Answer = std::function<void(std::expected<T, accounts::Error>)>;
 
     using Summary = libchiaking::trophies::TrophySummary;
     using Title = libchiaking::trophies::TrophyTitle;
@@ -52,11 +54,10 @@ public:
     TrophyManager(const TrophyManager&) = delete;
     TrophyManager& operator=(const TrophyManager&) = delete;
 
-    void fetchSummary(bool forceRefresh, Callback<Summary> onSuccess, ErrorCallback onError);
-    void fetchProfile(Callback<Profile> onSuccess, ErrorCallback onError);
-    void fetchLibrary(bool forceRefresh, Callback<std::vector<Title>> onSuccess, ErrorCallback onError);
-    void fetchTitleDetail(const Title& title, bool forceRefresh, Callback<TitleTrophies> onSuccess,
-                          ErrorCallback onError);
+    void fetchSummary(bool forceRefresh, Answer<Summary> done);
+    void fetchProfile(Answer<Profile> done);
+    void fetchLibrary(bool forceRefresh, Answer<std::vector<Title>> done);
+    void fetchTitleDetail(const Title& title, bool forceRefresh, Answer<TitleTrophies> done);
 
     void resolvePlayedGames(const std::vector<Title>& titles, std::function<void()> onUpdated);
     std::optional<PlayedGame> playedGameFor(const libchiaking::trophies::NpCommunicationId& title) const;
@@ -95,15 +96,17 @@ private:
     static accounts::Error failureOf(const libchiaking::users::Unanswered& cause);
     static const char* reasonName(libchiaking::users::Unanswered::Reason reason);
     static int64_t nowSeconds();
-    void deliverNotLinked(const ErrorCallback& onError) const;
+    template <typename Value>
+    void deliverNotLinked(Answer<Value> done) const;
 
     auto begin() -> std::optional<Request>;
     auto requestFor(accounts::Accounts::User user) -> Request;
     auto current(const Request& request) const -> bool;
     template <typename Value>
-    void deliver(const Request& request, Value value, Callback<Value> onSuccess) const;
+    void deliver(const Request& request, std::expected<Value, accounts::Error> answer, Answer<Value> done) const;
+    template <typename Value>
     void deliverFailure(const Request& request, const libchiaking::users::Unanswered& cause, const char* what,
-                        ErrorCallback onError) const;
+                        Answer<Value> done) const;
     auto trophies() -> libchiaking::trophies::Trophies&;
     auto catalog() -> libchiaking::catalog::Catalog&;
     auto joinPlayedGames(const Request& request, const std::vector<PlayedGame>& games,

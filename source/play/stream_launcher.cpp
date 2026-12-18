@@ -36,15 +36,7 @@ auto StreamLauncher::pictureOf(const libchiaking::play::Picture& picture) -> Pic
 
 void StreamLauncher::applyPadProfile()
 {
-    const RumbleProfile padProfile = platform.pads().primaryRumbleProfile();
-    session.setRumbleStrength(padProfile.rumble_source == RumbleSource::Off ? 0.0f : padProfile.strength);
-    session.setRumbleSource(padProfile.rumble_source);
-    session.setHapticIntensity(padProfile.haptic_intensity);
-    session.setHapticBase(HapticBaseForIntensity(padProfile.haptic_intensity));
-    session.setRumbleFreqs(padProfile.freq_low, padProfile.freq_high);
-    session.setEnvelopeAttack(padProfile.envelope_attack);
-    session.setEnvelopeDecay(padProfile.envelope_decay);
-    session.setRumbleCeiling(padProfile.ceiling);
+    session.applyRumbleProfile(platform.pads().primaryRumbleProfile());
 }
 
 auto StreamLauncher::open(consoles::Host& host, std::weak_ptr<ConnectionListener> listener, libchiaking::play::ConsoleHandover handover,

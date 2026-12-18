@@ -17,6 +17,7 @@
 
 #include "network/sony_gate.hpp"
 #include "util/curl_wrappers.hpp"
+#include "util/text_trim.hpp"
 
 static std::atomic<unsigned long long> g_httpEpoch{0};
 void httpSetSonyBlocked(bool blocked)
@@ -46,17 +47,6 @@ static std::string urlHost(const std::string& url)
     std::transform(host.begin(), host.end(), host.begin(),
         [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     return host;
-}
-
-static std::string ipv4String(uint32_t value)
-{
-    if (value == 0)
-        return "0.0.0.0";
-
-    in_addr address{};
-    address.s_addr = value;
-    char text[INET_ADDRSTRLEN]{};
-    return inet_ntop(AF_INET, &address, text, sizeof(text)) ? text : "?";
 }
 
 static std::string safeDiagnosticText(const char* value)
@@ -123,22 +113,21 @@ static void logNetworkStateThrottled(const std::string& host)
     NifmInternetConnectionType type = NifmInternetConnectionType_WiFi;
     NifmInternetConnectionStatus status = NifmInternetConnectionStatus_ConnectingUnknown1;
     uint32_t strength = 0;
-    uint32_t address = 0;
-    uint32_t mask = 0;
-    uint32_t gateway = 0;
-    uint32_t dns1 = 0;
-    uint32_t dns2 = 0;
 
     const Result statusRc = nifmGetInternetConnectionStatus(&type, &strength, &status);
-    const Result configRc = nifmGetCurrentIpConfigInfo(&address, &mask, &gateway, &dns1, &dns2);
+    const auto config = nifm->ipConfig();
+    const auto shown = [&config](libchiaking::platform::IpAddress akira::network::NifmSession::IpConfig::*field) {
+        return config ? libchiaking::platform::to_string((*config).*field) : std::string("?");
+    };
 
     akira::log::warning(
         "[NET] state host={} status_rc=0x{:08x} config_rc=0x{:08x} type={} status={} strength={} "
         "ip={} mask={} gateway={} dns1={} dns2={}",
-        host, static_cast<unsigned int>(statusRc), static_cast<unsigned int>(configRc),
+        host, static_cast<unsigned int>(statusRc), static_cast<unsigned int>(config ? 0 : config.error()),
         static_cast<int>(type), static_cast<int>(status), strength,
-        ipv4String(address), ipv4String(mask), ipv4String(gateway),
-        ipv4String(dns1), ipv4String(dns2));
+        shown(&akira::network::NifmSession::IpConfig::address), shown(&akira::network::NifmSession::IpConfig::mask),
+        shown(&akira::network::NifmSession::IpConfig::gateway), shown(&akira::network::NifmSession::IpConfig::primaryDns),
+        shown(&akira::network::NifmSession::IpConfig::secondaryDns));
 }
 
 static void logCurlFailure(CURL* curl, CURLcode result, const char* detail,
@@ -218,16 +207,6 @@ static size_t curlWriteToString(void* contents, size_t size, size_t nmemb, void*
     return total;
 }
 
-static std::string trimHeaderValue(const std::string& value)
-{
-    size_t begin = value.find_first_not_of(" \t\r\n");
-    if (begin == std::string::npos)
-        return std::string();
-
-    size_t end = value.find_last_not_of(" \t\r\n");
-    return value.substr(begin, end - begin + 1);
-}
-
 static size_t curlCollectHeader(void* contents, size_t size, size_t nmemb, void* userp)
 {
     size_t total = size * nmemb;
@@ -236,8 +215,8 @@ static size_t curlCollectHeader(void* contents, size_t size, size_t nmemb, void*
     size_t colon = line.find(':');
     if (colon != std::string::npos)
     {
-        std::string name = trimHeaderValue(line.substr(0, colon));
-        std::string value = trimHeaderValue(line.substr(colon + 1));
+        std::string name(akira::text::trimmed(line.substr(0, colon)));
+        std::string value(akira::text::trimmed(line.substr(colon + 1)));
         if (!name.empty())
         {
             auto* headers = static_cast<std::vector<std::pair<std::string, std::string>>*>(userp);

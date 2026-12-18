@@ -74,7 +74,7 @@ bool NvtegraDecoder::initCodec(bool hevc, [[maybe_unused]] bool ps5, int width, 
 
     log::info("NvtegraDecoder: got codec {}", m_codec->name);
 
-    m_codec_context = avcodec_alloc_context3(m_codec);
+    m_codec_context.reset(avcodec_alloc_context3(m_codec));
     if (!m_codec_context)
     {
         throw app::Exception("Failed to alloc codec context");
@@ -90,12 +90,14 @@ bool NvtegraDecoder::initCodec(bool hevc, [[maybe_unused]] bool ps5, int width, 
         m_codec_context->has_b_frames = 0;
         // Create HW device context BEFORE opening codec 
 	log::info("NvtegraDecoder: Creating NVTegra hardware device context...");
-        if (av_hwdevice_ctx_create(&m_hw_device_ctx, AV_HWDEVICE_TYPE_NVTEGRA, NULL, NULL, 0) < 0)
+        AVBufferRef* device = nullptr;
+        if (av_hwdevice_ctx_create(&device, AV_HWDEVICE_TYPE_NVTEGRA, NULL, NULL, 0) < 0)
         {
             throw app::Exception("Failed to create NVTegra hardware device context");
         }
-        m_codec_context->hw_device_ctx = av_buffer_ref(m_hw_device_ctx);
-        log::info("NvtegraDecoder: NVTegra hw device context created: {}", (void*)m_hw_device_ctx);
+        m_hw_device_ctx.reset(device);
+        m_codec_context->hw_device_ctx = av_buffer_ref(m_hw_device_ctx.get());
+        log::info("NvtegraDecoder: NVTegra hw device context created: {}", (void*)m_hw_device_ctx.get());
 
         if (width > 0 && height > 0)
         {
@@ -114,9 +116,9 @@ bool NvtegraDecoder::initCodec(bool hevc, [[maybe_unused]] bool ps5, int width, 
     }
 
     // Open codec AFTER hw_device_ctx is attached (so FFmpeg knows to use HW acceleration)
-    if (avcodec_open2(m_codec_context, m_codec, nullptr) < 0)
+    if (avcodec_open2(m_codec_context.get(), m_codec, nullptr) < 0)
     {
-        avcodec_free_context(&m_codec_context);
+        m_codec_context.reset();
         throw app::Exception("Failed to open codec context");
     }
 
@@ -135,7 +137,7 @@ bool NvtegraDecoder::initVideo(int video_width, int video_height)
     m_waiting_for_idr = true;
     log::info("NvtegraDecoder: Waiting for IDR frame to start decoding");
 
-    m_tmp_frame = av_frame_alloc();
+    m_tmp_frame.reset(av_frame_alloc());
     if (!m_tmp_frame)
     {
         log::error("NvtegraDecoder: Failed to allocate temp frame");
@@ -260,7 +262,7 @@ bool NvtegraDecoder::decode(const AVBufferHandle& data, std::size_t size)
     auto drain_frames = [this, decode_entry]() -> bool {
         while (true)
         {
-            int receive_result = avcodec_receive_frame(m_codec_context, m_tmp_frame);
+            int receive_result = avcodec_receive_frame(m_codec_context.get(), m_tmp_frame.get());
             if (receive_result == 0)
             {
                 if (m_tmp_frame->flags & AV_FRAME_FLAG_CORRUPT)
@@ -269,29 +271,28 @@ bool NvtegraDecoder::decode(const AVBufferHandle& data, std::size_t size)
                     if (std::has_single_bit(++m_corrupt_frames))
                         log::warning("NvtegraDecoder: held a frame decoded from a missing reference ({} so far)",
                             m_corrupt_frames);
-                    av_frame_unref(m_tmp_frame);
+                    av_frame_unref(m_tmp_frame.get());
                     continue;
                 }
-                AVFrame* queued_frame = av_frame_alloc();
+                AVFrameHandle queued_frame(av_frame_alloc());
                 if (!queued_frame)
                 {
                     log::error("NvtegraDecoder: Failed to allocate queued frame");
                     return false;
                 }
 
-                av_frame_move_ref(queued_frame, m_tmp_frame);
+                av_frame_move_ref(queued_frame.get(), m_tmp_frame.get());
                 m_last_emit = std::chrono::steady_clock::now();
                 noteDecodeSample(m_last_emit - decode_entry);
                 m_frames_emitted++;
                 if (m_frame_ready_callback)
                 {
-                    if (auto frame = adoptFrame(queued_frame))
+                    if (auto frame = adoptFrame(queued_frame.release()))
                         m_frame_ready_callback(*frame);
                 }
                 else
                 {
                     m_drops++;
-                    av_frame_free(&queued_frame);
                 }
                 continue;
             }
@@ -306,7 +307,9 @@ bool NvtegraDecoder::decode(const AVBufferHandle& data, std::size_t size)
         }
     };
 
-    AVPacketGuard packet;
+    AVPacketHandle packet(av_packet_alloc());
+    if (!packet)
+        return false;
     packet->buf = av_buffer_ref(data.get());
     if (!packet->buf)
         return false;
@@ -315,7 +318,7 @@ bool NvtegraDecoder::decode(const AVBufferHandle& data, std::size_t size)
 
     while (true)
     {
-        int r = avcodec_send_packet(m_codec_context, packet);
+        int r = avcodec_send_packet(m_codec_context.get(), packet.get());
         if (r == 0)
             return drain_frames();
 
@@ -337,7 +340,7 @@ void NvtegraDecoder::flush()
     if (m_codec_context)
     {
         log::warning("NvtegraDecoder: Flushing decoder, waiting for IDR");
-        avcodec_flush_buffers(m_codec_context);
+        avcodec_flush_buffers(m_codec_context.get());
         m_waiting_for_idr = true;
     }
 }
@@ -411,23 +414,9 @@ bool NvtegraDecoder::scanNALUnits(const uint8_t* buf, size_t buf_size)
 
 void NvtegraDecoder::cleanup()
 {
-    if (m_tmp_frame)
-    {
-        av_frame_free(&m_tmp_frame);
-        m_tmp_frame = nullptr;
-    }
-
-    if (m_hw_device_ctx)
-    {
-        av_buffer_unref(&m_hw_device_ctx);
-        m_hw_device_ctx = nullptr;
-    }
-
-    if (m_codec_context)
-    {
-        avcodec_free_context(&m_codec_context);
-        m_codec_context = nullptr;
-    }
+    m_tmp_frame.reset();
+    m_hw_device_ctx.reset();
+    m_codec_context.reset();
 }
 
 }

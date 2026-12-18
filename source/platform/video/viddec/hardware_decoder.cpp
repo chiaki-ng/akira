@@ -254,14 +254,17 @@ std::optional<HardwareDecoder::Frame> HardwareDecoder::nextFrame(std::chrono::na
             m_reporter(akira::text::format("videoDecoderGetFrame 0x{:x}, {}", rc, queueState()));
         return std::nullopt;
     }
-    if (frame.slot < ImageCount)
+    if (frame.slot >= ImageCount)
     {
-        std::int64_t& previous = m_slot_timestamps[frame.slot];
-        if (frame.timestamp_ns <= previous && m_reporter)
-            m_reporter(akira::text::format("slot {} came back with timestamp {} after {}, {} held in slot, {}", frame.slot, frame.timestamp_ns,
-                previous, m_live[frame.slot].load(std::memory_order_relaxed), queueState()));
-        previous = std::max(previous, frame.timestamp_ns);
+        if (m_reporter)
+            m_reporter(akira::text::format("videoDecoderGetFrame gave slot {} of {}, {}", frame.slot, ImageCount, queueState()));
+        return std::nullopt;
     }
+    std::int64_t& previous = m_slot_timestamps[frame.slot];
+    if (frame.timestamp_ns <= previous && m_reporter)
+        m_reporter(akira::text::format("slot {} came back with timestamp {} after {}, {} held in slot, {}", frame.slot, frame.timestamp_ns,
+            previous, m_live[frame.slot].load(std::memory_order_relaxed), queueState()));
+    previous = std::max(previous, frame.timestamp_ns);
     return std::make_shared<const HardwareFrame>(shared_from_this(), frame);
 }
 

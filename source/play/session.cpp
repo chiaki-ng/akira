@@ -6,67 +6,17 @@
 #include "play/haptic_manager.hpp"
 #include "play/input_manager.hpp"
 #include "platform/video/renderer.hpp"
-#include "app/crash_report.hpp"
+#include "app/boot_trace.hpp"
 #include "platform/factory.hpp"
 
 #include <cstring>
 
 namespace akira::play {
 
-int Session::getHapticBase() const
-{
-    return m_haptic_manager ? m_haptic_manager->hapticBase : 400;
-}
-
-void Session::setHapticBase(int base)
+void Session::applyRumbleProfile(const RumbleProfile& profile)
 {
     if (m_haptic_manager)
-        m_haptic_manager->hapticBase = base;
-}
-
-void Session::setRumbleStrength(float strength)
-{
-    if (m_haptic_manager)
-        m_haptic_manager->setRumbleStrength(strength);
-}
-
-void Session::setRumbleFreqs(float freqLow, float freqHigh)
-{
-    if (m_haptic_manager)
-    {
-        m_haptic_manager->setRumbleFreqLow(freqLow);
-        m_haptic_manager->setRumbleFreqHigh(freqHigh);
-    }
-}
-
-void Session::setEnvelopeDecay(float decay)
-{
-    if (m_haptic_manager)
-        m_haptic_manager->setEnvelopeDecay(decay);
-}
-
-void Session::setEnvelopeAttack(float attack)
-{
-    if (m_haptic_manager)
-        m_haptic_manager->setEnvelopeAttack(attack);
-}
-
-void Session::setRumbleCeiling(float ceiling)
-{
-    if (m_haptic_manager)
-        m_haptic_manager->setRumbleCeiling(ceiling);
-}
-
-void Session::setRumbleSource(RumbleSource source)
-{
-    if (m_haptic_manager)
-        m_haptic_manager->setRumbleSource(source);
-}
-
-void Session::setHapticIntensity(HapticIntensity intensity)
-{
-    if (m_haptic_manager)
-        m_haptic_manager->setHapticIntensity(intensity);
+        m_haptic_manager->apply(profile);
 }
 
 Session::Session(akira::platform::PlatformFactory& platform, StreamState& streamState,
@@ -193,7 +143,7 @@ libchiaking::media::AudioResult Session::submitAudio(const libchiaking::media::A
     m_audio_worker->submit(unit.bytes);
 
     if (m_haptic_manager && m_haptic_manager->isLocked())
-        cleanUpHaptic();
+        m_haptic_manager->releaseAfterHold();
 
     return {};
 }
@@ -219,7 +169,7 @@ void Session::playAudio(std::span<const std::byte> packet)
 bool Session::initVideo(int video_width, int video_height)
 {
     log::info("load initVideo");
-    app::CrashReport::stage("stream video");
+    app::BootTrace::stage("stream video");
     std::lock_guard lock(m_media_mutex);
     this->quit = false;
 
@@ -276,7 +226,7 @@ void Session::checkForStall(akira::platform::VideoDecoder& decoder)
 bool Session::freeVideo()
 {
     this->quit = true;
-    app::CrashReport::stage("stream teardown");
+    app::BootTrace::stage("stream teardown");
 
     m_video_worker.reset();
     m_audio_worker.reset();
@@ -364,12 +314,18 @@ bool Session::freeController()
     return true;
 }
 
-void Session::UpdateControllerState(libchiaking::controllers::ControllerInput& input, std::map<uint32_t, int8_t>* finger_id_touch_id)
+void Session::UpdateControllerState(libchiaking::controllers::ControllerInput& input)
 {
     if (m_input_manager)
     {
-        m_input_manager->update(input, finger_id_touch_id);
+        m_input_manager->update(input);
     }
+}
+
+void Session::forgetTouches()
+{
+    if (m_input_manager)
+        m_input_manager->forgetTouches();
 }
 
 void Session::UpdateSecondaryPads(std::span<libchiaking::controllers::ControllerInput> states, uint8_t& count)

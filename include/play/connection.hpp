@@ -5,7 +5,6 @@
 #include <chrono>
 #include <cstdint>
 #include <functional>
-#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -82,7 +81,7 @@ public:
 
     bool addPlayer(uint8_t slot, std::optional<int64_t> profileId);
     void removePlayer(uint8_t slot);
-    void sendSeatPasscode(uint8_t slot, std::string_view passcode);
+    void sendSeatPasscode(uint8_t slot, libchiaking::AccessCode passcode);
     auto couchSeat(uint8_t slot) const -> const CouchSeat&;
     bool couchSlotAvailable() const;
     bool seatPlaying(uint8_t slot) const;
@@ -130,7 +129,6 @@ private:
     std::atomic<bool> inputSuppressed{false};
 
     std::array<libchiaking::controllers::ControllerInput, seatCount> inputs{};
-    std::map<uint32_t, int8_t> fingerIdTouchId;
     uint8_t couchPadCount = 1;
 
     std::array<CouchSeat, seatCount> seats{};

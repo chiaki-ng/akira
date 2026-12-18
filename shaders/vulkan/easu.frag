@@ -94,10 +94,10 @@ void main()
 
     vec2 rcpSize = uintBitsToFloat(easuCon1.xy);
 
-    vec4 gA = gatherLuma(fp, rcpSize);
-    vec4 gB = gatherLuma(fp + vec2(2.0, 0.0), rcpSize);
-    vec4 gC = gatherLuma(fp + vec2(0.0, 2.0), rcpSize);
-    vec4 gD = gatherLuma(fp + vec2(2.0, 2.0), rcpSize);
+    vec4 gA = gatherLuma(fp);
+    vec4 gB = gatherLuma(fp + vec2(2.0, 0.0));
+    vec4 gC = gatherLuma(fp + vec2(0.0, 2.0));
+    vec4 gD = gatherLuma(fp + vec2(2.0, 2.0));
 
     float Yb = gA.z, Yc = gB.w;
     float Ye = gA.x, Yf = gA.y, Yg = gB.x, Yh = gB.y;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <chrono>
 #include <functional>
 #include <memory>
@@ -20,6 +21,14 @@ public:
     virtual void runOnWorker(std::function<void()> work) = 0;
     virtual auto repeatEvery(std::chrono::milliseconds interval, std::function<void()> work)
         -> std::unique_ptr<Repeating> = 0;
+
+    void postWhile(std::shared_ptr<std::atomic<bool>> alive, std::function<void()> work)
+    {
+        post([alive = std::move(alive), work = std::move(work)] {
+            if (alive->load())
+                work();
+        });
+    }
 };
 
 }

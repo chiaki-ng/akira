@@ -11,8 +11,8 @@ public:
     void prepare(int, char*[]) override {}
     std::span<const char* const> helpFiles() const override { return {}; }
 
-    UpdateInfo checkForUpdate(const std::string&) override { return { .error = "updates are not supplied" }; }
-    std::string fetchExpectedSha256(const UpdateInfo&) override { return {}; }
+    UpdateCheckResult checkForUpdate(const std::string&) override { return std::unexpected("updates are not supplied"); }
+    std::optional<std::string> fetchExpectedSha256(const UpdateInfo&) override { return std::nullopt; }
     std::expected<std::string, std::string> download(const UpdateInfo&, const ProgressCallback&) override
     {
         return std::unexpected("updates are not supplied");

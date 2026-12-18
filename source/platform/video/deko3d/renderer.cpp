@@ -218,6 +218,11 @@ bool Deko3dRenderer::setupTextures(const VideoFrame& frame)
 
     m_luma_texture_id = m_gpu.allocateImageSlot();
     m_chroma_texture_id = m_gpu.allocateImageSlot();
+    if (!m_luma_texture_id || !m_chroma_texture_id)
+    {
+        releaseTextures();
+        return false;
+    }
 
     initializePlaneLayout(m_luma_layout, DkImageFormat_R8_Unorm,
         m_frame_width, m_frame_height, m_frame_format.lumaPitch);
@@ -235,7 +240,7 @@ bool Deko3dRenderer::setupTextures(const VideoFrame& frame)
 
     m_textures_initialized = true;
     log::info("Deko3dRenderer::setupTextures: luma_id={}, chroma_id={}, fsr={}",
-        m_luma_texture_id, m_chroma_texture_id, m_fsr_enabled);
+        *m_luma_texture_id, *m_chroma_texture_id, m_fsr_enabled);
     return true;
 }
 
@@ -250,12 +255,12 @@ void Deko3dRenderer::releaseTextures()
     m_fsr_pending = false;
 
     if (m_luma_texture_id) {
-        m_gpu.freeImageSlot(m_luma_texture_id);
-        m_luma_texture_id = 0;
+        m_gpu.freeImageSlot(*m_luma_texture_id);
+        m_luma_texture_id.reset();
     }
     if (m_chroma_texture_id) {
-        m_gpu.freeImageSlot(m_chroma_texture_id);
-        m_chroma_texture_id = 0;
+        m_gpu.freeImageSlot(*m_chroma_texture_id);
+        m_chroma_texture_id.reset();
     }
 
     m_video_cmdlist = 0;
@@ -278,8 +283,8 @@ void Deko3dRenderer::recordStaticVideoCommands()
     m_cmdbuf.bindColorWriteState(dk::ColorWriteState{});
 
     m_cmdbuf.bindShaders(DkStageFlag_GraphicsMask, { m_vertex_shader->get(), m_fragment_shader->get() });
-    m_cmdbuf.bindTextures(DkStage_Fragment, 0, dkMakeTextureHandle(m_luma_texture_id, 0));
-    m_cmdbuf.bindTextures(DkStage_Fragment, 1, dkMakeTextureHandle(m_chroma_texture_id, 0));
+    m_cmdbuf.bindTextures(DkStage_Fragment, 0, dkMakeTextureHandle(*m_luma_texture_id, 0));
+    m_cmdbuf.bindTextures(DkStage_Fragment, 1, dkMakeTextureHandle(*m_chroma_texture_id, 0));
     bindDitherUniform(m_cmdbuf);
     bindColourUniform(m_cmdbuf);
 
@@ -485,6 +490,16 @@ void Deko3dRenderer::initFsr()
             m_rt_easu_layout.getAlignment());
     if (!easuTarget || !uniforms || !staticCmdmem || !rcasCmdmem || (separateRcasTarget && !rcasTarget))
         return;
+    std::optional<int> easuSlot = m_gpu.allocateImageSlot();
+    std::optional<int> rcasSlot = separateRcasTarget ? m_gpu.allocateImageSlot() : std::nullopt;
+    if (!easuSlot || (separateRcasTarget && !rcasSlot))
+    {
+        if (easuSlot)
+            m_gpu.freeImageSlot(*easuSlot);
+        if (rcasSlot)
+            m_gpu.freeImageSlot(*rcasSlot);
+        return;
+    }
     m_rt_easu_handle = std::move(*easuTarget);
     m_fsr_uniform_buffer = std::move(*uniforms);
     m_fsr_static_cmdmem = std::move(*staticCmdmem);
@@ -492,14 +507,14 @@ void Deko3dRenderer::initFsr()
 
     m_rt_easu_image.initialize(m_rt_easu_layout, m_rt_easu_handle.memblock(), m_rt_easu_handle.offset());
     m_rt_easu_desc.initialize(m_rt_easu_image, true);
-    m_rt_easu_texture_id = m_gpu.allocateImageSlot();
+    m_rt_easu_texture_id = easuSlot;
 
     if (separateRcasTarget)
     {
         m_rt_rcas_handle = std::move(*rcasTarget);
         m_rt_rcas_image.initialize(m_rt_easu_layout, m_rt_rcas_handle.memblock(), m_rt_rcas_handle.offset());
         m_rt_rcas_desc.initialize(m_rt_rcas_image, true);
-        m_rt_rcas_texture_id = m_gpu.allocateImageSlot();
+        m_rt_rcas_texture_id = rcasSlot;
     }
 
     computeFsrConstants();
@@ -514,12 +529,12 @@ void Deko3dRenderer::initFsr()
         m_update_cmdmem.memblock(),
         m_update_cmdmem.offset(),
         UpdateCmdSliceSize);
-    if (!m_gpu.writeImageSlot(m_update_cmdbuf, m_rt_easu_texture_id, m_rt_easu_desc))
-        log::error("Deko3dRenderer::initFsr: failed to bind EASU descriptor (id={})", m_rt_easu_texture_id);
+    if (!m_gpu.writeImageSlot(m_update_cmdbuf, *m_rt_easu_texture_id, m_rt_easu_desc))
+        log::error("Deko3dRenderer::initFsr: failed to bind EASU descriptor (id={})", *m_rt_easu_texture_id);
     if (m_rt_rcas_texture_id)
     {
-        if (!m_gpu.writeImageSlot(m_update_cmdbuf, m_rt_rcas_texture_id, m_rt_rcas_desc))
-            log::error("Deko3dRenderer::initFsr: failed to bind RCAS descriptor (id={})", m_rt_rcas_texture_id);
+        if (!m_gpu.writeImageSlot(m_update_cmdbuf, *m_rt_rcas_texture_id, m_rt_rcas_desc))
+            log::error("Deko3dRenderer::initFsr: failed to bind RCAS descriptor (id={})", *m_rt_rcas_texture_id);
     }
     m_gpu.invalidateImageSlots(m_update_cmdbuf);
     m_queue.submitCommands(m_update_cmdbuf.finishList());
@@ -605,8 +620,8 @@ void Deko3dRenderer::recordFsrCommands()
     if (m_easu_enabled)
     {
         m_fsr_static_cmdbuf.bindShaders(DkStageFlag_GraphicsMask, { m_vertex_shader->get(), m_fsr_easu_shader->get() });
-        m_fsr_static_cmdbuf.bindTextures(DkStage_Fragment, 0, dkMakeTextureHandle(m_luma_texture_id, 0));
-        m_fsr_static_cmdbuf.bindTextures(DkStage_Fragment, 1, dkMakeTextureHandle(m_chroma_texture_id, 0));
+        m_fsr_static_cmdbuf.bindTextures(DkStage_Fragment, 0, dkMakeTextureHandle(*m_luma_texture_id, 0));
+        m_fsr_static_cmdbuf.bindTextures(DkStage_Fragment, 1, dkMakeTextureHandle(*m_chroma_texture_id, 0));
         m_fsr_static_cmdbuf.bindUniformBuffer(DkStage_Fragment, 0,
             m_fsr_uniform_buffer.gpuAddress(), 64);
         bindDitherUniform(m_fsr_static_cmdbuf);
@@ -615,8 +630,8 @@ void Deko3dRenderer::recordFsrCommands()
     else
     {
         m_fsr_static_cmdbuf.bindShaders(DkStageFlag_GraphicsMask, { m_vertex_shader->get(), m_fragment_shader->get() });
-        m_fsr_static_cmdbuf.bindTextures(DkStage_Fragment, 0, dkMakeTextureHandle(m_luma_texture_id, 0));
-        m_fsr_static_cmdbuf.bindTextures(DkStage_Fragment, 1, dkMakeTextureHandle(m_chroma_texture_id, 0));
+        m_fsr_static_cmdbuf.bindTextures(DkStage_Fragment, 0, dkMakeTextureHandle(*m_luma_texture_id, 0));
+        m_fsr_static_cmdbuf.bindTextures(DkStage_Fragment, 1, dkMakeTextureHandle(*m_chroma_texture_id, 0));
         bindDitherUniform(m_fsr_static_cmdbuf);
         bindColourUniform(m_fsr_static_cmdbuf);
     }
@@ -644,12 +659,12 @@ void Deko3dRenderer::cleanupFsr()
     m_fsr_uniform_buffer = {};
 
     if (m_rt_easu_texture_id) {
-        m_gpu.freeImageSlot(m_rt_easu_texture_id);
-        m_rt_easu_texture_id = 0;
+        m_gpu.freeImageSlot(*m_rt_easu_texture_id);
+        m_rt_easu_texture_id.reset();
     }
     if (m_rt_rcas_texture_id) {
-        m_gpu.freeImageSlot(m_rt_rcas_texture_id);
-        m_rt_rcas_texture_id = 0;
+        m_gpu.freeImageSlot(*m_rt_rcas_texture_id);
+        m_rt_rcas_texture_id.reset();
     }
 
     m_rt_easu_handle = {};
@@ -815,14 +830,14 @@ void Deko3dRenderer::renderVideo(FrameRecorder& frame)
         if (m_rcas_enabled)
         {
             m_fsr_rcas_cmdbuf.bindShaders(DkStageFlag_GraphicsMask, { m_vertex_shader->get(), m_fsr_rcas_shader->get() });
-            m_fsr_rcas_cmdbuf.bindTextures(DkStage_Fragment, 0, dkMakeTextureHandle(m_rt_easu_texture_id, 0));
+            m_fsr_rcas_cmdbuf.bindTextures(DkStage_Fragment, 0, dkMakeTextureHandle(*m_rt_easu_texture_id, 0));
             m_fsr_rcas_cmdbuf.bindUniformBuffer(DkStage_Fragment, 0,
                 m_fsr_uniform_buffer.gpuAddress() + 256, 16);
         }
         else
         {
             m_fsr_rcas_cmdbuf.bindShaders(DkStageFlag_GraphicsMask, { m_vertex_shader->get(), m_fsr_pass_shader->get() });
-            m_fsr_rcas_cmdbuf.bindTextures(DkStage_Fragment, 0, dkMakeTextureHandle(m_rt_easu_texture_id, 0));
+            m_fsr_rcas_cmdbuf.bindTextures(DkStage_Fragment, 0, dkMakeTextureHandle(*m_rt_easu_texture_id, 0));
         }
         m_fsr_rcas_cmdbuf.bindVtxBuffer(0, m_vertex_buffer.gpuAddress(), m_vertex_buffer.size());
         m_fsr_rcas_cmdbuf.bindVtxAttribState(VertexAttribState);
@@ -841,7 +856,7 @@ void Deko3dRenderer::renderVideo(FrameRecorder& frame)
             m_fsr_rcas_cmdbuf.setViewports(0, {{ 0.0f, 0.0f, (float)m_display_width, (float)m_display_height, 0.0f, 1.0f }});
             m_fsr_rcas_cmdbuf.setScissors(0, {{ 0, 0, (uint32_t)m_display_width, (uint32_t)m_display_height }});
             m_fsr_rcas_cmdbuf.bindShaders(DkStageFlag_GraphicsMask, { m_vertex_shader->get(), m_fsr_pass_shader->get() });
-            m_fsr_rcas_cmdbuf.bindTextures(DkStage_Fragment, 0, dkMakeTextureHandle(m_rt_rcas_texture_id, 0));
+            m_fsr_rcas_cmdbuf.bindTextures(DkStage_Fragment, 0, dkMakeTextureHandle(*m_rt_rcas_texture_id, 0));
             m_fsr_rcas_cmdbuf.draw(DkPrimitive_Quads, QuadVertexData.size(), 1, 0, 0);
         }
         else
@@ -861,6 +876,15 @@ void Deko3dRenderer::renderVideo(FrameRecorder& frame)
     recordPresentedFrame();
 }
 
+void Deko3dRenderer::dropOtherGenerations(std::uint64_t generation)
+{
+    if (std::ranges::none_of(m_frame_mappings, [generation](const FrameMapping& m) { return m.generation != generation; }))
+        return;
+    m_gpu.waitIdle();
+    std::erase_if(m_frame_mappings, [generation](const FrameMapping& m) { return m.generation != generation; });
+    m_current_mapping_index = -1;
+}
+
 void Deko3dRenderer::updateFrameBindings(const VideoFrame& frame, FrameRecorder& recorder)
 {
     const auto match = std::ranges::find_if(m_frame_mappings, [&](const FrameMapping& m) {
@@ -872,8 +896,10 @@ void Deko3dRenderer::updateFrameBindings(const VideoFrame& frame, FrameRecorder&
 
     if (mappingIndex < 0)
     {
+        dropOtherGenerations(frame.generation);
         FrameMapping mapping;
         mapping.cacheKey = frame.cacheKey;
+        mapping.generation = frame.generation;
         mapping.storage = frame.storage;
         mapping.size = frame.storageSize;
         mapping.chromaOffset = frame.chromaOffset;
@@ -904,8 +930,8 @@ void Deko3dRenderer::updateFrameBindings(const VideoFrame& frame, FrameRecorder&
     m_update_cmdmem_slice = (m_update_cmdmem_slice + 1) % m_gpu.framesInFlight();
 
     auto& active = m_frame_mappings[mappingIndex];
-    const bool updatedLuma = m_gpu.writeImageSlot(m_update_cmdbuf, m_luma_texture_id, active.lumaDesc);
-    const bool updatedChroma = m_gpu.writeImageSlot(m_update_cmdbuf, m_chroma_texture_id, active.chromaDesc);
+    const bool updatedLuma = m_gpu.writeImageSlot(m_update_cmdbuf, *m_luma_texture_id, active.lumaDesc);
+    const bool updatedChroma = m_gpu.writeImageSlot(m_update_cmdbuf, *m_chroma_texture_id, active.chromaDesc);
 
     if (!updatedLuma || !updatedChroma)
     {
@@ -952,12 +978,12 @@ void Deko3dRenderer::cleanup()
     m_colour_uniform = {};
 
     if (m_luma_texture_id) {
-        m_gpu.freeImageSlot(m_luma_texture_id);
-        m_luma_texture_id = 0;
+        m_gpu.freeImageSlot(*m_luma_texture_id);
+        m_luma_texture_id.reset();
     }
     if (m_chroma_texture_id) {
-        m_gpu.freeImageSlot(m_chroma_texture_id);
-        m_chroma_texture_id = 0;
+        m_gpu.freeImageSlot(*m_chroma_texture_id);
+        m_chroma_texture_id.reset();
     }
 
     m_video_cmdlist = 0;
