@@ -1,4 +1,5 @@
 #include "play/connection.hpp"
+#include "play/net_coop_relay.hpp"
 #include "log/log.hpp"
 
 #include <algorithm>
@@ -141,10 +142,97 @@ void Connection::sendInput(play::Session& running)
     }
     else
     {
+        if (NetCoopRelay::instance().role() == CoopRole::Host)
+        {
+            inputs[0].state().touches[0] = libchiaking::controllers::ControllerTouch{};
+            inputs[0].state().touches[1] = libchiaking::controllers::ControllerTouch{};
+        }
         media.UpdateControllerState(inputs[0]);
         uint8_t count = 1;
         media.UpdateSecondaryPads(inputs, count);
         couchPadCount = count;
+    }
+
+    auto& relay = NetCoopRelay::instance();
+    if (relay.role() == CoopRole::Guest)
+    {
+        relay.sendGuestInput(inputs[0].state());
+        return;
+    }
+    std::array<libchiaking::controllers::ControllerState, 4> seat_states{
+        inputs[0].state(), inputs[1].state(), inputs[2].state(), inputs[3].state()
+    };
+    std::array<bool, 4> has_remote_seat{false, false, false, false};
+    relay.routeHostInputs(seat_states, has_remote_seat);
+    for (uint8_t s = 0; s < 4; ++s)
+    {
+        if (s > 0 && !has_remote_seat[s] && s >= couchPadCount)
+            inputs[s].set_idle();
+        else
+            inputs[s].state() = seat_states[s];
+    }
+
+    static std::array<bool, 4> remote_seat_requested{false, false, false, false};
+    static std::array<int64_t, 4> assigned_profile_ids{0, 0, 0, 0};
+    const int64_t active_id = this->accounts.activeProfileId();
+
+    for (uint8_t slot = 1; slot < seatCount && slot < 4; ++slot)
+    {
+        const auto seat = libchiaking::controllers::SeatNumber::create(slot);
+        if (!seat) continue;
+        const auto seat_state = running.seats().seat(*seat).state();
+        if (seat_state == play::SeatState::empty)
+        {
+            remote_seat_requested[slot] = false;
+            assigned_profile_ids[slot] = 0;
+        }
+        if (has_remote_seat[slot])
+        {
+            if (couchPadCount < slot + 1)
+                couchPadCount = slot + 1;
+            if (!remote_seat_requested[slot] && seat_state == play::SeatState::empty)
+            {
+                remote_seat_requested[slot] = true;
+                std::optional<libchiaking::AccountId> seat_account;
+                if (ps5)
+                {
+                    for (const auto& prof : this->accounts.profiles())
+                    {
+                        if (!prof.account || prof.id == active_id) continue;
+                        bool in_use = false;
+                        for (uint8_t other = 1; other < 4; ++other)
+                        {
+                            if (other != slot && assigned_profile_ids[other] == prof.id)
+                            {
+                                in_use = true;
+                                break;
+                            }
+                        }
+                        if (in_use) continue;
+                        seat_account = prof.account;
+                        if (seat_account)
+                        {
+                            assigned_profile_ids[slot] = prof.id;
+                            break;
+                        }
+                    }
+                }
+                if (!ps5 || seat_account)
+                {
+                    const auto kind = ps5 ? libchiaking::controllers::ControllerKind::console_default
+                                          : libchiaking::controllers::ControllerKind::dualshock4;
+                    static_cast<void>(running.seats().add_player(*seat, kind, seat_account));
+                }
+            }
+        }
+        else if (remote_seat_requested[slot])
+        {
+            remote_seat_requested[slot] = false;
+            assigned_profile_ids[slot] = 0;
+            inputs[slot].set_idle();
+            if (seat_state != play::SeatState::empty)
+                static_cast<void>(running.seats().remove_player(*seat));
+        }
     }
 
     static_cast<void>(running.controllers().send(libchiaking::controllers::SeatNumber::first(), inputs[0].state()));

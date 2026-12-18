@@ -29,6 +29,7 @@ ServiceGraph::ServiceGraph(UiSeams seams)
     , accountSettings(store, [](bool legacy) { httpSetSonyBlocked(legacy); })
     , consoleSettings(store)
     , appSettings_(store)
+    , netCoopSettings(store)
     , streamState(stream, developer_)
 {
     store.finishLoading();

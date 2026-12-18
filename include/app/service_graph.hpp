@@ -27,6 +27,7 @@
 #include "play/chiaki_core.hpp"
 #include "play/controller_settings.hpp"
 #include "play/lazy_session.hpp"
+#include "play/net_coop_settings.hpp"
 #include "play/stream_preferences.hpp"
 #include "play/stream_settings.hpp"
 #include "play/stream_state.hpp"
@@ -102,6 +103,7 @@ private:
     accounts::AccountSettings accountSettings;
     consoles::ConsoleSettings consoleSettings;
     AppSettings appSettings_;
+    play::NetCoopSettings netCoopSettings;
     std::optional<play::ChiakiCore> core;
     std::optional<consoles::HostCatalog> hosts;
     consoles::DiscoveryGate discoveryGate;

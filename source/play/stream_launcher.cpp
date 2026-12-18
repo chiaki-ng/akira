@@ -7,6 +7,7 @@
 #include "play/chiaki_core.hpp"
 #include "play/input_manager.hpp"
 #include "play/rumble_profile.hpp"
+#include "play/net_coop_relay.hpp"
 #include "play/session.hpp"
 #include "play/stream_preferences.hpp"
 
@@ -54,6 +55,13 @@ auto StreamLauncher::open(consoles::Host& host, std::weak_ptr<ConnectionListener
     if (!chosen)
         return std::unexpected(Failure::NoPreferences);
     chosen->handover = handover;
+    if (NetCoopRelay::instance().role() == CoopRole::Host) {
+        const auto base_pic = chosen->picture.on_console(console->generation());
+        const uint32_t coop_h = NetCoopRelay::instance().coopResolution720p() ? 720 : 1080;
+        if (auto coop_pic = libchiaking::play::PictureRequest::create(coop_h, base_pic.fps(), base_pic.bitrate_kbps(), base_pic.codec())) {
+            chosen->picture = *coop_pic;
+        }
+    }
     picture = pictureOf(chosen->picture.on_console(console->generation()));
     starter = Connection::consoleStarter(console, player, *chosen,
         host.isRemote() ? libchiaking::consoles::Route::internet : libchiaking::consoles::Route::home);

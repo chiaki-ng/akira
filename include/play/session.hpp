@@ -164,6 +164,7 @@ public:
     void detach();
     void startStreamTimer();
     void resetStreamStats();
+    bool startGuestRelay(const std::string& host_ip, bool hevc = false, int width = 1280, int height = 720);
 };
 
 }

@@ -1,4 +1,7 @@
 #include "consoles/ui/console_grid.hpp"
+#include "play/net_coop_relay.hpp"
+#include <switch.h>
+#include <cstdio>
 
 #include <arisa/components/button.hpp>
 #include <arisa/components/button_role.hpp>
@@ -31,6 +34,25 @@
 #include "consoles/ui/pin_pad.hpp"
 #include "consoles/ui/recent_rail.hpp"
 #include "consoles/ui/registration_progress.hpp"
+
+namespace {
+void promptAndJoinCoop()
+{
+    const std::string saved_ip = akira::play::NetCoopRelay::instance().lastHostIp();
+    SwkbdConfig kbd;
+    if (R_FAILED(swkbdCreate(&kbd, 0)))
+        return;
+    swkbdConfigMakePresetDefault(&kbd);
+    swkbdConfigSetHeaderText(&kbd, "Enter Host Switch IP Address");
+    swkbdConfigSetInitialText(&kbd, !saved_ip.empty() ? saved_ip.c_str() : "192.168.1.");
+    char ip_buf[64] = {0};
+    if (R_SUCCEEDED(swkbdShow(&kbd, ip_buf, sizeof(ip_buf))) && ip_buf[0] != '\0')
+    {
+        akira::play::NetCoopRelay::instance().startGuest(ip_buf);
+    }
+    swkbdClose(&kbd);
+}
+} // namespace
 
 namespace akira::consoles::ui {
 
@@ -79,6 +101,7 @@ auto ConsoleGrid::body(composition::Context& context) const -> composition::Elem
     if (view.hasProfile)
         screen = std::move(screen).on_command(provider::Button::plus, strings->text("akira/hosts/add_console"),
             [commands = commands] { commands->openAdd(); });
+
     return prompted(std::move(screen), view);
 }
 
@@ -103,11 +126,18 @@ auto ConsoleGrid::content(const ConsoleShelf::View& view, float width, const Rec
             addButton())
             .frame({ .max_width = composition::infinity, .min_height = emptyHeight })
             .id(composition::ElementKey{ "consoles.empty" });
+    composition::Element joinBar = components::Button("Join Net Co-Op (Host IP)",
+        components::Image::SystemName{ "group" }, [] { promptAndJoinCoop(); })
+        .button_style(components::ButtonStyle::glass(theme::Glass::clear()))
+        .id(composition::ElementKey{ "consoles.netcoop.join.bar" });
     if (!recent)
-        return grid(view.cards, width, played);
+        return components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
+                                      .spacing = theme::Space{ spacing } },
+            grid(view.cards, width, played), std::move(joinBar));
     return components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
                                   .spacing = theme::Space{ recentGap } },
-        grid(view.cards, width, played), RecentRail(*recent, *commands, *strings, continues(view.cards, width, played)))
+        grid(view.cards, width, played), std::move(joinBar),
+        RecentRail(*recent, *commands, *strings, continues(view.cards, width, played)))
         .frame({ .max_width = composition::infinity, .alignment = composition::Alignment::leading });
 }
 
@@ -154,11 +184,17 @@ auto ConsoleGrid::grid(const std::vector<ConsoleShelf::Card>& cards, float width
 
 auto ConsoleGrid::addButton() const -> composition::Element
 {
-    return components::Button(strings->text("akira/hosts/add_console"), components::Image::SystemName{ "add" },
-        [commands = commands] { commands->openAdd(); })
-        .button_style(components::ButtonStyle::glass(theme::Glass::clear()))
-        .control_size(components::ControlSize::large)
-        .id(composition::ElementKey{ "consoles.add" });
+    return components::HStack(components::HStackOptions{ .spacing = theme::space::md },
+        components::Button(strings->text("akira/hosts/add_console"), components::Image::SystemName{ "add" },
+            [commands = commands] { commands->openAdd(); })
+            .button_style(components::ButtonStyle::glass(theme::Glass::clear()))
+            .control_size(components::ControlSize::large)
+            .id(composition::ElementKey{ "consoles.add" }),
+        components::Button("Join Net Co-Op (Host IP)", components::Image::SystemName{ "group" },
+            [] { promptAndJoinCoop(); })
+            .button_style(components::ButtonStyle::glass_prominent())
+            .control_size(components::ControlSize::large)
+            .id(composition::ElementKey{ "consoles.netcoop.join" }));
 }
 
 auto ConsoleGrid::asked(ConsoleShelf::Ask kind) const -> composition::Binding<bool>

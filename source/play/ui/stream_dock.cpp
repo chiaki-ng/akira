@@ -42,6 +42,7 @@
 
 #include "play/ui/button_board_view.hpp"
 #include "play/ui/players_panel.hpp"
+#include "play/net_coop_relay.hpp"
 #include "util/text_format.hpp"
 
 namespace akira::play::ui {
@@ -232,6 +233,91 @@ auto StreamDock::powerPanel() const -> composition::Element
     rows.push_back(components::Text(strings->text("akira/stream_menu/panel_session"))
                        .font(theme::Font::title2)
                        .font_weight(theme::Font::Weight::semibold));
+
+    auto& relay = NetCoopRelay::instance();
+    const bool is_guest = relay.role() == CoopRole::Guest;
+    const bool hosting = relay.role() == CoopRole::Host;
+    const bool separate = relay.inputMode() == CoopInputMode::SeparateP2Slot;
+    const size_t guests = relay.connectedGuestCount();
+    Couch* heldCouch = couch;
+    if (is_guest)
+    {
+        const uint8_t pnum = relay.assignedPlayerNumber();
+        const std::string roleLabel = pnum >= 2
+            ? "Net Co-Op Guest (Assigned Player " + std::to_string(pnum) + ")"
+            : "Net Co-Op Guest (Shared Player 1)";
+        rows.push_back(components::Text(roleLabel)
+                           .font(theme::Font::subheadline)
+                           .foreground_style(theme::ColourRole::secondary_label));
+    }
+    const std::string local_ip = NetCoopRelay::localIpAddress();
+    const std::string endpoint = local_ip.empty()
+        ? "Port " + std::to_string(RELAY_DEFAULT_PORT)
+        : local_ip + ":" + std::to_string(RELAY_DEFAULT_PORT);
+    if (!is_guest)
+    rows.push_back(components::Button(
+        hosting ? (guests > 0 ? "Stop Net Co-Op (" + std::to_string(guests) + "/3 Connected - " + endpoint + ")"
+                              : "Stop Net Co-Op (Waiting on " + endpoint + "...)")
+                : "Host Net Co-Op (" + endpoint + ")",
+        components::Image::SystemName{ "group" },
+        [heldCouch, commands = commands] {
+            auto& r = NetCoopRelay::instance();
+            if (r.role() == CoopRole::Host) {
+                r.stop();
+            } else {
+                r.startHost();
+                const uint16_t wanted_h = r.coopResolution720p() ? 720 : 1080;
+                if (r.hostHeight() != wanted_h && commands) {
+                    commands->restartCoopResolution();
+                    return;
+                }
+            }
+            if (heldCouch)
+                heldCouch->refresh();
+        })
+        .font(theme::Font::headline)
+        .button_style(components::ButtonStyle::glass(theme::Glass::clear()))
+        .control_size(components::ControlSize::large)
+        .button_sizing(components::ButtonSizing::flexible)
+        .id(composition::ElementKey{ "stream-dock.netcoop.toggle" }));
+
+    if (hosting)
+    {
+        rows.push_back(components::Button(
+            separate ? "Co-Op Mode: Separate (" + relay.activeSlotSummary() + ")" : "Co-Op Mode: Shared Controller",
+            components::Image::SystemName{ "sports_esports" },
+            [heldCouch] {
+                auto& r = NetCoopRelay::instance();
+                const auto next = r.inputMode() == CoopInputMode::SharedController
+                    ? CoopInputMode::SeparateP2Slot : CoopInputMode::SharedController;
+                r.setInputMode(next);
+                if (next == CoopInputMode::SeparateP2Slot && heldCouch)
+                    heldCouch->invite();
+                if (heldCouch)
+                    heldCouch->refresh();
+            })
+            .font(theme::Font::headline)
+            .button_style(components::ButtonStyle::glass(theme::Glass::clear()))
+            .control_size(components::ControlSize::large)
+            .button_sizing(components::ButtonSizing::flexible)
+            .id(composition::ElementKey{ "stream-dock.netcoop.mode" }));
+
+        const bool is720p = relay.coopResolution720p();
+        rows.push_back(components::Button(
+            is720p ? "Co-Op Resolution: 720p" : "Co-Op Resolution: 1080p",
+            components::Image::SystemName{ "tune" },
+            [commands = commands] {
+                auto& r = NetCoopRelay::instance();
+                r.setCoopResolution720p(!r.coopResolution720p());
+                if (commands)
+                    commands->restartCoopResolution();
+            })
+            .font(theme::Font::headline)
+            .button_style(components::ButtonStyle::glass(theme::Glass::clear()))
+            .control_size(components::ControlSize::large)
+            .button_sizing(components::ButtonSizing::flexible)
+            .id(composition::ElementKey{ "stream-dock.netcoop.resolution" }));
+    }
     if (session.homeOffered)
         rows.push_back(components::Button(strings->text("akira/stream_menu/go_home"), components::Image::SystemName{ "home" },
             [commands = commands] {

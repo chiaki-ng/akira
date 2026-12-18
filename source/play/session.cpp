@@ -1,4 +1,5 @@
 #include "play/session.hpp"
+#include "play/net_coop_relay.hpp"
 #include "play/stream_state.hpp"
 #include "log/log.hpp"
 
@@ -53,6 +54,14 @@ void Session::describeStream(const libchiaking::media::StreamDescription& descri
 
 bool Session::configureAudio(const libchiaking::media::AudioFormat& format, bool raw_pcm)
 {
+    if (NetCoopRelay::instance().role() != CoopRole::Guest)
+    {
+        NetCoopRelay::instance().setHostAudioFormat(format);
+        NetCoopRelay::coopLog("HOST AudioFormat: ch=" + std::to_string(format.channels) +
+            " bits=" + std::to_string(format.bits) + " rate=" + std::to_string(format.rate) +
+            " frame=" + std::to_string(format.frame_size) + " streams=" + std::to_string(format.streams) +
+            " coupled=" + std::to_string(format.coupled_streams));
+    }
     const std::lock_guard lock(m_audio_decode_mutex);
     auto created = libchiaking::media::AudioDecoder::create(format, raw_pcm);
     if (!created)
@@ -84,6 +93,16 @@ libchiaking::media::VideoResult Session::submitVideo(const libchiaking::media::V
         log::warning("Stream sent {} video to a {} decoder",
             unit.hevc() ? "HEVC" : "H.264", decoder->isHEVC() ? "HEVC" : "H.264");
 
+    auto& relay = NetCoopRelay::instance();
+    relay.cacheHeader(unit.profile_header(), unit.frame().bytes());
+    if (relay.role() == CoopRole::Host)
+    {
+        relay.setHostKeyframeCallback([this]() {
+            if (const auto play = attached())
+                static_cast<void>(play->request_keyframe());
+        });
+        relay.broadcastVideo(unit.profile_header(), unit.frame().bytes());
+    }
     if (!m_video_worker || !m_video_worker->submit(unit.profile_header(), unit.frame().bytes()))
         m_needs_recover.store(true, std::memory_order_relaxed);
 
@@ -140,6 +159,7 @@ libchiaking::media::AudioResult Session::submitAudio(const libchiaking::media::A
         return {AudioVerdict::failed, 0};
     }
 
+    NetCoopRelay::instance().broadcastAudio(unit.bytes);
     m_audio_worker->submit(unit.bytes);
 
     if (m_haptic_manager && m_haptic_manager->isLocked())
@@ -226,6 +246,7 @@ void Session::checkForStall(akira::platform::VideoDecoder& decoder)
 bool Session::freeVideo()
 {
     this->quit = true;
+    NetCoopRelay::instance().setGuestCallbacks(nullptr, nullptr);
     app::BootTrace::stage("stream teardown");
 
     m_video_worker.reset();
@@ -298,6 +319,10 @@ void Session::updateActualResolution(int width, int height)
 
 bool Session::initAVCodec(bool hevc, bool ps5, int video_width, int video_height)
 {
+    if (NetCoopRelay::instance().role() != CoopRole::Guest) {
+        NetCoopRelay::instance().setHostHevc(hevc);
+        NetCoopRelay::instance().setHostResolution(static_cast<uint16_t>(video_width), static_cast<uint16_t>(video_height));
+    }
     std::lock_guard lock(m_media_mutex);
     return m_video->ensureDecoderFor(hevc).initCodec(hevc, ps5, video_width, video_height);
 }
@@ -365,6 +390,7 @@ void Session::frameArriving(const akira::platform::FrameInfo& frame)
         m_window.suspendRendering();
         updateActualResolution(static_cast<int>(frame.width), static_cast<int>(frame.height));
         log::info("First video frame received!");
+        NetCoopRelay::coopLog("DECODER: First video frame arrived!");
         m_platform.stats().streamStarted(*this);
     }
 
@@ -605,3 +631,62 @@ void Session::resetStreamStats()
 }
 
 }
+
+namespace akira::play {
+
+bool Session::startGuestRelay(const std::string& host_ip, bool hevc, int width, int height)
+{
+    quit.store(false, std::memory_order_release);
+    setRequestedProfile(width, height, 60, 15000, hevc);
+
+    NetCoopRelay::coopLog("GUEST startGuestRelay " + std::to_string(width) + "x" + std::to_string(height) + " hevc=" + (hevc ? "1" : "0"));
+    if (m_input_manager) m_input_manager->setTargetPS5(true);
+    if (!initController()) { NetCoopRelay::coopLog("GUEST InitController FAILED"); return false; }
+    if (m_input_manager) m_input_manager->setTargetPS5(true);
+    if (!initAVCodec(hevc, true, width, height)) { NetCoopRelay::coopLog("GUEST InitAVCodec FAILED"); return false; }
+    if (!initVideo(width, height)) { NetCoopRelay::coopLog("GUEST InitVideo FAILED"); return false; }
+    NetCoopRelay::coopLog("GUEST InitAVCodec + InitVideo OK");
+
+    libchiaking::media::AudioFormat audio_fmt{};
+    if (!NetCoopRelay::instance().getHostAudioFormat(audio_fmt))
+    {
+        audio_fmt.channels = 2;
+        audio_fmt.bits = 16;
+        audio_fmt.rate = 48000;
+        audio_fmt.frame_size = 480;
+        audio_fmt.streams = 1;
+        audio_fmt.coupled_streams = 1;
+        audio_fmt.mapping[0] = 0;
+        audio_fmt.mapping[1] = 1;
+        audio_fmt.positions[0] = libchiaking::media::AudioChannelPosition::front_left;
+        audio_fmt.positions[1] = libchiaking::media::AudioChannelPosition::front_right;
+    }
+    bool aud_ok = configureAudio(audio_fmt, false);
+    NetCoopRelay::coopLog(std::string("GUEST configureAudio ok=") + (aud_ok ? "1" : "0") + " open=" + (m_audio_open.load() ? "1" : "0"));
+
+    auto& relay = NetCoopRelay::instance();
+    relay.setGuestCallbacks(
+        [this](std::span<const std::byte> frame) {
+            if (quit.load(std::memory_order_acquire) || !m_video_worker)
+                return;
+            static uint32_t sub_cnt = 0;
+            if (++sub_cnt <= 5 || sub_cnt % 120 == 0)
+                NetCoopRelay::coopLog("GUEST video submit #" + std::to_string(sub_cnt) + " bytes=" + std::to_string(frame.size()));
+            m_video_worker->submit({}, frame);
+        },
+        [this](std::span<const std::byte> packet) {
+            if (quit.load(std::memory_order_acquire) || !m_audio_worker)
+                return;
+            static uint32_t aud_cnt = 0;
+            if (++aud_cnt <= 3 || aud_cnt % 300 == 0)
+                NetCoopRelay::coopLog("GUEST audio submit #" + std::to_string(aud_cnt) + " bytes=" + std::to_string(packet.size()));
+            m_audio_worker->submit(packet);
+        });
+
+    setConnectionContext("Net Co-Op Guest (" + host_ip + ")");
+    startStreamTimer();
+    relay.requestKeyframe();
+    return true;
+}
+
+} // namespace akira::play

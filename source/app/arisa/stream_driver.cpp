@@ -1,6 +1,13 @@
 #include "app/arisa/stream_driver.hpp"
 
+#include <arisa/components/glass_panel.hpp>
+#include <arisa/components/panel_radius.hpp>
+#include <arisa/components/text.hpp>
+#include <arisa/components/vstack.hpp>
 #include <arisa/composition/overlay_layer.hpp>
+#include <arisa/theme/colour_value.hpp>
+#include <arisa/theme/space.hpp>
+#include <arisa/theme/typography.hpp>
 #include <arisa/motion/transition.hpp>
 #include <arisa/provider/input/buttons.hpp>
 #include <arisa/runtime/overlay_behaviour.hpp>
@@ -31,6 +38,7 @@
 #include "play/input_manager.hpp"
 #include "play/lazy_session.hpp"
 #include "play/session.hpp"
+#include "play/net_coop_relay.hpp"
 #include "play/session_ending.hpp"
 #include "play/stream_launcher.hpp"
 #include "play/stream_recovery.hpp"
@@ -77,6 +85,9 @@ StreamDriver::~StreamDriver()
     focusWatch.reset();
     fileLogQuestion.reset();
     loginPin.reset();
+    coopWaitOverlay.reset();
+    guestTouchIds.clear();
+    guestInput.set_idle();
     connectLogFollow.reset();
     confirmLeave.reset();
     hud.hide();
@@ -415,8 +426,123 @@ void StreamDriver::open(consoles::Host& target, libchiaking::play::ConsoleHandov
 
 void StreamDriver::tick()
 {
+    const int wait_left = play::NetCoopRelay::instance().restartCountdownRemaining();
+    if (wait_left > 0)
+    {
+        if (coopWaitShownSecs != wait_left)
+        {
+            coopWaitShownSecs = wait_left;
+            coopWaitOverlay = modal(::arisa::components::VStack(
+                ::arisa::components::VStackOptions{
+                    .alignment = ::arisa::components::HorizontalAlignment::center,
+                    .spacing = ::arisa::theme::Space{ 8.0F } },
+                ::arisa::components::Text("Wait to restart stream")
+                    .font(::arisa::theme::Font::headline)
+                    .font_weight(::arisa::theme::Font::Weight::semibold),
+                ::arisa::components::Text(std::to_string(wait_left))
+                    .font(::arisa::theme::Font::system(28.0F, ::arisa::theme::Font::Weight::bold).monospaced_digit())
+                    .foreground_style(::arisa::theme::ColourRole::accent))
+                .padding(::arisa::theme::Insets::symmetric(::arisa::theme::Space{ 28.0F }, ::arisa::theme::Space{ 20.0F }))
+                .glass_panel(::arisa::components::PanelRadius::large));
+        }
+    }
+    else if (coopWaitOverlay)
+    {
+        coopWaitOverlay.reset();
+        coopWaitShownSecs = 0;
+    }
+
     if (couchVisible())
         couch.model->tick(Clock::now());
+    if (!connection && play::NetCoopRelay::instance().role() == play::CoopRole::Guest)
+    {
+        auto& relay = play::NetCoopRelay::instance();
+        if (relay.isHostDisconnected())
+        {
+            log::info("[ARISA] Net Co-Op host ended session or timed out");
+            relay.stop();
+            stop();
+            notifier.notify("Host ended Net Co-Op");
+            return;
+        }
+        const std::string ip = relay.targetIp();
+        if (!sessionStarted)
+        {
+            if (lastConsole != "Net Co-Op (" + ip + ")")
+            {
+                lastConsole = "Net Co-Op (" + ip + ")";
+                model.connecting(lastConsole);
+                model.stage(play::ui::ConnectingScreen::Progress{
+                    .console = lastConsole,
+                    .status = "Waiting for Host to enable Net Co-Op...",
+                    .step = 1,
+                    .activity = "Waiting for Host (" + ip + ")...",
+                });
+            }
+            if (!relay.hasCodecInfo())
+            {
+                static auto last_hello = Clock::now();
+                const auto now = Clock::now();
+                if (now - last_hello >= std::chrono::milliseconds(500))
+                {
+                    last_hello = now;
+                    relay.requestKeyframe();
+                }
+                return;
+            }
+            services.session.get().setVolume(services.stream.volume());
+            if (!prepareController() || !services.session.get().startGuestRelay(ip, relay.isHevc(), relay.hostWidth(), relay.hostHeight()))
+            {
+                relay.stop();
+                stop();
+                fail("Failed to start Net Co-Op guest session", false);
+                return;
+            }
+            sessionStarted = true;
+            model.connecting(lastConsole);
+        }
+        if (relay.consumeResolutionChange() && sessionStarted)
+        {
+            log::info("[ARISA] Net Co-Op host changed resolution to {}x{}", relay.hostWidth(), relay.hostHeight());
+            services.session.get().freeVideo();
+            services.session.get().startGuestRelay(ip, relay.isHevc(), relay.hostWidth(), relay.hostHeight());
+        }
+        followStage();
+        if (video != Video::shown)
+        {
+            static auto last_req = Clock::now();
+            const auto now = Clock::now();
+            if (now - last_req >= std::chrono::milliseconds(1000))
+            {
+                last_req = now;
+                relay.requestKeyframe();
+            }
+            return;
+        }
+        if (!dock && !prompt && !passcode && !picker)
+            followMenu();
+        hud.sample();
+        if (const std::optional<play::DiagnosticsAppearance> chosen = hud.follow())
+            showDiagnostics(*chosen);
+        {
+            if (!dock)
+            {
+                services.session.get().UpdateControllerState(guestInput);
+            }
+            else
+            {
+                services.session.get().forgetTouches();
+                guestInput.set_idle();
+            }
+            play::NetCoopRelay::instance().sendGuestInput(guestInput.state());
+        }
+        if (!services.session.get().mainLoop())
+        {
+            play::NetCoopRelay::instance().stop();
+            stop();
+        }
+        return;
+    }
     if (!connection)
         return;
 
@@ -476,6 +602,7 @@ void StreamDriver::enterVideo()
     if (!dock)
         hud.show();
     log::info("[ARISA] video owns the screen; akira presents and the overlay is embedded");
+    play::NetCoopRelay::coopLog("STAGE: enterVideo() reached!");
 }
 
 void StreamDriver::followMenu()
@@ -488,25 +615,34 @@ void StreamDriver::followMenu()
 
 void StreamDriver::openDock(std::optional<play::StreamControls::Control> opening)
 {
+    const bool is_guest = !connection && play::NetCoopRelay::instance().role() == play::CoopRole::Guest;
+    if (!connection && !is_guest)
+        return;
     play::Session& session = services.session.get();
-    connection->setInputSuppressed(true);
-    session.setVideoPaused(true);
+    if (connection)
+    {
+        connection->setInputSuppressed(true);
+        session.setVideoPaused(true);
+    }
     session.muteHaptics(true);
     if (!padsOwned)
         padsOwned.emplace(stage.blockInput());
     dockInput.emplace(stage.passInput(play::ui::StreamDock::passedButtons, play::ui::StreamDock::passedInput));
     hud.hide();
     hud.keepPosition();
-    if (couch.model)
+    if (couch.model && !is_guest)
         couch.model->refresh();
-    const bool players = couch.model && host;
+    const bool players = !is_guest && couch.model && host;
+    std::vector<play::StreamControls::Control> shown_controls = controls.controls();
+    if (is_guest)
+        shown_controls = { play::StreamControls::Control::Pad, play::StreamControls::Control::Power };
     dock.emplace(stage.overlays().show(composition::OverlayLayer::dialog,
         play::ui::StreamDock(
             play::ui::StreamDock::Session{
                 .console = host ? host->getHostName() : lastConsole,
-                .controls = controls.controls(),
-                .sleepOffered = controls.offersSleep(),
-                .homeOffered = host != nullptr,
+                .controls = std::move(shown_controls),
+                .sleepOffered = !is_guest && controls.offersSleep(),
+                .homeOffered = !is_guest && host != nullptr,
                 .diagnostics = services.stream.diagnostics(),
                 .players = players,
                 .opening = opening,
@@ -539,11 +675,15 @@ void StreamDriver::closeDock()
 
 void StreamDriver::resume()
 {
-    if (!connection)
+    const bool is_guest = !connection && play::NetCoopRelay::instance().role() == play::CoopRole::Guest;
+    if (!connection && !is_guest)
         return;
     closeDock();
-    services.session.get().setVideoPaused(false);
-    connection->setInputSuppressed(false);
+    if (connection)
+    {
+        services.session.get().setVideoPaused(false);
+        connection->setInputSuppressed(false);
+    }
     log::info("[ARISA] stream resumed");
 }
 
@@ -554,6 +694,13 @@ auto StreamDriver::offersRest() const -> bool
 
 void StreamDriver::leave(bool rest)
 {
+    if (!connection && play::NetCoopRelay::instance().role() == play::CoopRole::Guest)
+    {
+        play::NetCoopRelay::instance().stop();
+        stop();
+        notifier.notify("Disconnected from Net Co-Op");
+        return;
+    }
     if (!connection || confirmLeave)
         return;
     if (!rest && offersRest())
@@ -605,6 +752,14 @@ void StreamDriver::finishLeave(bool rest)
 
 void StreamDriver::cancel()
 {
+    if (!connection && play::NetCoopRelay::instance().role() == play::CoopRole::Guest)
+    {
+        log::info("[ARISA] Net Co-Op guest connection cancelled");
+        play::NetCoopRelay::instance().stop();
+        stop();
+        notifier.notify(services.strings.text("akira/connection/cancelled"));
+        return;
+    }
     if (!connection && (preparing || discoveryHold))
     {
         log::info("[ARISA] connection cancelled before the stream started");
@@ -644,6 +799,18 @@ void StreamDriver::restart()
     connection->leave(false);
     stop();
     reconnect();
+}
+
+void StreamDriver::restartCoopResolution()
+{
+    if (!connection || !host)
+        return;
+    log::info("[ARISA] returning to main menu for 6s PS5 cooldown before Net Co-Op resolution change");
+    auto& relay = play::NetCoopRelay::instance();
+    relay.clearCachedParamSets();
+    relay.startRestartCountdown(6);
+    connection->leave(false);
+    stop(true);
 }
 
 void StreamDriver::goHome()
@@ -719,8 +886,10 @@ void StreamDriver::focusChanged(bool focused)
         .reconnect = true });
 }
 
-void StreamDriver::stop()
+void StreamDriver::stop(bool keepRelay)
 {
+    if (!keepRelay && play::NetCoopRelay::instance().role() != play::CoopRole::None)
+        play::NetCoopRelay::instance().stop();
     confirmLeave.reset();
     loginPin.reset();
     stopConnectLog();
@@ -748,6 +917,7 @@ void StreamDriver::stop()
     backgroundPause.reset();
     services.session.get().freeVideo();
     host = nullptr;
+    lastConsole.clear();
     menuHold = play::MenuHold();
     endAttempt();
     log::info("[ARISA] stream stopped; back on the console list");

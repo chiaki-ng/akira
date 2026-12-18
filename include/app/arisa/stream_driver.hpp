@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <map>
 #include <optional>
 #include <string>
 
@@ -81,6 +82,7 @@ public:
     void cancel() override;
     void reconnect() override;
     void restart() override;
+    void restartCoopResolution() override;
     void resume() override;
     void leave(bool rest) override;
     void goHome() override;
@@ -132,7 +134,7 @@ private:
     void closeDock();
     void focusChanged(bool focused);
     static auto overlayMode(play::DiagnosticsAppearance::Level level) -> play::StatsOverlayMode;
-    void stop();
+    void stop(bool keepRelay = false);
     void endAttempt();
     auto offersRest() const -> bool;
     void askRest();
@@ -185,6 +187,10 @@ private:
     std::optional<::arisa::runtime::OverlayHandle> passcode;
     std::optional<::arisa::runtime::OverlayHandle> fileLogQuestion;
     std::optional<::arisa::runtime::OverlayHandle> loginPin;
+    std::optional<::arisa::runtime::OverlayHandle> coopWaitOverlay;
+    int coopWaitShownSecs = 0;
+    std::map<uint32_t, int8_t> guestTouchIds;
+    libchiaking::controllers::ControllerInput guestInput{};
 };
 
 }
