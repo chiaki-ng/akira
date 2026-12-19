@@ -2,8 +2,6 @@
 
 #include <arisa/structure/form.hpp>
 
-#include <cmath>
-#include <format>
 #include <vector>
 
 #include "app/app_settings.hpp"
@@ -12,12 +10,10 @@
 #include "play/stream_settings.hpp"
 #include "settings/developer_settings.hpp"
 #include "settings/ui/setting_rows.hpp"
-#include "util/text_format.hpp"
 
 namespace akira::settings::ui {
 
 namespace composition = ::arisa::composition;
-namespace controls = ::arisa::controls;
 namespace structure = ::arisa::structure;
 
 PowerUserSection::PowerUserSection(SettingsModel& model, const HelpCatalog& help, const app::Strings& strings)
@@ -52,25 +48,9 @@ auto PowerUserSection::body(composition::Context& context) const -> composition:
         streaming.push_back(rows.toggle(rows.text("akira/settings/ipc_stats"), "settings/ipcStats",
             [&developer] { return developer.ipcStatsEnabled(); },
             [&developer](bool value) { developer.setIpcStatsEnabled(value); }));
-    std::vector<composition::Element> holepunch;
-    holepunch.push_back(rows.toggle(rows.text("akira/settings/upnp"), "settings/upnp",
-        [&network] { return network.useUpnp(); }, [&network](bool value) { network.setUseUpnp(value); }));
-    holepunch.push_back(rows.toggle(rows.text("akira/settings/port_guessing"), "settings/portGuessing",
-        [&network] { return network.portGuessing(); }, [&network](bool value) { network.setPortGuessing(value); }));
-    holepunch.push_back(rows.slider(rows.text("akira/settings/port_guess_count"), "settings/portGuessingCount",
-        controls::ClosedRange<double>{ .lower_bound = 1.0, .upper_bound = 75.0 }, 1.0,
-        [&network] { return static_cast<double>(network.portGuessingCount()); },
-        [&network](double value) { network.setPortGuessingCount(static_cast<int>(std::lround(value))); },
-        akira::text::format("{}", network.portGuessingCount())));
-    holepunch.push_back(rows.slider(rows.text("akira/settings/probe_socket_count"), "settings/portGuessingSocks",
-        controls::ClosedRange<double>{ .lower_bound = 1.0, .upper_bound = 250.0 }, 1.0,
-        [&network] { return static_cast<double>(network.portGuessingSocks()); },
-        [&network](double value) { network.setPortGuessingSocks(static_cast<int>(std::lround(value))); },
-        akira::text::format("{}", network.portGuessingSocks())));
     app::Notifier& notifier = parts.notifier;
     std::string flushed = rows.text("akira/settings/trophy_cache_flushed");
     return structure::Form(rows.section(rows.text("akira/settings/streaming_heading"), std::move(streaming)),
-        rows.section(rows.text("akira/settings/holepunch_heading"), std::move(holepunch)),
         rows.section(rows.text("akira/settings/tools_heading"),
             rows.action(rows.text("akira/settings/run_benchmark"), "memory", "settings/runBenchmark",
                 [edit = model] { edit->runBenchmark(); }),

@@ -40,6 +40,7 @@
 #include "app/version.hpp"
 #include "log/ui/log_browser.hpp"
 #include "network/ui/nat_section.hpp"
+#include "network/ui/holepunch_section.hpp"
 #include "network/ui/network_section.hpp"
 #include "network/ui/tunnel_section.hpp"
 #include "play/ui/button_board_view.hpp"
@@ -164,6 +165,7 @@ auto SettingsScreen::content(Page shown) const -> composition::Element
         case Page::Updates: return UpdatesSection(model, help, *strings);
         case Page::Network:
             return structure::Form(network::ui::NetworkSection(model, help, *strings),
+                network::ui::HolepunchSection(model, help, *strings),
                 network::ui::NatSection(*parts.nat, help, *strings),
                 network::ui::TunnelSection(*parts.tunnel, *strings))
                 .on_appear([tunnel = parts.tunnel] { tunnel->refresh(); });
