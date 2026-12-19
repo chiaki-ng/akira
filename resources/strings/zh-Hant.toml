@@ -753,6 +753,7 @@
 "akira/settings/picture_adjustments" = "畫面調整"
 "akira/settings/port_guess_count" = "端口猜測數量"
 "akira/settings/port_guess_count_desc" = "向主機通告的端口數量（最多 75）"
+"akira/settings/upnp" = "遠程遊玩使用 UPnP"
 "akira/settings/port_guessing" = "端口猜測"
 "akira/settings/port_guessing_desc" = "猜測相鄰端口以實現 NAT 穿透。適用於流動熱點和端口重寫型 NAT。"
 "akira/settings/power_user" = "進階選項"

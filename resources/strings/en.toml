@@ -753,6 +753,7 @@
 "akira/settings/picture_adjustments" = "Picture Adjustments"
 "akira/settings/port_guess_count" = "Port Guess Count"
 "akira/settings/port_guess_count_desc" = "Number of ports to advertise to the console (max 75)"
+"akira/settings/upnp" = "Use UPnP for Internet Play"
 "akira/settings/port_guessing" = "Port Guessing"
 "akira/settings/port_guessing_desc" = "Guess nearby ports for NAT traversal. Helps on mobile hotspots and port-rewriting NATs."
 "akira/settings/power_user" = "Power User Settings"

@@ -753,6 +753,7 @@
 "akira/settings/picture_adjustments" = "Ajustes de imagem"
 "akira/settings/port_guess_count" = "Quantidade de portas adivinhadas"
 "akira/settings/port_guess_count_desc" = "Número de portas anunciadas ao console (máx. 75)"
+"akira/settings/upnp" = "Usar UPnP para jogar pela internet"
 "akira/settings/port_guessing" = "Adivinhação de portas"
 "akira/settings/port_guessing_desc" = "Adivinha portas próximas para atravessar o NAT. Ajuda em roteadores de celular e NATs que reescrevem portas."
 "akira/settings/power_user" = "Configurações de usuário avançado"
