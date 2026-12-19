@@ -96,6 +96,7 @@ private:
     network::GatedWebSocketProvider gatedWebSocket{webSocketProvider};
     libchiaking::platform::SystemSecureRandom secureRandom;
     libchiaking::platform::libnx::LibnxCryptoProvider cryptoProvider{secureRandom};
+    std::unique_ptr<libchiaking::platform::GatewayProvider> gatewayProvider;
     libchiaking::platform::DefaultPlatformFactory factory;
     libchiaking::platform::DefaultStorageProvider recordStore;
     UnkeptDatacenters datacenters;

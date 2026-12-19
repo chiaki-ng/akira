@@ -146,6 +146,7 @@ target_compile_definitions(${AKIRA_TARGET} PRIVATE AKIRA_PLATFORM_OUNCE=$<BOOL:$
 set(AKIRA_SERVICE_LIBRARIES
     libchiaking_chiaki_ng
     libchiaking_curl
+    libchiaking_gateway
     libchiaking_crypto_libnx
     libchiaking_media_opus
     libchiaking_simdutf

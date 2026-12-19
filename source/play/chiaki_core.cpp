@@ -49,6 +49,7 @@ ChiakiCore::ChiakiCore(Settings settings, app::UiDispatcher& dispatcher, std::fu
       threadingProvider((app::BootTrace::stage("core threading"), threadPlacement())),
       httpProvider((app::BootTrace::stage("core http"), transportSettings()), threadingProvider, steadyClock, &coreLog),
       webSocketProvider((app::BootTrace::stage("core websocket"), threadingProvider), steadyClock),
+      gatewayProvider((app::BootTrace::stage("core gateway"), platform::make_gateway_provider(threadingProvider, steadyClock))),
       factory((app::BootTrace::stage("core factory"), platform::PlatformProviders{
           .threading = &threadingProvider,
           .clock = &steadyClock,
@@ -58,6 +59,7 @@ ChiakiCore::ChiakiCore(Settings settings, app::UiDispatcher& dispatcher, std::fu
           .http = &gatedHttp,
           .websocket = &gatedWebSocket,
           .diagnostics = &coreLog,
+          .gateway = gatewayProvider.get(),
       })),
       recordStore((app::BootTrace::stage("core records"), recordRoot)),
       chiakiNg((app::BootTrace::stage("core open"), libchiaking::ChiakiNg::open(
