@@ -9,6 +9,11 @@
     "body": "Expõe as estatísticas do streaming ao vivo pelo serviço IPC do Akira, para o overlay externo e ferramentas de depuração.",
     "image": ""
   },
+  "settings/upnp": {
+    "title": "UPnP",
+    "body": "Pede ao roteador que encaminhe uma porta para jogar pela internet. O Akira ignora um endereço privado ou de NAT de operadora informado pelo roteador e usa STUN.",
+    "image": ""
+  },
   "settings/portGuessing": {
     "title": "Adivinhação de portas",
     "body": "Sonda portas extras para melhorar a travessia do NAT em redes restritivas.",

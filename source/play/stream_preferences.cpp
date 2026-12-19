@@ -86,7 +86,8 @@ auto StreamPreferences::tuned(play::PictureRequest picture, std::uint32_t takion
         static_cast<int>(play::DeveloperTuning::maximum_nat_probe_sockets)));
     const auto developer = play::DeveloperTuning::create(facts);
     const auto internet = play::InternetOptions::create(networkSettings.portGuessing(),
-        static_cast<std::size_t>(std::max(networkSettings.portGuessingCount(), 0)));
+        static_cast<std::size_t>(std::max(networkSettings.portGuessingCount(), 0)), play::InternetOptions::default_start_timeout,
+        networkSettings.useUpnp() ? play::PortMapping::gateway : play::PortMapping::off);
     if (!developer || !internet)
     {
         log::error("Stream tuning refused: packet loss {} sockets {}", facts.packet_loss_max, facts.nat_probe_sockets);

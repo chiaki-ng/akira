@@ -9,6 +9,11 @@
     "body": "通過 Akira 的 IPC 服務提供即時串流統計，供外部疊加層和偵錯工具使用。",
     "image": ""
   },
+  "settings/upnp": {
+    "title": "UPnP",
+    "body": "請求路由器為遠程遊玩轉發端口。若路由器報告的是私有或電訊商級 NAT 地址，Akira 會忽略它並改用 STUN。",
+    "image": ""
+  },
   "settings/portGuessing": {
     "title": "端口猜測",
     "body": "探測額外端口以改善嚴格網絡下的 NAT 穿透。",

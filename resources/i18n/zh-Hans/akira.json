@@ -603,6 +603,7 @@
     "unlock_bitrate_max_desc": "解锁更高的码率上限（720p：25000，1080p：30000），最低 5000",
     "ipc_stats": "IPC 统计服务",
     "ipc_stats_desc": "通过 IPC 服务提供统计数据，供系统模块读取。请勿使用，仅供开发者",
+    "upnp": "远程游玩使用 UPnP",
     "port_guessing": "端口猜测",
     "port_guessing_desc": "猜测相邻端口以实现 NAT 穿透。适用于移动热点和端口重写型 NAT。",
     "port_guess_count": "端口猜测数量",

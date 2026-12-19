@@ -33,6 +33,8 @@ public:
     void setPortGuessingCount(int count);
     int portGuessingSocks() const { return guessSocks; }
     void setPortGuessingSocks(int count);
+    bool useUpnp() const { return upnp; }
+    void setUseUpnp(bool enabled) { upnp = enabled; }
 
     const std::string& discoverySubnets() const { return subnets; }
     void setDiscoverySubnets(const std::string& value) { subnets = value; }
@@ -55,6 +57,7 @@ private:
     bool guessPorts = true;
     int guessCount = 75;
     int guessSocks = 120;
+    bool upnp = false;
     std::string subnets;
     std::vector<libchiaking::platform::IpAddress> dnsServers;
     bool reconnect = true;

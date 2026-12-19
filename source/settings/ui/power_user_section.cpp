@@ -53,6 +53,8 @@ auto PowerUserSection::body(composition::Context& context) const -> composition:
             [&developer] { return developer.ipcStatsEnabled(); },
             [&developer](bool value) { developer.setIpcStatsEnabled(value); }));
     std::vector<composition::Element> holepunch;
+    holepunch.push_back(rows.toggle(rows.text("akira/settings/upnp"), "settings/upnp",
+        [&network] { return network.useUpnp(); }, [&network](bool value) { network.setUseUpnp(value); }));
     holepunch.push_back(rows.toggle(rows.text("akira/settings/port_guessing"), "settings/portGuessing",
         [&network] { return network.portGuessing(); }, [&network](bool value) { network.setPortGuessing(value); }));
     holepunch.push_back(rows.slider(rows.text("akira/settings/port_guess_count"), "settings/portGuessingCount",
