@@ -20,6 +20,7 @@ export function baseOptions(): BaseLayoutProps {
       ),
     },
     githubUrl: `https://github.com/${gitConfig.user}/${gitConfig.repo}`,
+    themeSwitch: { enabled: false },
     links: [
       { text: 'chiaki-ng', url: 'https://github.com/chiaki-ng/chiaki-ng', external: true },
       { text: 'akira', url: 'https://github.com/chiaki-ng/akira', external: true },
