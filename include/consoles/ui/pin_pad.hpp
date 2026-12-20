@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string>
 
 #include <arisa/composition/component.hpp>
@@ -7,6 +8,7 @@
 #include <arisa/composition/element.hpp>
 #include <arisa/composition/state_key.hpp>
 
+#include "accounts/pairing_account.hpp"
 #include "app/strings.hpp"
 #include "consoles/ui/console_commands.hpp"
 
@@ -17,7 +19,8 @@ public:
     static constexpr std::size_t length = 8;
     static const ::arisa::composition::StateKey<std::string> digits;
 
-    PinPad(std::string catalogName, std::string name, bool ps5, ConsoleCommands& commands, const app::Strings& strings);
+    PinPad(std::string catalogName, std::string name, bool ps5, std::optional<accounts::PairingAccount> account,
+        ConsoleCommands& commands, const app::Strings& strings);
 
     bool operator==(const PinPad& other) const = default;
 
@@ -27,6 +30,7 @@ private:
     std::string catalogName;
     std::string name;
     bool ps5;
+    std::optional<accounts::PairingAccount> account;
     ConsoleCommands* commands;
     const app::Strings* strings;
 };

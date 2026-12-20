@@ -7,6 +7,7 @@
 
 #include <arisa/composition/observable.hpp>
 
+#include "accounts/pairing_account.hpp"
 #include "consoles/console_entry.hpp"
 #include "consoles/console_list.hpp"
 
@@ -106,6 +107,7 @@ public:
         std::string text;
         std::vector<std::string> choices;
         int selected = 0;
+        std::optional<accounts::PairingAccount> account;
 
         friend bool operator==(const Prompt&, const Prompt&) = default;
     };

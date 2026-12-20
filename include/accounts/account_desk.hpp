@@ -33,6 +33,7 @@ public:
         bool legacy = false;
         bool trophies = true;
         int companionPort = 0;
+        std::string accountHex;
 
         friend bool operator==(const Identity&, const Identity&) = default;
     };

@@ -67,6 +67,12 @@ auto ProfileDesk::activeAccountText() const -> std::string
     return active ? active->accountText() : std::string();
 }
 
+auto ProfileDesk::activeAccountHex() const -> std::string
+{
+    const std::optional<accounts::Profile> active = services.accounts.activeProfile();
+    return active ? active->accountHex() : std::string();
+}
+
 auto ProfileDesk::identity(bool revealed) const -> Identity
 {
     return Identity{
@@ -75,6 +81,7 @@ auto ProfileDesk::identity(bool revealed) const -> Identity
         .legacy = services.accounts.isLegacyProfileActive(),
         .trophies = services.accounts.activeProfileTrophiesEnabled(),
         .companionPort = services.networkSettings.companionPort(),
+        .accountHex = masked(activeAccountHex(), revealed),
     };
 }
 

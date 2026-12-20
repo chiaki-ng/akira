@@ -11,6 +11,7 @@
 #include <arisa/composition/observable.hpp>
 
 #include "accounts/account_desk.hpp"
+#include "accounts/pairing_account.hpp"
 #include "app/notifier.hpp"
 #include "app/qr_matrix.hpp"
 #include "app/strings.hpp"
@@ -109,6 +110,7 @@ public:
     static auto pairStatusKey(AccountDesk::PairStep step) -> const char*;
     static auto qrStatusKey(AccountDesk::QrStep step) -> const char*;
     static auto removalKey(std::size_t profiles) -> const char*;
+    static auto pairingAccount(const View& shown) -> std::optional<PairingAccount>;
 
 private:
     void stopFlowWork();

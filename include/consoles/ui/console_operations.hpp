@@ -71,6 +71,7 @@ private:
 
 
     auto host(const std::string& catalogName) const -> Host*;
+    auto pairingAccount() const -> std::optional<accounts::PairingAccount>;
     auto actions() const -> ConsoleActions;
     auto list() const -> ConsoleList;
     auto identityMissing(const Host& host, bool registering) -> bool;

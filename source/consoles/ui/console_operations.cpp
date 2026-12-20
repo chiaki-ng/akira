@@ -8,6 +8,7 @@
 
 #include "accounts/account_settings.hpp"
 #include "accounts/accounts.hpp"
+#include "app/app_settings.hpp"
 #include "app/boot_trace.hpp"
 #include "app/notifier.hpp"
 #include "app/services.hpp"
@@ -303,7 +304,16 @@ void ConsoleOperations::askPin(const std::string& catalogName)
 {
     if (services.registration.registering() || !host(catalogName))
         return;
-    shelf.ask(ConsoleShelf::Prompt{ .ask = ConsoleShelf::Ask::Pin, .catalogName = catalogName });
+    shelf.ask(ConsoleShelf::Prompt{ .ask = ConsoleShelf::Ask::Pin, .catalogName = catalogName, .account = pairingAccount() });
+}
+
+auto ConsoleOperations::pairingAccount() const -> std::optional<accounts::PairingAccount>
+{
+    const std::optional<accounts::Profile> active = services.accounts.activeProfile();
+    if (!active || !active->account)
+        return std::nullopt;
+    return accounts::PairingAccount{ .accountId = services.appSettings.maskAccountName(active->accountHex()),
+        .psn = active->isRemote() };
 }
 
 void ConsoleOperations::registerWithPin(const std::string& catalogName, const std::string& pin)

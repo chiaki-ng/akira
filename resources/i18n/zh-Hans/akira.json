@@ -437,7 +437,8 @@
     "couch_passcode_prompt": "请输入该玩家的主机登录密码",
     "couch_passcode_error": "密码错误，请重试。",
     "pair_with": "与 {} 配对",
-    "pair": "配对"
+    "pair": "配对",
+    "account_hint": "这个配置的账号必须是 PlayStation 上已登录的账号。"
   },
   "couch": {
     "join_failed_not_signed_in": "玩家 {} 无法加入。该账号必须已在主机上登录 PSN。",
@@ -1174,5 +1175,12 @@
   },
   "rail": {
     "menu": "菜单"
+  },
+  "account": {
+    "badge_psn": "PSN 已启用",
+    "badge_legacy": "旧版",
+    "badge_account_id": "账号 ID：{}",
+    "badge_psn_spoken": "PSN 配置，账号 ID {}",
+    "badge_legacy_spoken": "旧版配置，账号 ID {}"
   }
 }

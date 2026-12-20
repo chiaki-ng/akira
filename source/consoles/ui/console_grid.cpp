@@ -275,7 +275,8 @@ auto ConsoleGrid::sheets(composition::Element screen, const ConsoleShelf::View& 
         .sheet(asked(ConsoleShelf::Ask::Pin),
             [commands = commands, strings = strings, prompt, target] {
                 return composition::Element(PinPad(prompt ? prompt->catalogName : std::string(),
-                    target ? target->name : std::string(), target && target->ps5, *commands, *strings))
+                    target ? target->name : std::string(), target && target->ps5,
+                    prompt ? prompt->account : std::nullopt, *commands, *strings))
                     .presentation_sizing(composition::PresentationSizing::fitted);
             })
         .sheet(editing(),

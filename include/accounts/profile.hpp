@@ -8,6 +8,7 @@
 #include <libchiaking/users_types.hpp>
 
 #include "util/base64.hpp"
+#include "util/hex.hpp"
 
 namespace akira::accounts {
 
@@ -31,6 +32,10 @@ struct Profile {
 
     std::string accountText() const {
         return account ? akira::base64::encode(account->bytes()) : std::string();
+    }
+
+    std::string accountHex() const {
+        return account ? akira::hex::encode(account->bytes()) : std::string();
     }
 
     std::string label() const {

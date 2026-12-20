@@ -75,6 +75,13 @@ auto AccountModel::removalKey(std::size_t profiles) -> const char*
     return profiles <= 1 ? "akira/settings/remove_last_profile" : "akira/settings/remove_profile_named";
 }
 
+auto AccountModel::pairingAccount(const View& shown) -> std::optional<PairingAccount>
+{
+    if (shown.identity.accountHex.empty())
+        return std::nullopt;
+    return PairingAccount{ .accountId = shown.identity.accountHex, .psn = !shown.identity.legacy };
+}
+
 void AccountModel::reload()
 {
     View next = state.get();

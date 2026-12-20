@@ -437,7 +437,8 @@
     "couch_passcode_prompt": "Enter this player’s console login passcode",
     "couch_passcode_error": "Passcode incorrect. Try again.",
     "pair_with": "Pair with {}",
-    "pair": "Pair"
+    "pair": "Pair",
+    "account_hint": "This profile's account must be the one signed in on the PlayStation."
   },
   "couch": {
     "join_failed_not_signed_in": "Player {} could not join. That account must be signed in to PSN on the console.",
@@ -1170,5 +1171,12 @@
   },
   "rail": {
     "menu": "Menu"
+  },
+  "account": {
+    "badge_psn": "PSN-Active",
+    "badge_legacy": "Legacy",
+    "badge_account_id": "Account ID: {}",
+    "badge_psn_spoken": "PSN profile, account ID {}",
+    "badge_legacy_spoken": "Legacy profile, account ID {}"
   }
 }

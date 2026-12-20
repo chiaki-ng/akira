@@ -1,6 +1,9 @@
 #include "consoles/ui/pin_pad.hpp"
 
+#include "accounts/ui/account_badge.hpp"
+
 #include <arisa/components/button.hpp>
+#include <arisa/components/group.hpp>
 #include <arisa/components/button_role.hpp>
 #include <arisa/components/button_style.hpp>
 #include <arisa/components/hstack.hpp>
@@ -29,11 +32,12 @@ namespace theme = ::arisa::theme;
 
 const composition::StateKey<std::string> PinPad::digits{ "pin-pad-digits", std::string() };
 
-PinPad::PinPad(std::string catalogName, std::string name, bool ps5, ConsoleCommands& commands,
-    const app::Strings& strings)
+PinPad::PinPad(std::string catalogName, std::string name, bool ps5, std::optional<accounts::PairingAccount> account,
+    ConsoleCommands& commands, const app::Strings& strings)
     : catalogName(std::move(catalogName))
     , name(std::move(name))
     , ps5(ps5)
+    , account(std::move(account))
     , commands(&commands)
     , strings(&strings)
 {
@@ -59,6 +63,13 @@ auto PinPad::body(composition::Context& context) const -> composition::Element
         components::Text(strings->text("akira/pin/registration_prompt"))
             .font(theme::Font::callout)
             .foreground_style(theme::ColourRole::secondary_label),
+        account ? composition::Element(components::VStack(
+                      components::VStackOptions{ .alignment = components::HorizontalAlignment::leading, .spacing = theme::space::xs },
+                      accounts::ui::AccountBadge(*account, *strings),
+                      components::Text(strings->text("akira/pin/account_hint"))
+                          .font(theme::Font::footnote)
+                          .foreground_style(theme::ColourRole::tertiary_label)))
+                : composition::Element(components::Group()),
         structure::PinField(length, composition::Binding<std::string>([entered] { return entered.get(); },
                                         [entered](std::string value) { entered.set(std::move(value)); }))
             .id(composition::ElementKey{ "pin.field" }),

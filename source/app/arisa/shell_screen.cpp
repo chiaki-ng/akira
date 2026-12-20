@@ -199,7 +199,8 @@ auto ShellScreen::page(const ShellModel::View& view, RailEdge edge) const -> com
     const float railSide = edge == RailEdge::Right ? pageLeading - pageTrailing : 0.0F;
     return components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
                                   .spacing = theme::Space{ pageSpacing } },
-        Header(pageTitle(shown), *strings, edge == RailEdge::Bottom ? std::optional(view.network) : std::nullopt),
+        Header(pageTitle(shown), *strings, edge == RailEdge::Bottom ? std::optional(view.network) : std::nullopt,
+            parts->settings.accounts),
         pageContent(shown)
             .padding(theme::Edge::trailing, theme::Space{ railSide })
             .frame({ .max_width = composition::infinity, .max_height = composition::infinity,
