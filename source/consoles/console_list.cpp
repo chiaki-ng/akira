@@ -57,6 +57,8 @@ bool ConsoleList::lists(const ConsoleFacts& facts) const
         return false;
     if (ignored(facts))
         return false;
+    if (facts.addedElsewhere && !facts.paired && !facts.discovered)
+        return false;
     /*
      * A profile converted from a normal one keeps its "(Remote)" entries in the
      * toml. They are inert without a token, but they would still list and then

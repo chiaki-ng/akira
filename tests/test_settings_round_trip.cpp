@@ -793,6 +793,31 @@ TEST(account_settings_keep_ignored_consoles_per_profile_across_a_save)
     CHECK(!settings.accounts.activeProfile()->ignores(mac));
 }
 
+TEST(console_settings_keep_the_profiles_that_added_a_manual_console)
+{
+    ScratchDirectory directory;
+    directory.write("akira.toml",
+        "[[consoles]]\n"
+        "console_id = 1\n"
+        "nickname = \"Study PS4\"\n"
+        "host_addr = \"192.168.50.98\"\n"
+        "target = 1000\n"
+        "host_type = 2\n"
+        "manual_profiles = [2, 2, 0]\n");
+    {
+        LoadedSettings settings(directory.path());
+        settings.store.save();
+    }
+    const toml::table written = toml::parse_file((directory.path() / "akira.toml").string()).table();
+    const auto* consoles = written["consoles"].as_array();
+    REQUIRE(consoles != nullptr);
+    REQUIRE(consoles->size() == 1);
+    const auto* owners = (*consoles->get_as<toml::table>(0))["manual_profiles"].as_array();
+    REQUIRE(owners != nullptr);
+    REQUIRE(owners->size() == 1);
+    CHECK(owners->get(0)->value<int64_t>() == std::optional<int64_t>(2));
+}
+
 TEST(sign_in_store_never_loads_or_keeps_a_sign_in_on_a_legacy_profile)
 {
     ScratchDirectory directory;

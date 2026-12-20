@@ -54,6 +54,7 @@ public:
     void removeActiveProfileRegistration(const std::string& name);
     void forgetProfile(int64_t profileId);
     bool adoptLegacyRegistrations(Host& host);
+    bool claimManualProfiles(Host& host) const;
 
 private:
     std::vector<HostRecord> persisted();

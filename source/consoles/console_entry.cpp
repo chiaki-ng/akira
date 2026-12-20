@@ -103,7 +103,7 @@ std::vector<ConsoleEntry::Option> ConsoleEntry::options() const
     offered.push_back(known.hasAddress ? Option::SetAddress : Option::AddAddress);
     if (known.paired)
         offered.push_back(Option::TakionVersion);
-    if (known.paired || known.type == HostType::Manual)
+    if (known.paired || (known.type == HostType::Manual && !known.addedElsewhere))
         offered.push_back(Option::Delete);
     if (ignorable(known))
         offered.push_back(Option::Ignore);

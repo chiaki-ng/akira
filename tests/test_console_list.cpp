@@ -372,6 +372,22 @@ TEST(console_list_keeps_the_primary_ps4_apart_from_the_ps4_it_borrows)
         == std::vector<std::string>({"Living room", "Bedroom", "Main PS4 Console (Remote)"}));
 }
 
+TEST(console_list_hides_manual_consoles_another_profile_added)
+{
+    ConsoleFacts theirs = console("192.168.50.98", HostType::Manual);
+    theirs.addedElsewhere = true;
+    CHECK(names(ConsoleList({theirs}, ConsoleList::Profile::Signed).shown()).empty());
+
+    ConsoleFacts found = theirs;
+    found.discovered = true;
+    CHECK(names(ConsoleList({found}, ConsoleList::Profile::Signed).shown()) == std::vector<std::string>({"192.168.50.98"}));
+    const auto options = ConsoleEntry(found, false).options();
+    CHECK(std::ranges::find(options, ConsoleEntry::Option::Delete) == options.end());
+
+    ConsoleFacts mine = console("192.168.50.98", HostType::Manual);
+    CHECK(names(ConsoleList({mine}, ConsoleList::Profile::Signed).shown()) == std::vector<std::string>({"192.168.50.98"}));
+}
+
 TEST(console_list_hides_ignored_consoles_the_profile_has_not_registered)
 {
     const auto mac = hardware('a');
