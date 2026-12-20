@@ -1,0 +1,51 @@
+---
+title: Features & Changes
+description: Features & Changes from chiaki-ng / chiaki
+---
+
+## General
+
+- **Basic remote play over an external network.** Same caveats as chiaki-ng, PSPlay, PSPortal, and the rest: you have to punch through to PSN for initiation. 
+- **Multiple PSN profiles**
+- **Select bitrate.**
+- **Hidden menu** (think unlocking developer settings on Android) to raise the bitrate cap to 30k. You *request* a bitrate. The PS5 may or may not give it to you. It's not constant-bitrate encoding.
+- Gyro support and reset including the ability to pick which controller drives gyro (default left)
+- After many nights debugging with kkwong, input latency is comparable with running android on your switch.
+- Switch away from mbedTLS to libnx crypto
+- Hardware H.264 decode
+- Stream debug menu with stats
+- Stream disconnection ability
+- **Fully supported in-app wireguard.** (No tailscale support will be forthcoming, stop asking)
+- **Fully remappable input bindings**
+- Ability to sleep the console on exit
+- **FSR 1.0** with configurable filters
+- Trophy page support
+- Auto-registration over PSN, requires holepunching.
+- Cross-subnet discovery (swept by unicast)
+- AIA chain repair (when encountering a PSN node with only leaf TLS certs)
+
+## Switch 1
+
+- **Couch play** with multiple controllers: press L + R on a pad to pick who plays.
+- Hardware HEVC decode
+
+## Switch 2
+
+- **Upscale up to 4K** with FSR (at your own performance penalty)
+- Optional software HEVC decode
+- Choice of Vulkan or drako3d renderer
+- Colour adjustments in the stream menu
+
+## More detail
+
+Everything chiaki-ng switch could do should still work here (haptics, hardware decoding, login PIN, and the rest).
+
+Many of these features such as FSR for streaming are now present in other NX homebrew apps but were pioneered in Akira.
+
+<Cards>
+  <Card title="Multiple profiles" href="/features/multiple-profiles" />
+  <Card title="Picture Quality" href="/features/picture-quality" />
+  <Card title="Network" href="/features/network" />
+  <Card title="Controls" href="/features/controls" />
+  <Card title="Everything else" href="/features/everything-else" />
+</Cards>

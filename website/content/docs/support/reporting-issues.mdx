@@ -1,0 +1,88 @@
+---
+title: Reporting Issues
+description: Turn on file logging, reproduce the problem, and pull the log off your SD card
+---
+
+## Reports that need more detail
+
+![A Discord report that the Switch won't pair after an update, with no logs or details](/img/support/unhelpful-report.png)
+
+![A Discord message in French asking whether game streaming from the library is no longer available](/img/support/unhelpful-report-2.png)
+
+Just a sample of reports, but these reports tell me nothing.
+
+As the sole maintainer, I need users to stick around, have a back-and-forth, provide me with logs, and help to test things out.
+
+This is especially important if I cannot reproduce your issue.
+
+Also, please speak English. You would not like it if I replied to you in Mandarin, so extend the courtesy to others.
+
+## The best report I have ever received
+
+![A detailed Discord report with the setup, what happens, the relevant log lines, what was already tried, and a comparison with chiaki-ng on PC](/img/support/best-report.png)
+
+This deserves a badge of honour as the best report I have ever received, I reached out to the user who provided logs and we resolved the issue within the next hour and a new release was cut.
+
+## What should I do when I encounter an issue?
+
+Step 1: Gather Logs (See [Getting Logs](#getting-logs))
+
+Step 2: zip the logs up, use a password if you like.
+
+Step 3: Join the <DiscordBadge />
+
+Step 4: Look for `Recursion` who should have the `dev` and `admin` role
+
+![The Discord profile of Recursion, recursive_onion](/img/support/discord-profile-recursion.png)
+
+Step 5: Open a DM with recursion, attach logs and describe your problem like the above sample report
+
+Step 6: tag Recursion in `#switch-support` to mention you opened a DM.
+![Mentioning @recursive_onion in Discord](/img/support/discord-mention-recursive-onion.png)
+
+
+## Getting Logs
+
+<Accordions>
+  <Accordion title="How to get logs">
+    ### Turn on file logging<Device kind="switch" />
+
+    Go to `Settings -> Debug` and turn on **File Logging**, then restart akira. It only takes effect after a restart.
+
+    ![Debug logging settings](/img/settings/10-debug-logging.jpg)
+
+    Depending on the problem, turn on the matching log as well:
+
+    | Problem | Turn on |
+    | --- | --- |
+    | Can't connect, or the stream drops | **Chiaki Log Detail** set to **Debug** |
+    | Console not found | **Discovery Log** |
+    | WireGuard | **WireGuard Log** and **lwIP Relay Log** |
+    | Picture or decoding problems | **Render Log** and **FFmpeg Log** |
+
+    <Callout type="warn" title="Turn it off again afterwards">
+      Writing logs to the SD card during a stream can affect its performance, and **Debug** and **Trace** detail add overhead of their own. While it's on, akira asks whether to turn it off before connecting to a console.
+    </Callout>
+
+    ### Reproduce the problem<Device kind="switch" />
+
+    Start akira, do whatever goes wrong, then exit akira. Each launch writes a new log, so note roughly what time it happened.
+
+    ### Get the log off the Switch<Device kind="pc" />
+
+    Logs are saved on the SD card in `/switch/akira/logs/`:
+
+    - `ddmmyy_hhmmss.log` for each launch, named after the date and time akira started. The newest one is the one you want.
+    - `akira-stderr.txt`, from the most recent launch.
+
+    Copy them off over FTP, or put the SD card in your computer.
+
+    <Callout type="warn" title="Check before you post it">
+      Logs include your PSN online ID and the names of your consoles. Read through a log before posting it somewhere public.
+    </Callout>
+
+    ### If akira crashed
+
+    A crash leaves a report in `/atmosphere/crash_reports/` on the SD card. Send the newest one along with the log.
+  </Accordion>
+</Accordions>

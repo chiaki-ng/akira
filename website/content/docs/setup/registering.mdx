@@ -1,0 +1,153 @@
+---
+title: Registering your PSN account
+---
+
+<Callout title="Please read this section very, very carefully">
+  I am very tired of people who don't read at all and then complain the documentation doesnt show anything.
+</Callout>
+
+## Sign in to PSN
+
+There are three ways to get your PSN account onto the switch. Use the QR code unless you have a reason not to.
+
+![Choosing how akira gets your PlayStation account](/img/signin/01-choose-method.png)
+
+<Callout type="success" title="90DNS">
+  In the past, akira was unable to execute calls to PSN for 90DNS users (90DNS on the switch only, your PS5 needs to reach sony for remote connection)
+
+  Akira **now wraps** all calls to any sony apis with a custom DNS resolver which lives in app and does not affect anything on the system so this will work
+</Callout>
+
+<Tabs groupId="signin" persist items={['QR Code (Recommended)', 'Legacy', 'Companion (deprecated)']}>
+  <Tab value="QR Code (Recommended)">
+    <Callout type="warn" title="System Time!">
+      Akira uses curl with full SSL verification on to prevent any sort of mitm/hijacking on insecure networks.
+
+      This requires your system time to be accurate, otherwise you will get "NO_CODE" and plenty of other errors as Akira will be unable to validate the authenticity of PSN's certs
+
+      This is a very common issue that I've seen over the last year as users have severe system time drift on their switch.
+
+      You can either
+      - set this in the system settings yourself
+      - using [Ultrahand Overlay](https://github.com/ppkantorski/Ultrahand-Overlay)
+      <Accordions>
+        <Accordion title="Sync the time automatically on boot">
+          You can also have it auto ntp sync time with a `boot_package.ini` whenever you open and you are connected to the internet.
+
+          If you put this in `/switch/.packages/boot_package.ini`
+
+          ```text
+          [on-boot]
+          delete /config/ultrahand/flags/ntp_synced.flag
+
+          [boot]
+          try:
+          !path_exists /config/ultrahand/flags/ntp_synced.flag
+          ntp-sync pool.ntp.org
+          touch /config/ultrahand/flags/ntp_synced.flag
+          ```
+
+          And reboot your console.
+
+          If this doesnt work for you, you will have to set your system time manually
+        </Accordion>
+      </Accordions>
+    </Callout>
+
+    This section is pretty simple, so
+
+    ![Sign in with a QR code](/img/signin/02-qr-code.png)
+    <Accordions>
+      <Accordion title="NO_CODE">
+        ![A user reporting that no QR code is generated](/img/signin/05-no-qr-code.png)
+        Please read the section about System Time at the top of this section before taking your anger out on me.
+      </Accordion>
+    </Accordions>
+
+    You get a QR code, scan it with your phone
+
+    ![Approved, signing in](/img/signin/03-qr-approved.png)
+
+    Approve the sign-in
+
+    ![Signed in on the consoles screen](/img/signin/04-signed-in.png)
+
+    And you're in.
+  </Tab>
+  <Tab value="Legacy">
+    TODO
+  </Tab>
+  <Tab value="Companion (deprecated)">
+    <Callout type="warn" title="Deprecated">
+      The companion app and pairing are deprecated. Use the QR code instead.
+    </Callout>
+
+    ### a. Log in to PSN in the companion app<Device kind="pc" />
+
+    <Callout title="Companion">
+      You only ever need to use the companion for two things:
+      - Registring an account
+      - After the NPSSO expires, the companion must be used to retransmit the NPSSO token back to the switch.
+    </Callout>
+
+    The companion app provides a simplified way of fetching tokens and transmitting them to the switch.
+
+    Because most of the userbase is incapable of performing this action manually, the companion app is the only way avaliable for first time users.
+
+    Grab the Akira Companion app from the release and run it.
+
+    On Linux, `chmod +x` it first, then run it.
+
+    <Callout title="macOS">
+      macOS blocks unknown publishers by default. Allow it under `System Settings -> Privacy & Security`.
+    </Callout>
+
+    ![Companion sign-in (guided-paste) screen](/img/pair/01-companion-signin.png)
+
+    1. **Sign in to PlayStation.** Click **Open PlayStation.com**, sign in (top-right), come back.
+    2. **Open the NPSSO page.** Click **Open NPSSO page**. Now that you're signed in, it shows `{"npsso":"..."}`.
+
+       ![Browser showing the npsso JSON](/img/pair/02-npsso-json.png)
+
+    3. **Paste the npsso token.** Copy the value between the quotes (drop the `"`), paste it in, click **Sign in**.
+
+    ![Companion "Send to your Switch" screen](/img/pair/03-companion-send.png)
+
+    <Callout title="Unconnectable">
+      If you are unable to automatically discover your switch, please make sure that your switch and computer are on the same subnet, otherwise please enter the ip in manually.
+    </Callout>
+
+    ### b. Open the pairing screen on the switch<Device kind="switch" />
+
+    On the switch, as a new user, you can pair through either the settings page or the "Set up your account" tab on your host page.
+
+    ![pairing1](/img/pair/pairing2.jpg)
+    ![pairing2](/img/pair/pairing1.jpg)
+
+    You will now see a pairing screen with your switch's ip address, port, and a 4-digit code.
+
+    ![pairing3](/img/pair/pairing3.jpg)
+
+    Leave thi screen open until the pairing is complete.
+
+    ### c. Pair with the switch from your desktop<Device kind="pc" />
+
+    Back on the computer, on the **Send to your Switch** screen:
+
+    - Same network? The Switch shows up under **Found on your network**. Click it to fill in the IP and port.
+    - Different subnet, or it didn't show up? Type the Switch IP and port from the Pair screen. Manual always works.
+
+    ![pairing4](/img/pair/pairing4.png)
+    ![pairing5](/img/pair/pairing5.png)
+
+    Enter the 4-digit code, then click **Send credentials**.
+
+    ![pairing6](/img/pair/pairing6.png)
+
+    The companion now has sent the tokens to the switch, and you should be ready to proceed without the companion. Go back to the host screen on the switch
+
+    ![pairing7](/img/pair/pairing7.jpg)
+  </Tab>
+</Tabs>
+
+Next: [add and register a console](./connecting-your-first-host.mdx).

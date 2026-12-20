@@ -1,0 +1,37 @@
+@import 'tailwindcss';
+@import 'fumadocs-ui/css/neutral.css';
+@import 'fumadocs-ui/css/preset.css';
+
+@theme {
+  --animate-hp-flow: hp-flow 0.9s linear infinite;
+
+  @keyframes hp-flow {
+    to {
+      stroke-dashoffset: -10;
+    }
+  }
+}
+
+:root {
+  --color-fd-primary: #2f6bff;
+}
+
+.dark {
+  --color-fd-primary: #7aa0ff;
+  --color-fd-background: #0d1017;
+  --color-fd-card: #12161f;
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+html > body[data-scroll-locked] {
+  margin-right: 0px !important;
+  --removed-body-scroll-bar-size: 0px !important;
+}
+
+a:has(> .akira-brand) {
+  flex: 1 1 0%;
+  min-width: 0;
+}

@@ -1,0 +1,44 @@
+---
+title: Picture Quality
+---
+
+![Quality settings with Local, Remote and VPN tabs](/img/settings/04-quality-local.jpg)
+
+Akira supports seperate quality settings for Local, Remote and VPN play, allowing you to configure the resolution/frame rate/bitrate per connection
+
+All decoding is down using deko3d (drako3d on switch2) and is zero-copy.
+
+## FSR upscaling
+![Quality settings with upscaling and picture adjustments](/img/settings/05-quality-upscaling.jpg)
+
+<Callout type="warn" title="Youtuber misconfiguration warning!">
+  A bunch of youtubers who have zero clue how any of this works have advised their users to always enable 1080p FSR.
+
+  This will give you a **720p** stream with **1080p upscaling** and will increase your input delay by a few ms.
+
+  FSR upscaling is only for use if your network connection is poor.
+</Callout>
+
+Akira supports FSR 1.0 upscaling, and will always pick the next lower resolution to upscale from.
+
+For example, if you select FSR @ 1080p, it will pick a 720p stream.
+
+For ounce (Switch 2), 4k and 1440p upscaling both come from 1080p streams.
+
+RCAS (Sharpening) and Dithering (adding noise) are both also avaliable as a standalone add-on.
+
+## Power Users
+
+Most users are not power users.
+
+If you are a power user, developer settings allow you to unlock the max bitrate as well as the auto reconnect capability.
+
+Please read the images for more.
+
+<Callout type="warn" title="Power User warning!">
+  If you run into issues, you are on your own
+</Callout>
+
+![The version row, which unlocks the Power User menu after seven taps](/img/settings/17-version-unlock.jpg)
+
+![Power user settings with unlock bitrate max, auto reconnect and tools](/img/settings/12-power-user.jpg)
