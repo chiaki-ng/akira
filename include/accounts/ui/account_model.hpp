@@ -56,6 +56,7 @@ public:
         std::optional<AccountDesk::LegacyRefusal> legacyRefusal;
         std::optional<std::int64_t> removing;
         bool clearing = false;
+        std::vector<IgnoredConsole> ignored;
 
         friend bool operator==(const View&, const View&) = default;
     };
@@ -104,6 +105,7 @@ public:
     void dismissClear();
 
     void createLegacy(const std::string& accountId, const std::string& name);
+    void restoreConsole(const IgnoredConsole& console);
 
     static auto countdown(int seconds) -> std::string;
     static auto secretKey(AccountDesk::Secret secret) -> const char*;

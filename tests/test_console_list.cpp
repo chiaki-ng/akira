@@ -371,3 +371,37 @@ TEST(console_list_keeps_the_primary_ps4_apart_from_the_ps4_it_borrows)
     CHECK(names(list.shown())
         == std::vector<std::string>({"Living room", "Bedroom", "Main PS4 Console (Remote)"}));
 }
+
+TEST(console_list_hides_ignored_consoles_the_profile_has_not_registered)
+{
+    const auto mac = hardware('a');
+    ConsoleFacts neighbour = console("Neighbour", HostType::Discovered);
+    neighbour.discovered = true;
+    neighbour.hardwareId = mac;
+    ConsoleFacts mine = paired("Mine", HostType::Discovered);
+    mine.discovered = true;
+    mine.hardwareId = mac;
+
+    CHECK(names(ConsoleList({neighbour}, ConsoleList::Profile::Signed, {mac}).shown()).empty());
+    CHECK(names(ConsoleList({neighbour}, ConsoleList::Profile::Signed).shown()) == std::vector<std::string>({"Neighbour"}));
+    CHECK(names(ConsoleList({mine}, ConsoleList::Profile::Signed, {mac}).shown()) == std::vector<std::string>({"Mine"}));
+}
+
+TEST(console_entry_offers_ignore_only_on_unregistered_found_consoles)
+{
+    using Option = ConsoleEntry::Option;
+    const auto mac = hardware('a');
+    ConsoleFacts found = console("Found", HostType::Discovered);
+    found.hardwareId = mac;
+    CHECK(ConsoleEntry(found, false).options() == std::vector<Option>({Option::AddAddress, Option::Ignore}));
+
+    ConsoleFacts registered = paired("Registered", HostType::Discovered);
+    registered.hardwareId = mac;
+    const auto options = ConsoleEntry(registered, false).options();
+    CHECK(std::ranges::find(options, Option::Ignore) == options.end());
+
+    ConsoleFacts typed = console("10.0.0.2", HostType::Manual);
+    typed.hardwareId = mac;
+    const auto manual = ConsoleEntry(typed, false).options();
+    CHECK(std::ranges::find(manual, Option::Ignore) == manual.end());
+}

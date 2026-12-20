@@ -194,6 +194,20 @@ auto ProfileDesk::signInExpired() const -> bool
     return psn && psn->state() == accounts::SessionState::Expired;
 }
 
+auto ProfileDesk::ignoredConsoles() const -> std::vector<accounts::IgnoredConsole>
+{
+    const std::optional<accounts::Profile> active = services.accounts.activeProfile();
+    return active ? active->ignoredConsoles : std::vector<accounts::IgnoredConsole>{};
+}
+
+void ProfileDesk::restoreConsole(libchiaking::consoles::HardwareId hardwareId)
+{
+    services.accounts.restoreConsole(hardwareId);
+    services.store.save();
+    if (profileChanged)
+        profileChanged();
+}
+
 void ProfileDesk::remove(std::int64_t id)
 {
     std::optional<libchiaking::AccountId> account;

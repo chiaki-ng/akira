@@ -36,6 +36,17 @@ void AccountSettings::read(const toml::table& config)
             profile.avatarUrl = (*row)["avatar_url"].value<std::string>().value_or("");
             profile.trophiesEnabled = (*row)["trophies_enabled"].value<bool>().value_or(true);
             profile.legacy = (*row)["legacy"].value<bool>().value_or(false);
+            if (const auto* ignored = (*row)["ignored_consoles"].as_array()) {
+                for (const auto& item : *ignored) {
+                    const auto* console = item.as_table();
+                    if (!console) continue;
+                    const auto hardwareId = libchiaking::consoles::HardwareId::parse(
+                        (*console)["hardware_id"].value<std::string>().value_or(""));
+                    if (!hardwareId || profile.ignores(*hardwareId)) continue;
+                    profile.ignoredConsoles.push_back(
+                        IgnoredConsole{ *hardwareId, (*console)["name"].value<std::string>().value_or("") });
+                }
+            }
 
             entries.push_back(profile);
             if (profile.id >= nextId)
@@ -63,6 +74,12 @@ void AccountSettings::write(toml::table& config) const
         if (!p.avatarUrl.empty()) row.insert("avatar_url", p.avatarUrl);
         if (!p.trophiesEnabled) row.insert("trophies_enabled", false);
         if (p.legacy) row.insert("legacy", true);
+        if (!p.ignoredConsoles.empty()) {
+            toml::array ignored;
+            for (const IgnoredConsole& console : p.ignoredConsoles)
+                ignored.push_back(toml::table{ { "hardware_id", console.hardwareId.text() }, { "name", console.name } });
+            row.insert("ignored_consoles", std::move(ignored));
+        }
         rows.push_back(std::move(row));
     }
     if (!rows.empty())
@@ -187,6 +204,25 @@ int64_t AccountSettings::addProfile(const Profile& profile)
     copy.id = nextId++;
     entries.push_back(copy);
     return copy.id;
+}
+
+void AccountSettings::ignoreConsole(IgnoredConsole console)
+{
+    std::lock_guard<std::recursive_mutex> lock(mutex);
+    Profile* active = entry(activeId);
+    if (!active || active->ignores(console.hardwareId))
+        return;
+    log::info("Profile {} ignores console {} ({})", activeId, console.name, console.hardwareId.text());
+    active->ignoredConsoles.push_back(std::move(console));
+}
+
+void AccountSettings::restoreConsole(libchiaking::consoles::HardwareId hardwareId)
+{
+    std::lock_guard<std::recursive_mutex> lock(mutex);
+    if (Profile* active = entry(activeId)) {
+        if (std::erase_if(active->ignoredConsoles, [hardwareId](const IgnoredConsole& console) { return console.hardwareId == hardwareId; }) > 0)
+            log::info("Profile {} shows console {} again", activeId, hardwareId.text());
+    }
 }
 
 std::optional<int64_t> AccountSettings::profileHolding(libchiaking::AccountId account, int64_t except) const

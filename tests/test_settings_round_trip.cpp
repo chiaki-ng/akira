@@ -762,6 +762,37 @@ TEST(account_settings_tell_which_account_and_name_another_profile_holds)
     CHECK(!settings.accounts.nameTaken("kid_player", signedInId));
 }
 
+TEST(account_settings_keep_ignored_consoles_per_profile_across_a_save)
+{
+    ScratchDirectory directory;
+    const auto mac = *libchiaking::consoles::HardwareId::parse("a0b1c2d3e4f5");
+    int64_t first = 0;
+    int64_t second = 0;
+    {
+        LoadedSettings settings(directory.path());
+        akira::accounts::Profile profile;
+        profile.onlineId = "first";
+        first = settings.accounts.addProfile(profile);
+        profile.onlineId = "second";
+        second = settings.accounts.addProfile(profile);
+        settings.accounts.setActiveProfileId(first);
+        settings.accounts.ignoreConsole(akira::accounts::IgnoredConsole{ mac, "Neighbour PS5" });
+        settings.accounts.ignoreConsole(akira::accounts::IgnoredConsole{ mac, "Neighbour PS5" });
+        settings.store.save();
+    }
+    LoadedSettings settings(directory.path());
+    const auto firstProfile = settings.accounts.findProfile(*akira::accounts::ProfileId::create(first));
+    const auto secondProfile = settings.accounts.findProfile(*akira::accounts::ProfileId::create(second));
+    REQUIRE(firstProfile.has_value());
+    REQUIRE(secondProfile.has_value());
+    CHECK(firstProfile->ignoredConsoles == std::vector<akira::accounts::IgnoredConsole>({ { mac, "Neighbour PS5" } }));
+    CHECK(secondProfile->ignoredConsoles.empty());
+
+    settings.accounts.setActiveProfileId(first);
+    settings.accounts.restoreConsole(mac);
+    CHECK(!settings.accounts.activeProfile()->ignores(mac));
+}
+
 TEST(sign_in_store_never_loads_or_keeps_a_sign_in_on_a_legacy_profile)
 {
     ScratchDirectory directory;

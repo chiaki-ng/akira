@@ -89,6 +89,7 @@ void AccountModel::reload()
     next.identity = held.desk.identity(next.revealed);
     next.credentials = held.desk.credentials(next.revealed);
     next.refresh = held.desk.refreshState();
+    next.ignored = held.desk.ignoredConsoles();
     if (next.entries.empty())
         next.summary.reset();
     state.set(std::move(next));
@@ -306,6 +307,13 @@ void AccountModel::askRemove(std::int64_t id)
 void AccountModel::dismissRemove()
 {
     state.write(&View::removing, std::optional<std::int64_t>());
+}
+
+void AccountModel::restoreConsole(const IgnoredConsole& console)
+{
+    held.desk.restoreConsole(console.hardwareId);
+    held.notifier.notify(held.strings.format("akira/settings/console_restored", console.name));
+    reload();
 }
 
 void AccountModel::confirmRemove()

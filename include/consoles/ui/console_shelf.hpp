@@ -95,6 +95,7 @@ public:
         std::vector<std::string> takion;
         std::vector<std::string> codec;
         bool deletable = false;
+        bool ignorable = false;
 
         friend bool operator==(const Editing&, const Editing&) = default;
     };

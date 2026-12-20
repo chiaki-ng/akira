@@ -6,9 +6,11 @@
 
 namespace akira::consoles {
 
-ConsoleList::ConsoleList(std::vector<ConsoleFacts> consoles, Profile profile)
+ConsoleList::ConsoleList(std::vector<ConsoleFacts> consoles, Profile profile,
+    std::vector<libchiaking::consoles::HardwareId> ignored)
     : consoles(std::move(consoles))
     , profile(profile)
+    , ignoredIds(std::move(ignored))
 {
 }
 
@@ -52,6 +54,8 @@ bool ConsoleList::lists(const ConsoleFacts& facts) const
     if (!facts.paired && !facts.discovered && facts.type != HostType::Manual)
         return false;
     if (facts.primaryPs4 && !hasHomePs4())
+        return false;
+    if (ignored(facts))
         return false;
     /*
      * A profile converted from a normal one keeps its "(Remote)" entries in the
@@ -121,6 +125,11 @@ bool ConsoleList::homePs4(const ConsoleFacts& facts)
 bool ConsoleList::soleHomePs4(const ConsoleFacts& facts) const
 {
     return homePs4(facts) && std::ranges::count_if(consoles, &ConsoleList::homePs4) == 1;
+}
+
+bool ConsoleList::ignored(const ConsoleFacts& facts) const
+{
+    return ConsoleEntry::ignorable(facts) && std::ranges::contains(ignoredIds, *facts.hardwareId);
 }
 
 bool ConsoleList::hasHomePs4() const

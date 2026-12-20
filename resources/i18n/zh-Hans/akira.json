@@ -27,6 +27,8 @@
     "retry": "重试"
   },
   "hosts": {
+    "console_ignored": "已为此账号隐藏 {}。可在 设置 > 账号 中重新显示。",
+    "ignore_console": "忽略主机",
     "title": "PlayStation 主机",
     "find_remote": "查找远程设备",
     "find_remote_busy": "正在查找…",
@@ -519,6 +521,9 @@
   },
   "settings": {
     "appearance": "外观",
+    "console_restored": "{} 已重新显示在主机列表中。",
+    "ignored_consoles": "已忽略的主机",
+    "show_console": "重新显示",
     "theme": "主题",
     "theme_restart": "需要重启应用才能应用此主题。",
     "network": "主机发现",

@@ -208,6 +208,29 @@ auto AccountSection::companion(const AccountModel::View& view) const -> composit
     return section(strings->text("akira/settings/companion_heading"), std::move(rows));
 }
 
+auto AccountSection::ignored(const AccountModel::View& view) const -> composition::Element
+{
+    AccountModel* held = model;
+    std::vector<composition::Element> rows;
+    for (const IgnoredConsole& console : view.ignored)
+    {
+        const std::string mac = console.hardwareId.text();
+        rows.push_back(components::HStack(components::HStackOptions{ .spacing = theme::space::sm },
+            components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
+                                   .spacing = theme::Space{ 2.0F } },
+                components::Text(console.name).line_limit(1),
+                components::Text(mac)
+                    .font(theme::Font::footnote.monospaced())
+                    .foreground_style(theme::ColourRole::secondary_label)),
+            components::Spacer(),
+            components::Button(strings->text("akira/settings/show_console"), components::Image::SystemName{ "visibility" },
+                [held, console] { held->restoreConsole(console); })
+                .button_style(components::ButtonStyle::glass(theme::Glass::clear()))
+                .id(composition::ElementKey{ "account.restore." + mac })));
+    }
+    return section(strings->text("akira/settings/ignored_consoles"), std::move(rows));
+}
+
 auto AccountSection::credential(const AccountDesk::Credential& shown) const -> composition::Element
 {
     std::string text = shown.shown.value_or(strings->text("akira/common/not_set"));
@@ -314,6 +337,8 @@ auto AccountSection::body(composition::Context& context) const -> composition::E
     {
         sections.push_back(identity(view));
         sections.push_back(companion(view));
+        if (!view.ignored.empty())
+            sections.push_back(ignored(view));
         if (!view.identity.legacy)
             sections.push_back(tokens(view));
     }

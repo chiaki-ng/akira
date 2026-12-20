@@ -82,6 +82,11 @@ public:
         done(true);
     }
     void clearPsn() override { ++cleared; }
+    auto ignoredConsoles() const -> std::vector<IgnoredConsole> override { return ignored; }
+    void restoreConsole(libchiaking::consoles::HardwareId hardwareId) override
+    {
+        std::erase_if(ignored, [hardwareId](const IgnoredConsole& console) { return console.hardwareId == hardwareId; });
+    }
 
     auto createLegacy(const std::string& accountId, const std::string& name)
         -> libchiaking::Expected<void, LegacyRefusal> override
@@ -129,6 +134,7 @@ public:
     bool creating = false;
     int refreshes = 0;
     int cleared = 0;
+    std::vector<IgnoredConsole> ignored;
     int cancelledSignIns = 0;
     int closedPairings = 0;
     int codes = 0;

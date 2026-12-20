@@ -21,6 +21,7 @@
 #include "consoles/host_catalog.hpp"
 #include "consoles/remote_lookup.hpp"
 #include "log/log.hpp"
+#include "settings/settings_store.hpp"
 #include "play/chiaki_core.hpp"
 #include "settings/developer_settings.hpp"
 #include "util/http.hpp"
@@ -135,8 +136,12 @@ auto ConsoleOperations::list() const -> ConsoleList
     std::vector<ConsoleFacts> known = services.hosts.facts();
     if (services.developer.fakeHosts())
         std::ranges::move(DebugConsoles::facts(), std::back_inserter(known));
+    std::vector<libchiaking::consoles::HardwareId> ignored;
+    if (const std::optional<accounts::Profile> active = services.accounts.activeProfile())
+        std::ranges::transform(active->ignoredConsoles, std::back_inserter(ignored), &accounts::IgnoredConsole::hardwareId);
     return ConsoleList(std::move(known),
-        ConsoleList::profileFor(!services.accounts.profiles().empty(), services.accounts.isLegacyProfileActive()));
+        ConsoleList::profileFor(!services.accounts.profiles().empty(), services.accounts.isLegacyProfileActive()),
+        std::move(ignored));
 }
 
 auto ConsoleOperations::identityMissing(const Host& target, bool registering) -> bool
@@ -237,7 +242,8 @@ void ConsoleOperations::edit(const std::string& catalogName)
         .remote = target->facts().type == HostType::Remote,
         .address = offers(ConsoleEntry::Option::SetAddress) || offers(ConsoleEntry::Option::AddAddress),
         .pin = offers(ConsoleEntry::Option::ConsolePin),
-        .deletable = offers(ConsoleEntry::Option::Delete) };
+        .deletable = offers(ConsoleEntry::Option::Delete),
+        .ignorable = offers(ConsoleEntry::Option::Ignore) };
     if (offers(ConsoleEntry::Option::TakionVersion))
     {
         editing.takion = takionLabels(*target);
@@ -524,6 +530,21 @@ void ConsoleOperations::remove(const std::string& catalogName)
     log::info("[CONSOLES] deleting {}", name);
     actions().remove(name);
     notifier.notify(services.strings.text("akira/hosts/host_deleted"));
+    refresh();
+}
+
+void ConsoleOperations::ignore(const std::string& catalogName)
+{
+    shelf.edit(std::nullopt);
+    Host* target = host(catalogName);
+    if (!target)
+        return;
+    const ConsoleEntry entry = list().entry(target->facts());
+    if (!ConsoleEntry::ignorable(entry.facts()))
+        return;
+    services.accounts.ignoreConsole(accounts::IgnoredConsole{ *entry.facts().hardwareId, entry.displayName() });
+    services.store.save();
+    notifier.notify(services.strings.format("akira/hosts/console_ignored", entry.displayName()));
     refresh();
 }
 

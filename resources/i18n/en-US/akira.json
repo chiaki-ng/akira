@@ -27,6 +27,8 @@
     "retry": "Retry"
   },
   "hosts": {
+    "console_ignored": "{} is hidden for this profile. Show it again from Settings > Account.",
+    "ignore_console": "Ignore console",
     "title": "PlayStation Consoles",
     "find_remote": "Find Remote",
     "switch_profile": "Switch profile",
@@ -519,6 +521,9 @@
   },
   "settings": {
     "appearance": "Appearance",
+    "console_restored": "{} is back on the consoles screen.",
+    "ignored_consoles": "Ignored consoles",
+    "show_console": "Show again",
     "theme": "Theme",
     "theme_restart": "You must restart to apply this theme.",
     "network": "Discovery Networks",

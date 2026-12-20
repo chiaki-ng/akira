@@ -41,6 +41,8 @@ public:
     void setOnlineId(const std::string& text) override;
     void setTrophies(bool enabled) override;
     [[nodiscard]] auto setCompanionPort(int port) -> bool override;
+    auto ignoredConsoles() const -> std::vector<accounts::IgnoredConsole> override;
+    void restoreConsole(libchiaking::consoles::HardwareId hardwareId) override;
 
     auto refreshState() const -> Refresh override;
     void refresh(std::function<void(bool)> done) override;

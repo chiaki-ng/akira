@@ -322,6 +322,9 @@ auto ConsoleCard::actions() const -> composition::Element
     if (std::ranges::contains(card.options, ConsoleEntry::Option::Delete))
         row.push_back(iconButton("delete", "akira/hosts/delete_console", card.catalogName + ".delete", true,
             [commands = commands, name = card.catalogName] { commands->askDelete(name); }));
+    if (std::ranges::contains(card.options, ConsoleEntry::Option::Ignore))
+        row.push_back(iconButton("visibility_off", "akira/hosts/ignore_console", card.catalogName + ".ignore", false,
+            [commands = commands, name = card.catalogName] { commands->ignore(name); }));
     if (missingLocally())
         row.push_back(components::Text(strings->text("akira/hosts/missing_locally"))
                           .font(theme::Font::callout)

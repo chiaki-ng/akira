@@ -142,6 +142,11 @@ auto ConsoleEditor::body(composition::Context& context) const -> composition::El
             components::ButtonRole::destructive, [sink, name] { sink->askDelete(name); })
                               .button_style(components::ButtonStyle::glass(theme::Glass::clear()))
                               .id(composition::ElementKey{ "console-editor.delete" }));
+    if (editing.ignorable)
+        buttons.push_back(components::Button(strings->text("akira/hosts/ignore_console"), components::Image::SystemName{ "visibility_off" },
+            [sink, name] { sink->ignore(name); })
+                              .button_style(components::ButtonStyle::glass(theme::Glass::clear()))
+                              .id(composition::ElementKey{ "console-editor.ignore" }));
     buttons.push_back(components::Spacer());
     buttons.push_back(components::Button(strings->text("akira/common/cancel"), components::ButtonRole::cancel, cancel)
                           .button_style(components::ButtonStyle::glass(theme::Glass::clear()))

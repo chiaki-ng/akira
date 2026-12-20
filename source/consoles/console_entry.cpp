@@ -37,6 +37,11 @@ auto ConsoleEntry::remoteName(std::string_view home) -> std::string
     return std::string(home) + std::string(remoteSuffix);
 }
 
+auto ConsoleEntry::ignorable(const ConsoleFacts& facts) -> bool
+{
+    return !facts.paired && facts.hardwareId && facts.type != HostType::Manual && facts.type != HostType::Remote;
+}
+
 std::string ConsoleEntry::displayName() const
 {
     std::string name = known.name;
@@ -100,6 +105,8 @@ std::vector<ConsoleEntry::Option> ConsoleEntry::options() const
         offered.push_back(Option::TakionVersion);
     if (known.paired || known.type == HostType::Manual)
         offered.push_back(Option::Delete);
+    if (ignorable(known))
+        offered.push_back(Option::Ignore);
     return offered;
 }
 
