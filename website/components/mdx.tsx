@@ -2,6 +2,7 @@ import defaultMdxComponents from 'fumadocs-ui/mdx';
 import * as TabsComponents from 'fumadocs-ui/components/tabs';
 import { Accordion, Accordions } from 'fumadocs-ui/components/accordion';
 import type { MDXComponents } from 'mdx/types';
+import { AccountIdConverter } from '@/components/account-id-converter';
 import { Device } from '@/components/device';
 import { DiscoveryDiagram } from '@/components/discovery/diagram';
 import { DhcpDiagram } from '@/components/dhcp/diagram';
@@ -20,6 +21,7 @@ export function getMDXComponents(components?: MDXComponents) {
     HolePunchDiagram,
     DhcpDiagram,
     DiscoveryDiagram,
+    AccountIdConverter,
     DiscordBadge,
     ChiakiNgDesktopCard,
     AkiraCard,
