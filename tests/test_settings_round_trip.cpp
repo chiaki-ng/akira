@@ -77,6 +77,7 @@ port_guessing_socks = 90
 discovery_subnets = "192.168.1.0/24"
 custom_dns = "1.1.1.1, 9.9.9.9"
 companion_port = 9090
+upnp = true
 
 [stream]
 auto_reconnect = false
