@@ -104,6 +104,7 @@ ARISA_TEST_MODELS   = $(CURDIR)/source/log/log.cpp \
                       $(CURDIR)/source/art/address.cpp \
                       $(CORE_DIR)/src/core/version.cpp \
                       $(CORE_DIR)/src/core/play/model/outcome.cpp \
+                      $(CORE_DIR)/src/core/consoles/model/console/hardware_id.cpp \
                       $(CORE_DIR)/src/core/consoles/model/pairing/pairing.cpp \
                       $(CORE_DIR)/src/core/consoles/model/search/subnet.cpp \
                       $(CORE_DIR)/src/platform/net/address.cpp \

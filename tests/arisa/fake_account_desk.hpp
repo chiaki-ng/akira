@@ -82,10 +82,10 @@ public:
         done(true);
     }
     void clearPsn() override { ++cleared; }
-    auto ignoredConsoles() const -> std::vector<IgnoredConsole> override { return ignored; }
+    auto ignoredConsoles() const -> std::vector<akira::accounts::IgnoredConsole> override { return ignored; }
     void restoreConsole(libchiaking::consoles::HardwareId hardwareId) override
     {
-        std::erase_if(ignored, [hardwareId](const IgnoredConsole& console) { return console.hardwareId == hardwareId; });
+        std::erase_if(ignored, [hardwareId](const akira::accounts::IgnoredConsole& console) { return console.hardwareId == hardwareId; });
     }
 
     auto createLegacy(const std::string& accountId, const std::string& name)
@@ -134,7 +134,7 @@ public:
     bool creating = false;
     int refreshes = 0;
     int cleared = 0;
-    std::vector<IgnoredConsole> ignored;
+    std::vector<akira::accounts::IgnoredConsole> ignored;
     int cancelledSignIns = 0;
     int closedPairings = 0;
     int codes = 0;
