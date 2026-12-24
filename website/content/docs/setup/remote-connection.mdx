@@ -1,0 +1,141 @@
+---
+title: Remote connection
+description: Playing outside your home network, over PSN or by port forwarding
+---
+
+<Callout title="From the chiaki-ng documentation">
+  This page is taken from [chiaki-ng's remote connection guide](https://streetpea.github.io/chiaki-ng/setup/remoteconnection/) by Street Pea, with permission.
+</Callout>
+
+# What is remote connection?
+
+<NetworkPathDiagram />
+
+As the name implies: remote connection allows you to play from outside of your home network, assuming that your network is capable of doing so (read on)
+
+What most users do not realise is that remote connection comes with penalties, due to the fact that
+
+- you now have more hops to pass through
+- additional hops introduce additional latency.
+
+Here's a sample of a traceroute ran from London to Singapore, which came in at ~163 ms for London -> SG alone.
+
+![tracert](/img/remote/traceroute-london-singapore.svg)
+
+I recomend lowering your bitrate (and your expectations) if you're planning to play cross-continent, as this is a fairly frequent question we get
+
+## Remote Connection via PSN
+
+**Supports IPV4 ONLY due to PlayStation itself only supporting IPV4 for remote play as of PS5**
+
+### Overview
+
+The remote connection via PSN uses PSN servers as an initial go-between to exchange the necessary information to initiate a direct connection between your client device (i.e., computer, portable gaming device, etc.) and your PlayStation console using a technique called [UDP Holepunching](https://en.wikipedia.org/wiki/UDP_hole_punching). This replicates the behavior of this feature in the official remote play app from Sony.
+
+<Callout title="Why do I need to login to PSN and how is this token used?">
+  The remote connection via PSN requires you to login to PSN to generate an auth token used for contacting the PSN servers that serve as an initial go-between to initiate the direct connection to your PlayStation.
+
+  This auth token is stored locally and used to connect with the PSN servers (this can be verified by looking at the code [if you want to be doubly sure] as chiaki-ng is open source) and not used or stored anywhere outside of that.
+</Callout>
+
+## UDP Holepunching is hard
+
+UDP Holepunching is extremely network dependent on both ends. This isn't something specific to chiaki-ng or akira, or even on the PS5's firmware, but just how networking works in general.
+
+We often see users comment that we've either broken or fixed remote connection even when we haven't even gone anywhere near the remote connection code.
+
+If you care to play around, a sample NAT playground is below here for you to marvel at the fact that it works (at all).
+
+Note that these names are now legacy, a new RFC has produced even more strict definitions (Endpoint independent, etc) and you may find articles with those terms when doing your own research.
+
+<HolePunchDiagram />
+
+### Requirements
+
+1. Console must be updated to the latest firmware
+2. Console must be registered locally prior to using remote connection via PSN
+3. To see the remote connection via PSN tab for the given console, the console must not be available locally (otherwise you would want to use a local connection as it is faster and more efficient)
+4. Remote Connection via PSN for **PS4** only works with the main registered console for your PSN account (*Note: this is a limitation imposed by Sony not a limitation specific to chiaki-ng*)
+
+<Callout type="warn" title="Not All Networks Supported">
+  In case it is not already obvious, not all networks support UDP holepunching. In that case, please refer to [the manual instructions](#manual-remote-connection).
+</Callout>
+
+<Callout type="success" title="Testing">
+  It may be hard to test if this feature is working properly for you at home (before using it remotely) if you don't have access to another network. In this case, you can use a cellular hotspot to test the connection.
+</Callout>
+
+## Manual Remote Connection
+
+<Callout type="warn" title="Not All Networks Supported">
+  This will NOT work on CGNat (Carrier-Grade NAT).
+  The easiest way to check is to see if your external IP address falls within 100.64.0.0 to 100.127.255.255 as these are the IP Addresses reserved for CGNAT (100.64.0.0/10)
+</Callout>
+
+### Set Internal static IP via DHCP
+
+If you've done a manual network setup of your ps5/4 and understand what you're doing, you can skip this, it isnt for you. Next step.
+
+Most users plug their devices into their network, and receive an ip address from their routers DHCP server.
+
+Naturally, maintaining the port mapping can be volatile. The IP address is temporary in nature, which means that the next time your machine comes back on the network, it may receive a different IP address
+
+Please see the below animation to understand how this messes things up
+
+<DhcpDiagram />
+
+For example, this contains a static IP lease for a given mac address on a MikroTik configuration page (partially blurred)
+
+![A static DHCP lease on a MikroTik router](/img/remote/mikrotik-dhcp-reservation.png)
+
+Your own router may vary, but I suggest using google for your specific router brand. Asus routers use Merlin, Unifi routers have unifi controller, etc.
+
+### Port Forwarding
+
+Forward the ports for your console on your router following [this port forwarding guide starting with selecting your router](https://portforward.com/router.htm)
+
+<Callout type="success" title="Close out of ads">
+  If any ads appear as you navigate the website just hit the close button on the given advertisement to continue on your journey.
+</Callout>
+
+<Tabs items={['PS5', 'PS4']}>
+  <Tab value="PS5">
+    | Port | Connection Type |
+    | ---- | --------------- |
+    | 9295 | UDP/TCP         |
+    | 9296 | UDP             |
+    | 9297 | UDP             |
+    | 9302 | UDP             |
+  </Tab>
+  <Tab value="PS4">
+    | Port | Connection Type |
+    | ---- | --------------- |
+    | 987  | UDP             |
+    | 9295 | UDP/TCP         |
+    | 9296 | UDP             |
+    | 9297 | UDP             |
+  </Tab>
+</Tabs>
+
+### Find Router's IP
+
+On a computer connected to your router such as your client device [i.e., Steam Deck] (make sure to disconnect from a vpn first if you're connected to one to get the right IP) use one of the following:
+
+<Tabs items={['Browser', 'Konsole/terminal']}>
+  <Tab value="Browser">
+    Visit [whatismyip](https://www.whatismyip.com) in your browser and copy the displayed IP
+  </Tab>
+  <Tab value="Konsole/terminal">
+    ```bash
+    curl checkip.amazonaws.com
+    ```
+  </Tab>
+</Tabs>
+
+<Callout title="My Remote Connection isn't Working, What Do I do?">
+  If you have gone through the port forwarding and made sure everything is applied correctly and it still doesn't work, it is likely you are behind [CGNAT (carrier-grade NAT)](https://nfware.com/blog/what-is-the-difference-between-nat-and-cgnat). This means the router that you would need to forward ports on is owned by the ISP and you can't access it to do so. (Note: There is a protocol called [PCP (Port Control Protocol)](https://en.wikipedia.org/wiki/Port_Control_Protocol) that allows you to access it but if port forwarding doesn't work that means either your ISP or router doesn't support it.) This means port forwarding won't work. You can try the remote connection via PSN as this can still work given you have a compatible network type. However, is that isn't working either you will need to setup a VPN on your home network to connect. See [this site](https://github.com/williampiat3/ImprovingPSRemotePlay?tab=readme-ov-file#install-a-vpn-server) for details on how to do setup a VPN using a raspberry PI with chiaki-ng (replace Chiaki with chiaki-ng).
+</Callout>
+
+<Callout title="If my connection stops working, what should I do?">
+  If the connection stops working please make sure that the IP address for your router hasn't changed by checking it again via one of the methods above or a different one to make sure it's the same. If it has changed, you will need to update to the new IP address of your router.
+</Callout>

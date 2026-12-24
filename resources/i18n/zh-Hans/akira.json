@@ -27,6 +27,8 @@
     "retry": "重试"
   },
   "hosts": {
+    "console_ignored": "已为此账号隐藏 {}。可在 设置 > 账号 中重新显示。",
+    "ignore_console": "忽略主机",
     "title": "PlayStation 主机",
     "find_remote": "查找远程设备",
     "find_remote_busy": "正在查找…",
@@ -437,7 +439,8 @@
     "couch_passcode_prompt": "请输入该玩家的主机登录密码",
     "couch_passcode_error": "密码错误，请重试。",
     "pair_with": "与 {} 配对",
-    "pair": "配对"
+    "pair": "配对",
+    "account_hint": "这个配置的账号必须是 PlayStation 上已登录的账号。"
   },
   "couch": {
     "join_failed_not_signed_in": "玩家 {} 无法加入。该账号必须已在主机上登录 PSN。",
@@ -518,6 +521,9 @@
   },
   "settings": {
     "appearance": "外观",
+    "console_restored": "{} 已重新显示在主机列表中。",
+    "ignored_consoles": "已忽略的主机",
+    "show_console": "重新显示",
     "theme": "主题",
     "theme_restart": "需要重启应用才能应用此主题。",
     "network": "主机发现",
@@ -1174,5 +1180,12 @@
   },
   "rail": {
     "menu": "菜单"
+  },
+  "account": {
+    "badge_psn": "PSN 已启用",
+    "badge_legacy": "旧版",
+    "badge_account_id": "账号 ID：{}",
+    "badge_psn_spoken": "PSN 配置，账号 ID {}",
+    "badge_legacy_spoken": "旧版配置，账号 ID {}"
   }
 }

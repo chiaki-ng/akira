@@ -11,6 +11,7 @@
 #include <arisa/composition/observable.hpp>
 
 #include "accounts/account_desk.hpp"
+#include "accounts/pairing_account.hpp"
 #include "app/notifier.hpp"
 #include "app/qr_matrix.hpp"
 #include "app/strings.hpp"
@@ -55,6 +56,7 @@ public:
         std::optional<AccountDesk::LegacyRefusal> legacyRefusal;
         std::optional<std::int64_t> removing;
         bool clearing = false;
+        std::vector<IgnoredConsole> ignored;
 
         friend bool operator==(const View&, const View&) = default;
     };
@@ -103,12 +105,14 @@ public:
     void dismissClear();
 
     void createLegacy(const std::string& accountId, const std::string& name);
+    void restoreConsole(const IgnoredConsole& console);
 
     static auto countdown(int seconds) -> std::string;
     static auto secretKey(AccountDesk::Secret secret) -> const char*;
     static auto pairStatusKey(AccountDesk::PairStep step) -> const char*;
     static auto qrStatusKey(AccountDesk::QrStep step) -> const char*;
     static auto removalKey(std::size_t profiles) -> const char*;
+    static auto pairingAccount(const View& shown) -> std::optional<PairingAccount>;
 
 private:
     void stopFlowWork();

@@ -27,6 +27,8 @@
     "retry": "Retry"
   },
   "hosts": {
+    "console_ignored": "{} is hidden for this profile. Show it again from Settings > Account.",
+    "ignore_console": "Ignore console",
     "title": "PlayStation Consoles",
     "find_remote": "Find Remote",
     "switch_profile": "Switch profile",
@@ -437,7 +439,8 @@
     "couch_passcode_prompt": "Enter this player’s console login passcode",
     "couch_passcode_error": "Passcode incorrect. Try again.",
     "pair_with": "Pair with {}",
-    "pair": "Pair"
+    "pair": "Pair",
+    "account_hint": "This profile's account must be the one signed in on the PlayStation."
   },
   "couch": {
     "join_failed_not_signed_in": "Player {} could not join. That account must be signed in to PSN on the console.",
@@ -518,6 +521,9 @@
   },
   "settings": {
     "appearance": "Appearance",
+    "console_restored": "{} is back on the consoles screen.",
+    "ignored_consoles": "Ignored consoles",
+    "show_console": "Show again",
     "theme": "Theme",
     "theme_restart": "You must restart to apply this theme.",
     "network": "Discovery Networks",
@@ -1170,5 +1176,12 @@
   },
   "rail": {
     "menu": "Menu"
+  },
+  "account": {
+    "badge_psn": "PSN-Active",
+    "badge_legacy": "Legacy",
+    "badge_account_id": "Account ID: {}",
+    "badge_psn_spoken": "PSN profile, account ID {}",
+    "badge_legacy_spoken": "Legacy profile, account ID {}"
   }
 }

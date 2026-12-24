@@ -113,6 +113,7 @@ private:
 
     int64_t consoleId = 0;
     std::vector<Registration> legacyRegistrations;
+    std::vector<int64_t> manualProfiles;
     std::shared_ptr<libchiaking::consoles::Console> console;
 
     bool discovered = false;
@@ -224,6 +225,9 @@ public:
     void copyRegistrationFrom(const Host* other);
     bool hasLegacyRegistration(int64_t profileId) const;
     void removeRegistrationsForProfile(int64_t profileId);
+    void addManualProfile(int64_t profileId);
+    void dropManualProfile(int64_t profileId);
+    bool addedElsewhere(int64_t profileId) const;
     int64_t getConsoleId() const { return consoleId; }
 };
 

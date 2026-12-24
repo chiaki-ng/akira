@@ -25,6 +25,7 @@ struct ConsoleFacts {
     libchiaking::consoles::Presence presence = libchiaking::consoles::Presence::unknown;
     std::string address;
     bool remotePlayDisabled = false;
+    bool addedElsewhere = false;
     bool primaryPs4 = false;
 
     bool standby() const { return presence == libchiaking::consoles::Presence::rest_mode; }

@@ -9,6 +9,8 @@
 
 #include <libchiaking/users.hpp>
 
+#include "accounts/ignored_console.hpp"
+
 namespace akira::accounts {
 
 class AccountDesk {
@@ -33,6 +35,7 @@ public:
         bool legacy = false;
         bool trophies = true;
         int companionPort = 0;
+        std::string accountHex;
 
         friend bool operator==(const Identity&, const Identity&) = default;
     };
@@ -118,6 +121,8 @@ public:
     virtual void setOnlineId(const std::string& text) = 0;
     virtual void setTrophies(bool enabled) = 0;
     [[nodiscard]] virtual auto setCompanionPort(int port) -> bool = 0;
+    virtual auto ignoredConsoles() const -> std::vector<IgnoredConsole> = 0;
+    virtual void restoreConsole(libchiaking::consoles::HardwareId hardwareId) = 0;
 
     virtual auto refreshState() const -> Refresh = 0;
     virtual void refresh(std::function<void(bool)> done) = 0;

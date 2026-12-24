@@ -29,6 +29,7 @@ struct HostRecord {
     std::optional<libchiaking::media::VideoCodec> codec;
     RemoteDuid remoteDuid;
     std::vector<Registration> legacyRegistrations;
+    std::vector<int64_t> manualProfiles;
 };
 
 }

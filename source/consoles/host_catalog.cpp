@@ -79,8 +79,9 @@ void HostCatalog::removeActiveProfileRegistration(const std::string& name)
         return;
 
     it->second->removeRegistrationsForProfile(accounts.activeProfileId());
+    it->second->dropManualProfile(accounts.activeProfileId());
 
-    if (!holdsPairing(*it->second))
+    if (!holdsPairing(*it->second) && it->second->manualProfiles.empty())
         hosts.erase(it);
 }
 
@@ -94,6 +95,24 @@ bool HostCatalog::holdsPairing(const Host& host) const
     return std::ranges::any_of(host.console->paired_accounts(), [&profiles](const libchiaking::AccountId& account) {
         return std::ranges::contains(profiles, std::optional(account), &accounts::Profile::account);
     });
+}
+
+bool HostCatalog::claimManualProfiles(Host& host) const
+{
+    if (!host.isManual() || !host.manualProfiles.empty())
+        return false;
+    for (const Registration& registration : host.legacyRegistrations)
+        host.addManualProfile(registration.profileId);
+    if (host.console && !borrowsConsole(host)) {
+        for (const accounts::Profile& profile : accounts.profiles()) {
+            if (profile.account && std::ranges::contains(host.console->paired_accounts(), *profile.account))
+                host.addManualProfile(profile.id);
+        }
+    }
+    if (host.manualProfiles.empty())
+        return false;
+    log::info("Manual console {} now belongs to {} profile(s)", host.getHostName(), host.manualProfiles.size());
+    return true;
 }
 
 bool HostCatalog::borrowsConsole(const Host& host) const
@@ -118,9 +137,19 @@ void HostCatalog::forgetProfile(int64_t profileId)
      * rp keys behind forever. Deleting and re-pairing is the sanctioned way to change a
      * profile's mode, which makes this the common path rather than a rare one.
      */
-    for (auto& [name, host] : hosts) {
-        if (host)
-            host->removeRegistrationsForProfile(profileId);
+    for (auto it = hosts.begin(); it != hosts.end();) {
+        Host* host = it->second.get();
+        if (!host) {
+            ++it;
+            continue;
+        }
+        host->removeRegistrationsForProfile(profileId);
+        const bool owned = !host->manualProfiles.empty();
+        host->dropManualProfile(profileId);
+        if (owned && host->manualProfiles.empty() && !holdsPairing(*host))
+            it = hosts.erase(it);
+        else
+            ++it;
     }
 }
 

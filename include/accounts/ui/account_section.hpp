@@ -32,6 +32,7 @@ private:
     auto profiles(const AccountModel::View& view) const -> ::arisa::composition::Element;
     auto identity(const AccountModel::View& view) const -> ::arisa::composition::Element;
     auto companion(const AccountModel::View& view) const -> ::arisa::composition::Element;
+    auto ignored(const AccountModel::View& view) const -> ::arisa::composition::Element;
     auto tokens(const AccountModel::View& view) const -> ::arisa::composition::Element;
     auto tokenActions(const AccountModel::View& view, std::string_view suffix) const
         -> std::vector<::arisa::composition::Element>;

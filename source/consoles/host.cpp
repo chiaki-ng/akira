@@ -29,6 +29,7 @@ Host::Host(HostRecord record, const accounts::AccountSettings& accounts, const a
       firmware(record.firmware),
       consoleId(record.consoleId),
       legacyRegistrations(std::move(record.legacyRegistrations)),
+      manualProfiles(std::move(record.manualProfiles)),
       hostType(record.hostType)
 {
 }
@@ -50,6 +51,7 @@ HostRecord Host::record() const
     saved.remoteDuid = remoteDuid;
     for (const Registration& registration : legacyRegistrations)
         saved.legacyRegistrations.push_back(registration.clone());
+    saved.manualProfiles = manualProfiles;
     return saved;
 }
 
@@ -71,6 +73,7 @@ ConsoleFacts Host::facts() const
         .presence = presence,
         .address = getHostAddr(),
         .remotePlayDisabled = psnRemotePlayDisabled,
+        .addedElsewhere = addedElsewhere(accountSettings.activeProfileId()),
         .primaryPs4 = hostType == HostType::Remote
             && remoteDuid.uid() && remoteDuid.uid()->is_main_ps4(),
     };
@@ -185,6 +188,22 @@ void Host::removeRegistrationsForProfile(int64_t profileId)
 {
     std::erase_if(legacyRegistrations,
         [profileId](const Registration& reg) { return reg.profileId == profileId; });
+}
+
+void Host::addManualProfile(int64_t profileId)
+{
+    if (profileId > 0 && !std::ranges::contains(manualProfiles, profileId))
+        manualProfiles.push_back(profileId);
+}
+
+void Host::dropManualProfile(int64_t profileId)
+{
+    std::erase(manualProfiles, profileId);
+}
+
+bool Host::addedElsewhere(int64_t profileId) const
+{
+    return isManual() && !manualProfiles.empty() && !std::ranges::contains(manualProfiles, profileId);
 }
 
 void Host::copyRegistrationFrom(const Host* other)

@@ -14,10 +14,11 @@ public:
     enum class Badge { Remote, Manual, Auto, Local };
     enum class Status { Link, Ready, Register, Standby, Presence };
     enum class Action { Link, Connect, Register, Wake };
-    enum class Option { ConsolePin, AddAddress, SetAddress, TakionVersion, Delete };
+    enum class Option { ConsolePin, AddAddress, SetAddress, TakionVersion, Delete, Ignore };
     enum class Route { Home, Internet };
 
     static auto remoteName(std::string_view home) -> std::string;
+    static auto ignorable(const ConsoleFacts& facts) -> bool;
 
     ConsoleEntry(ConsoleFacts facts, bool linkTargetsExist, std::optional<ConsoleFacts> internet = std::nullopt);
 

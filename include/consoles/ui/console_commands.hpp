@@ -21,6 +21,7 @@ public:
     virtual void saveEdit(const std::string& catalogName, const ConsoleShelf::Edit& values) = 0;
     virtual void askDelete(const std::string& catalogName) = 0;
     virtual void remove(const std::string& catalogName) = 0;
+    virtual void ignore(const std::string& catalogName) = 0;
     virtual void openAdd() = 0;
     virtual void chooseAddMode(ConsoleShelf::AddMode mode) = 0;
     virtual void addByAddress(const std::string& address, bool ps5) = 0;

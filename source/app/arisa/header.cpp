@@ -1,5 +1,7 @@
 #include "app/arisa/header.hpp"
 
+#include "accounts/ui/account_badge.hpp"
+
 #include "app/version.hpp"
 #include "network/ui/network_facts_row.hpp"
 
@@ -10,6 +12,7 @@
 #include <arisa/components/status/clock.hpp>
 #include <arisa/components/status/wireless.hpp>
 #include <arisa/components/text.hpp>
+#include <arisa/components/vstack.hpp>
 #include <arisa/components/shape_view.hpp>
 #include <arisa/composition/accessibility.hpp>
 #include <arisa/theme/space.hpp>
@@ -25,20 +28,35 @@ namespace composition = ::arisa::composition;
 namespace status = ::arisa::components::status;
 namespace theme = ::arisa::theme;
 
-Header::Header(std::string title, const app::Strings& strings, std::optional<network::NetworkFacts> facts)
+Header::Header(std::string title, const app::Strings& strings, std::optional<network::NetworkFacts> facts,
+    accounts::ui::AccountModel* accountModel)
     : title(std::move(title))
     , facts(std::move(facts))
     , strings(&strings)
+    , accountModel(accountModel)
 {
 }
 
-auto Header::body(composition::Context&) const -> composition::Element
+auto Header::status(composition::Context& context) const -> composition::Element
 {
     composition::Element statusRow =
         components::HStack(components::HStackOptions{ .spacing = theme::space::md }, status::Wireless(theme::Font::callout),
             status::Battery(theme::Font::callout.monospaced_digit(), theme::Font::callout),
             status::Clock(theme::Font::callout.monospaced_digit()))
             .foreground_style(theme::ColourRole::secondary_label);
+    if (!accountModel)
+        return statusRow;
+    const std::optional<accounts::PairingAccount> pairing =
+        accounts::ui::AccountModel::pairingAccount(context.read(accountModel->view()));
+    if (!pairing)
+        return statusRow;
+    return components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::trailing,
+                                  .spacing = theme::space::xs },
+        std::move(statusRow), accounts::ui::AccountBadge(*pairing, *strings));
+}
+
+auto Header::body(composition::Context& context) const -> composition::Element
+{
     return components::HStack(components::HStackOptions{ .spacing = theme::Space{ spacing } },
         components::HStack(components::HStackOptions{ .alignment = components::VerticalAlignment::last_text_baseline, .spacing = theme::Space{ 12.0F } },
             components::Text(title)
@@ -59,7 +77,7 @@ auto Header::body(composition::Context&) const -> composition::Element
         components::Spacer(),
         facts ? composition::Element(network::ui::NetworkFactsRow(*facts, *strings)).padding(theme::Edge::trailing, theme::space::lg)
                 : composition::Element(components::Spacer().frame({ .width = 0.0F })),
-        std::move(statusRow))
+        status(context))
         .frame({ .max_width = composition::infinity })
         .id(composition::ElementKey{ "header" });
 }

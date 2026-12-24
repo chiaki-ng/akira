@@ -130,6 +130,7 @@ public:
     void edit(const std::string&) override {}
     void saveEdit(const std::string&, const akira::consoles::ui::ConsoleShelf::Edit&) override {}
     void askDelete(const std::string&) override {}
+    void ignore(const std::string&) override {}
     void openAdd() override {}
     void chooseAddMode(akira::consoles::ui::ConsoleShelf::AddMode) override {}
     void addByAddress(const std::string&, bool) override {}

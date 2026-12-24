@@ -185,6 +185,12 @@ void DiscoveryManager::linkSavedConsoles()
         changed = true;
     }
 
+    for (auto& [name, host] : hostCatalog.entries())
+    {
+        if (host && hostCatalog.claimManualProfiles(*host))
+            changed = true;
+    }
+
     app::BootTrace::stage(changed ? "link save" : "link unchanged");
     if (changed)
         settingsStore.save();

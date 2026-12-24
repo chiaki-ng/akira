@@ -4,6 +4,7 @@
 #include "util/base64.hpp"
 #include "log/log.hpp"
 
+#include <algorithm>
 #include <utility>
 
 namespace akira::consoles {
@@ -60,6 +61,12 @@ void ConsoleSettings::read(const toml::table& config)
                 record.hostType = static_cast<HostType>(*val);
             if (auto val = (*row)["host_addr"].value<std::string>())
                 record.hostAddr = *val;
+            if (const auto* owners = (*row)["manual_profiles"].as_array()) {
+                for (const auto& owner : *owners) {
+                    if (auto id = owner.value<int64_t>(); id && *id > 0 && !std::ranges::contains(record.manualProfiles, *id))
+                        record.manualProfiles.push_back(*id);
+                }
+            }
             if (auto val = (*row)["target"].value<int64_t>())
                 record.firmware = firmwareFromTarget(*val);
             if (auto val = (*row)["hardware_id"].value<std::string_view>())
@@ -155,6 +162,12 @@ toml::table ConsoleSettings::rowOf(const HostRecord& record)
     row.insert("target", targetOf(record.firmware));
     if (record.hardwareId) row.insert("hardware_id", record.hardwareId->text());
     row.insert("host_type", std::to_underlying(record.hostType));
+    if (!record.manualProfiles.empty()) {
+        toml::array owners;
+        for (const int64_t id : record.manualProfiles)
+            owners.push_back(id);
+        row.insert("manual_profiles", std::move(owners));
+    }
     if (record.consolePin) row.insert("console_pin", std::string(record.consolePin->text()));
     if (!record.remoteDuid.text().empty()) row.insert("remote_duid", record.remoteDuid.text());
     if (record.haptic >= 0) row.insert("haptic", record.haptic);

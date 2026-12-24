@@ -1,0 +1,110 @@
+---
+title: Adding your first host and connecting
+---
+
+## Add your console<Device kind="switch" />
+
+<Callout type="warn" title="Caveat">
+  Your PS5 or PS4 must be set up for remote play before you add it. Turn on remote play and waking from rest mode first, as described in [Set up your PlayStation console for remote play](./playstation.mdx).
+</Callout>
+
+From the consoles screen, hit **Add console**.
+
+![The consoles screen with no consoles yet](/img/console/01-no-consoles.png)
+
+**Find your console** has three ways to add it. Use **PlayStation** (over PSN) unless you have a reason not to.
+
+<Tabs items={['Over PSN (Recommended)', 'Auto Discovery', 'Manual Entry']}>
+  <Tab value="Over PSN (Recommended)">
+    <Callout type="warn" title="Connectivity">
+      It goes without saying, but your console must be **online**, **updated**, and **connected to PSN** before this can be used
+    </Callout>
+    ![The PlayStation tab listing the consoles on your account](/img/console/03-playstation-tab.png)
+    Select the third tab ("Playstation")
+    ![Registering over PSN, finding your console](/img/console/04-psn-finding.png)
+
+    ![Registering over PSN, connecting](/img/console/05-psn-connecting.png)
+
+    ![Registration successful](/img/console/06-registered.webp)
+    That's it.
+
+    If this fails (unable to punch through to PSN) please use Manual Entry or autodiscovery instead.
+
+    <Callout title="This needs a hole punch">
+      Registering over PSN reaches your console the same way remote play over the internet does. PSN wakes the console and passes both sides' addresses, then the Switch and the console hole punch a direct path and the registration runs over it. A network that can't be hole punched can't register this way either, see [Remote connection](./remote-connection.mdx).
+
+      On your home network this usually works, because the console also offers its LAN address. If it fails, akira says "Couldn't register over PSN" and asks for the 8-digit PIN instead.
+    </Callout>
+  </Tab>
+  <Tab value="Auto Discovery">
+    Autodiscovery only works on the same subnet.
+
+    <Accordions>
+      <Accordion title="How does auto discovery work?">
+        For most users, this will be a `/24` subnet, covering all addresses from `.1` to `.254`.
+
+        For example, `192.168.1.1-192.168.1.254` will be picked up as part of the autodiscovery sweep.
+
+        If you have a custom subnet, say `192.168.20.16/28`, you should already know this, bear with me, this is sent to the broadcast address, so anything from `.17` to `.30` will see it
+
+        If your PS is on another subnet, use the Unicast settings under Networks to add that subnet for it to be picked up via autodiscovery
+
+        <DiscoveryDiagram />
+      </Accordion>
+    </Accordions>
+
+    <Tabs label="Prepare your PS for pairing" items={['PS5', 'PS4']}>
+      <Tab value="PS5">
+        ![PS5 Remote Play settings with Pair Device highlighted](/img/playstation/ps5-pair-device.png)
+
+        <p className="text-xs italic text-fd-muted-foreground">Emmet. (2026, February 27). PS5 remote play on the Steam Deck using Chiaki. Pi My Life Up. Retrieved December 20, 2026, at 3:23 PM, from https://pimylifeup.com/steam-deck-ps5-remote-play/</p>
+
+        ![PS5 Pair Device screen showing the 8-digit number](/img/playstation/ps5-pair-device-pin.png)
+
+        <p className="text-xs italic text-fd-muted-foreground">Emmet. (2026, February 27). PS5 remote play on the Steam Deck using Chiaki. Pi My Life Up. Retrieved December 20, 2026, at 3:23 PM, from https://pimylifeup.com/steam-deck-ps5-remote-play/</p>
+      </Tab>
+      <Tab value="PS4">
+        ![PS4 Remote Play Connection Settings with Add Device highlighted](/img/playstation/ps4-add-device.png)
+
+        <p className="text-xs italic text-fd-muted-foreground">Rozario, H. (2020, March 1). How to play PS4 games on iPhone & iPad using Remote Play. OS X Daily. Retrieved December 20, 2026, at 3:26 PM, from https://osxdaily.com/2020/03/01/how-play-ps4-games-iphone-ipad-remote-play/</p>
+
+        ![PS4 Add Device screen showing the 8-digit number](/img/playstation/ps4-add-device-pin.png)
+
+        <p className="text-xs italic text-fd-muted-foreground">Rozario, H. (2020, March 1). How to play PS4 games on iPhone & iPad using Remote Play. OS X Daily. Retrieved December 20, 2026, at 3:26 PM, from https://osxdaily.com/2020/03/01/how-play-ps4-games-iphone-ipad-remote-play/</p>
+      </Tab>
+    </Tabs>
+
+    ![Auto-discovery scanning and finding a console](/img/console/02-auto-discovery.png)
+
+    Let auto discovery run and it should find your console eventually
+
+    ![Choosing how to register, Automatic (over PSN) or Enter PIN](/img/console/07-register-how.jpg)
+
+    Automatic over PSN will attempt to holepunch and fall back otherwise to Entering the 8 digit pairing code
+
+    <Callout title="Automatic (over PSN) needs a hole punch">
+      Even for a console found on your network, **Automatic (over PSN)** registers the same way remote play over the internet connects: PSN wakes the console and passes both sides' addresses, then the Switch and the console hole punch a direct path and the registration runs over it. A network that can't be hole punched can't register this way, see [Remote connection](./remote-connection.mdx). If it fails, akira says "Couldn't register over PSN" and asks for the 8-digit PIN instead.
+    </Callout>
+
+    ![Entering the 8-digit PIN to pair](/img/console/08-register-pin.jpg)
+
+    Enter the 8 digit pairing code above.
+  </Tab>
+  <Tab value="Manual Entry">
+    You can opt to use **Manual entry** and type its IP. We recommend pinning your IP by using a static dhcp lease for your PS's mac address
+
+    ![Manual entry with PS4 selected](/img/console/10-manual-entry-ps4.png)
+
+    Enter your PS4/5 IP and then the 8 digit code on the next screen.
+
+    ![Entering the 8-digit PIN to pair with a manually added PS4](/img/console/11-manual-entry-pin.png)
+
+    On your PS4/5's end, get the 8 digit pin from adding a device under the remote play settings. enter that 8 digit pin here
+
+    ![Registration successful, with the manually added PS4 in the consoles list](/img/console/12-manual-entry-registered.png)
+
+    ![Streaming from the manually added PS4, with the diagnostics overlay open](/img/console/13-manual-entry-streaming.png)
+
+    Done
+  </Tab>
+</Tabs>

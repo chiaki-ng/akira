@@ -77,6 +77,7 @@ port_guessing_socks = 90
 discovery_subnets = "192.168.1.0/24"
 custom_dns = "1.1.1.1, 9.9.9.9"
 companion_port = 9090
+upnp = true
 
 [stream]
 auto_reconnect = false
@@ -760,6 +761,62 @@ TEST(account_settings_tell_which_account_and_name_another_profile_holds)
     CHECK(!settings.accounts.profileHolding(*libchiaking::AccountId::from_base64("AAAAAAAAAAE="), 0));
     CHECK(settings.accounts.nameTaken("kid_player", 0));
     CHECK(!settings.accounts.nameTaken("kid_player", signedInId));
+}
+
+TEST(account_settings_keep_ignored_consoles_per_profile_across_a_save)
+{
+    ScratchDirectory directory;
+    const auto mac = *libchiaking::consoles::HardwareId::parse("a0b1c2d3e4f5");
+    int64_t first = 0;
+    int64_t second = 0;
+    {
+        LoadedSettings settings(directory.path());
+        akira::accounts::Profile profile;
+        profile.onlineId = "first";
+        first = settings.accounts.addProfile(profile);
+        profile.onlineId = "second";
+        second = settings.accounts.addProfile(profile);
+        settings.accounts.setActiveProfileId(first);
+        settings.accounts.ignoreConsole(akira::accounts::IgnoredConsole{ mac, "Neighbour PS5" });
+        settings.accounts.ignoreConsole(akira::accounts::IgnoredConsole{ mac, "Neighbour PS5" });
+        settings.store.save();
+    }
+    LoadedSettings settings(directory.path());
+    const auto firstProfile = settings.accounts.findProfile(*akira::accounts::ProfileId::create(first));
+    const auto secondProfile = settings.accounts.findProfile(*akira::accounts::ProfileId::create(second));
+    REQUIRE(firstProfile.has_value());
+    REQUIRE(secondProfile.has_value());
+    CHECK(firstProfile->ignoredConsoles == std::vector<akira::accounts::IgnoredConsole>({ { mac, "Neighbour PS5" } }));
+    CHECK(secondProfile->ignoredConsoles.empty());
+
+    settings.accounts.setActiveProfileId(first);
+    settings.accounts.restoreConsole(mac);
+    CHECK(!settings.accounts.activeProfile()->ignores(mac));
+}
+
+TEST(console_settings_keep_the_profiles_that_added_a_manual_console)
+{
+    ScratchDirectory directory;
+    directory.write("akira.toml",
+        "[[consoles]]\n"
+        "console_id = 1\n"
+        "nickname = \"Study PS4\"\n"
+        "host_addr = \"192.168.50.98\"\n"
+        "target = 1000\n"
+        "host_type = 2\n"
+        "manual_profiles = [2, 2, 0]\n");
+    {
+        LoadedSettings settings(directory.path());
+        settings.store.save();
+    }
+    const toml::table written = toml::parse_file((directory.path() / "akira.toml").string()).table();
+    const auto* consoles = written["consoles"].as_array();
+    REQUIRE(consoles != nullptr);
+    REQUIRE(consoles->size() == 1);
+    const auto* owners = (*consoles->get_as<toml::table>(0))["manual_profiles"].as_array();
+    REQUIRE(owners != nullptr);
+    REQUIRE(owners->size() == 1);
+    CHECK(owners->get(0)->value<int64_t>() == std::optional<int64_t>(2));
 }
 
 TEST(sign_in_store_never_loads_or_keeps_a_sign_in_on_a_legacy_profile)

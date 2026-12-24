@@ -67,6 +67,12 @@ auto ProfileDesk::activeAccountText() const -> std::string
     return active ? active->accountText() : std::string();
 }
 
+auto ProfileDesk::activeAccountHex() const -> std::string
+{
+    const std::optional<accounts::Profile> active = services.accounts.activeProfile();
+    return active ? active->accountHex() : std::string();
+}
+
 auto ProfileDesk::identity(bool revealed) const -> Identity
 {
     return Identity{
@@ -75,6 +81,7 @@ auto ProfileDesk::identity(bool revealed) const -> Identity
         .legacy = services.accounts.isLegacyProfileActive(),
         .trophies = services.accounts.activeProfileTrophiesEnabled(),
         .companionPort = services.networkSettings.companionPort(),
+        .accountHex = masked(activeAccountHex(), revealed),
     };
 }
 
@@ -185,6 +192,20 @@ auto ProfileDesk::signInExpired() const -> bool
 {
     accounts::Accounts* psn = services.core.accounts();
     return psn && psn->state() == accounts::SessionState::Expired;
+}
+
+auto ProfileDesk::ignoredConsoles() const -> std::vector<accounts::IgnoredConsole>
+{
+    const std::optional<accounts::Profile> active = services.accounts.activeProfile();
+    return active ? active->ignoredConsoles : std::vector<accounts::IgnoredConsole>{};
+}
+
+void ProfileDesk::restoreConsole(libchiaking::consoles::HardwareId hardwareId)
+{
+    services.accounts.restoreConsole(hardwareId);
+    services.store.save();
+    if (profileChanged)
+        profileChanged();
 }
 
 void ProfileDesk::remove(std::int64_t id)

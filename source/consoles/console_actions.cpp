@@ -145,8 +145,12 @@ std::expected<std::string, ConsoleActions::ManualRefusal> ConsoleActions::addMan
         return std::unexpected(ManualRefusal::NoAddress);
     if (!ConsoleAddress::parse(address))
         return std::unexpected(ManualRefusal::InvalidAddress);
-    if (const Host* existing = hosts.findAt(address)) {
+    if (Host* existing = hosts.findAt(address)) {
         log::info("{} is already known as {}", address, existing->getHostName());
+        if (existing->isManual()) {
+            existing->addManualProfile(accounts.activeProfileId());
+            store.save();
+        }
         return existing->getHostName();
     }
     if (hosts.entries().contains(name))
@@ -154,6 +158,7 @@ std::expected<std::string, ConsoleActions::ManualRefusal> ConsoleActions::addMan
 
     Host* host = hosts.getOrCreate(name);
     host->setHostType(HostType::Manual);
+    host->addManualProfile(accounts.activeProfileId());
     host->setHostAddr(address);
     host->setDiscovered(true);
     host->setFirmware(Host::Firmware::newest(generation));

@@ -44,6 +44,8 @@ public:
     void removeProfile(int64_t id);
     std::optional<int64_t> profileHolding(libchiaking::AccountId account, int64_t except) const;
     bool nameTaken(const std::string& name, int64_t except) const;
+    void ignoreConsole(IgnoredConsole console);
+    void restoreConsole(libchiaking::consoles::HardwareId hardwareId);
 
     /*
      * Legacy is a property of the active profile, not of the install: a household can

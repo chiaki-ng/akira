@@ -13,7 +13,8 @@ class ConsoleList {
 public:
     enum class Profile { None, Legacy, Signed };
 
-    ConsoleList(std::vector<ConsoleFacts> consoles, Profile profile);
+    ConsoleList(std::vector<ConsoleFacts> consoles, Profile profile,
+        std::vector<libchiaking::consoles::HardwareId> ignored = {});
 
     static Profile profileFor(bool hasProfiles, bool legacy);
 
@@ -32,9 +33,11 @@ private:
     static bool homePs4(const ConsoleFacts& facts);
     bool soleHomePs4(const ConsoleFacts& facts) const;
     bool hasHomePs4() const;
+    bool ignored(const ConsoleFacts& facts) const;
 
     std::vector<ConsoleFacts> consoles;
     Profile profile;
+    std::vector<libchiaking::consoles::HardwareId> ignoredIds;
 };
 
 }

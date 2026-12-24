@@ -41,6 +41,8 @@ public:
     void setOnlineId(const std::string& text) override;
     void setTrophies(bool enabled) override;
     [[nodiscard]] auto setCompanionPort(int port) -> bool override;
+    auto ignoredConsoles() const -> std::vector<accounts::IgnoredConsole> override;
+    void restoreConsole(libchiaking::consoles::HardwareId hardwareId) override;
 
     auto refreshState() const -> Refresh override;
     void refresh(std::function<void(bool)> done) override;
@@ -67,6 +69,7 @@ private:
     static auto tail(std::string_view text) -> std::string;
     auto masked(const std::string& name, bool revealed) const -> std::string;
     auto activeAccountText() const -> std::string;
+    auto activeAccountHex() const -> std::string;
     auto secret(const accounts::Accounts::User& user, CredentialKind kind, bool revealed) const -> std::optional<std::string>;
     static auto expiry(const std::vector<libchiaking::users::HeldCredential>& held, CredentialKind kind) -> Credential;
     void listen();

@@ -5,6 +5,8 @@ on:
     branches: ['**']
     paths-ignore:
       - '**.md'
+      - 'website/**'
+      - '.github/workflows/docs.yml'
   pull_request:
     branches: [master, 'release/**']
 

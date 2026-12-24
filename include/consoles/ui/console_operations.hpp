@@ -60,6 +60,7 @@ public:
     void saveEdit(const std::string& catalogName, const ConsoleShelf::Edit& values) override;
     void askDelete(const std::string& catalogName) override;
     void remove(const std::string& catalogName) override;
+    void ignore(const std::string& catalogName) override;
     void openAdd() override;
     void chooseAddMode(ConsoleShelf::AddMode mode) override;
     void addByAddress(const std::string& address, bool ps5) override;
@@ -71,6 +72,7 @@ private:
 
 
     auto host(const std::string& catalogName) const -> Host*;
+    auto pairingAccount() const -> std::optional<accounts::PairingAccount>;
     auto actions() const -> ConsoleActions;
     auto list() const -> ConsoleList;
     auto identityMissing(const Host& host, bool registering) -> bool;

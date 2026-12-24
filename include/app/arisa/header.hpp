@@ -7,6 +7,7 @@
 #include <arisa/composition/context.hpp>
 #include <arisa/composition/element.hpp>
 
+#include "accounts/ui/account_model.hpp"
 #include "app/strings.hpp"
 #include "network/network_facts.hpp"
 
@@ -21,16 +22,20 @@ public:
     static constexpr const char* platformTag = "NX";
 #endif
 
-    Header(std::string title, const app::Strings& strings, std::optional<network::NetworkFacts> facts = std::nullopt);
+    Header(std::string title, const app::Strings& strings, std::optional<network::NetworkFacts> facts = std::nullopt,
+        accounts::ui::AccountModel* accountModel = nullptr);
 
     bool operator==(const Header& other) const = default;
 
     auto body(::arisa::composition::Context& context) const -> ::arisa::composition::Element override;
 
 private:
+    auto status(::arisa::composition::Context& context) const -> ::arisa::composition::Element;
+
     std::string title;
     std::optional<network::NetworkFacts> facts;
     const app::Strings* strings;
+    accounts::ui::AccountModel* accountModel;
 };
 
 }
