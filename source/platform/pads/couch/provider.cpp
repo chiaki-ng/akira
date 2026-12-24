@@ -230,14 +230,34 @@ uint8_t CouchPadProvider::couchJoinLocked(HidNpadIdType npad)
         return existing->second;
     for (uint8_t slot = 1; slot < libchiaking::controllers::SeatNumber::count; slot++)
     {
-        const bool taken = std::ranges::any_of(m_couch_roster, [slot](const auto& entry) { return entry.second == slot; });
-        if (!taken)
+        if (!slotTakenLocked(slot))
         {
             m_couch_roster[npad] = slot;
             return slot;
         }
     }
     return kNoCouchSlot;
+}
+
+bool CouchPadProvider::slotTakenLocked(uint8_t slot) const
+{
+    return m_reserved_slots.contains(slot)
+        || std::ranges::any_of(m_couch_roster, [slot](const auto& entry) { return entry.second == slot; });
+}
+
+bool CouchPadProvider::reserveSeat(uint8_t slot)
+{
+    std::lock_guard<std::mutex> lock(mutex());
+    if (slotTakenLocked(slot))
+        return false;
+    m_reserved_slots.insert(slot);
+    return true;
+}
+
+void CouchPadProvider::releaseSeat(uint8_t slot)
+{
+    std::lock_guard<std::mutex> lock(mutex());
+    m_reserved_slots.erase(slot);
 }
 
 uint64_t CouchPadProvider::couchNpadMask() const

@@ -382,11 +382,19 @@ std::string WireGuardManager::getLastError() const {
 auto WireGuardManager::routesFor(const std::string& consoleAddress) const
     -> std::vector<RoutingNetworkProvider::Prefix> {
     using Prefix = RoutingNetworkProvider::Prefix;
-    std::vector<Prefix> routes = allowedIps;
     if (const auto address = libchiaking::platform::parse_ip_address(consoleAddress)) {
-        if (auto host = Prefix::host(*address))
+        if (auto host = Prefix::host(*address)) {
+            std::vector<Prefix> routes = allowedIps;
             routes.push_back(*host);
+            return routes;
+        }
     }
+    return allowedRoutes();
+}
+
+auto WireGuardManager::allowedRoutes() const -> std::vector<RoutingNetworkProvider::Prefix> {
+    using Prefix = RoutingNetworkProvider::Prefix;
+    std::vector<Prefix> routes = allowedIps;
     if (routes.empty()) {
         if (auto everything = Prefix::parse("0.0.0.0/0"))
             routes.push_back(*everything);
@@ -408,6 +416,27 @@ auto WireGuardManager::discoveryNetwork() -> libchiaking::consoles::HomeNetwork 
         return {};
     return libchiaking::consoles::HomeNetwork{
         RoutingNetworkProvider::tunnelOnly(core.network(), core.threading(), core.clock(), stack)};
+}
+
+auto WireGuardManager::sharedNetwork() -> libchiaking::consoles::HomeNetwork {
+    std::lock_guard<std::mutex> lock(mutex);
+    if (!connected || !stack)
+        return {};
+    return libchiaking::consoles::HomeNetwork{
+        RoutingNetworkProvider::beside(core.network(), core.threading(), core.clock(), stack, allowedRoutes())};
+}
+
+auto WireGuardManager::tunnelAddress() const -> std::optional<libchiaking::platform::IpAddress> {
+    std::lock_guard<std::mutex> lock(mutex);
+    if (!connected || !stack)
+        return std::nullopt;
+    return stack->address();
+}
+
+auto WireGuardManager::carries(const libchiaking::platform::IpAddress& address) const -> bool {
+    std::lock_guard<std::mutex> lock(mutex);
+    return connected && stack
+        && std::ranges::any_of(allowedRoutes(), [&address](const auto& prefix) { return prefix.contains(address); });
 }
 
 auto WireGuardManager::tunnels(const std::string& consoleAddress) const -> bool {

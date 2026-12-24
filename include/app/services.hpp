@@ -35,6 +35,10 @@ namespace akira::platform {
 class PlatformFactory;
 }
 
+namespace akira::play::share {
+class ShareSettings;
+}
+
 namespace akira::play {
 class ChiakiCore;
 class ControllerSettings;
@@ -67,6 +71,7 @@ struct Services {
     accounts::AccountSettings& accounts;
     consoles::ConsoleSettings& consoleSettings;
     AppSettings& appSettings;
+    play::share::ShareSettings& shareSettings;
     consoles::HostCatalog& hosts;
     play::StreamState& streamState;
     network::CustomDns& dns;

@@ -1,5 +1,4 @@
 #include "play/ui/players_panel.hpp"
-#include "play/net_coop_relay.hpp"
 
 #include <arisa/components/button.hpp>
 #include <arisa/components/button_style.hpp>
@@ -160,43 +159,6 @@ auto PlayersPanel::roster(const Couch::View& view) const -> composition::Element
     std::vector<composition::Element> rows;
     for (const SeatBoard::Row& shown : view.rows)
         rows.push_back(row(shown));
-
-    auto& relay = NetCoopRelay::instance();
-    const bool hosting = relay.role() == CoopRole::Host;
-    const bool separate = relay.inputMode() == CoopInputMode::SeparateP2Slot;
-    Couch* held = couch;
-
-    const size_t guests = relay.connectedGuestCount();
-    const std::string local_ip = NetCoopRelay::localIpAddress();
-    const std::string endpoint = local_ip.empty()
-        ? std::to_string(RELAY_DEFAULT_PORT)
-        : local_ip + ":" + std::to_string(RELAY_DEFAULT_PORT);
-    std::vector<composition::Element> coopButtons;
-    coopButtons.push_back(action(
-        hosting ? (guests > 0 ? "Stop Net Co-Op (" + std::to_string(guests) + "/3 Guests - " + endpoint + ")"
-                              : "Stop Net Co-Op (Waiting " + endpoint + ")")
-                : "Host Net Co-Op (" + endpoint + ")",
-        "players.netcoop.toggle",
-        [held] {
-            auto& r = NetCoopRelay::instance();
-            r.role() == CoopRole::Host ? r.stop() : static_cast<void>(r.startHost());
-            held->refresh();
-        }));
-    if (hosting)
-    {
-        coopButtons.push_back(action(
-            separate ? "Mode: Separate (" + relay.activeSlotSummary() + ")" : "Mode: Shared Pad",
-            "players.netcoop.mode",
-            [held] {
-                auto& r = NetCoopRelay::instance();
-                const auto next = r.inputMode() == CoopInputMode::SharedController
-                    ? CoopInputMode::SeparateP2Slot : CoopInputMode::SharedController;
-                r.setInputMode(next);
-                if (next == CoopInputMode::SeparateP2Slot) held->invite();
-                held->refresh();
-            }));
-    }
-    rows.push_back(components::HStack(components::HStackOptions{ .spacing = theme::Space{ 10.0F } }, std::move(coopButtons)));
     return components::VStack(components::VStackOptions{ .spacing = theme::Space{ rowSpacing } }, std::move(rows));
 }
 

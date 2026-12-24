@@ -60,10 +60,11 @@ ChiakiCore::ChiakiCore(Settings settings, app::UiDispatcher& dispatcher, std::fu
           .websocket = &gatedWebSocket,
           .diagnostics = &coreLog,
           .gateway = gatewayProvider.get(),
+          .secure_datagram = &secureDatagrams,
       })),
       recordStore((app::BootTrace::stage("core records"), recordRoot)),
       chiakiNg((app::BootTrace::stage("core open"), libchiaking::ChiakiNg::open(
-          factory, libchiaking::ChiakiNg::Stores{settings.accounts.signIns(), settings.consoles.pairings(), datacenters, nullptr,
+          factory, libchiaking::ChiakiNg::Stores{settings.accounts.signIns(), settings.consoles.pairings(), datacenters, &devices,
                                                  recordStore})))
 {
     app::BootTrace::stage("core ready");
@@ -131,6 +132,33 @@ auto ChiakiCore::UnkeptDatacenters::load(libchiaking::catalog::ServiceGeneration
 
 auto ChiakiCore::UnkeptDatacenters::save(libchiaking::catalog::ServiceGeneration,
     std::span<const libchiaking::play::DatacenterMeasurement>) -> libchiaking::Expected<void, Error>
+{
+    return {};
+}
+
+auto ChiakiCore::UnkeptDevices::load_identity()
+    -> libchiaking::Expected<std::optional<libchiaking::kakusan::SavedIdentity>, Error>
+{
+    return std::optional<libchiaking::kakusan::SavedIdentity>{};
+}
+
+auto ChiakiCore::UnkeptDevices::save_identity(const libchiaking::kakusan::SavedIdentity&) -> libchiaking::Expected<void, Error>
+{
+    return {};
+}
+
+auto ChiakiCore::UnkeptDevices::load_devices()
+    -> libchiaking::Expected<std::vector<libchiaking::kakusan::SavedDevice>, Error>
+{
+    return std::vector<libchiaking::kakusan::SavedDevice>{};
+}
+
+auto ChiakiCore::UnkeptDevices::save(const libchiaking::kakusan::SavedDevice&) -> libchiaking::Expected<void, Error>
+{
+    return {};
+}
+
+auto ChiakiCore::UnkeptDevices::remove(const libchiaking::kakusan::IdentityKey&) -> libchiaking::Expected<void, Error>
 {
     return {};
 }

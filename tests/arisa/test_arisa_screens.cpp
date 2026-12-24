@@ -269,7 +269,7 @@ TEST(arisa_connecting_screen_shows_live_log_lines_when_stages_are_off)
     arisa::provider::headless::HeadlessProviderFactory providers;
     const tests::FakeStrings text = strings();
     RecordingStream stream;
-    ConnectingScreen::Progress shown{ .console = "Living room", .stages = false };
+    ConnectingScreen::Progress shown{ .console = "Living room", .detail = akira::play::ui::ConnectingScreen::Detail::Log };
     for (int line = 0; line < 14; ++line)
         shown.log.push_back("line " + std::to_string(line));
     composition::Observable<ConnectingScreen::Progress> progress(shown);

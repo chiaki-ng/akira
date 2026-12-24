@@ -45,6 +45,7 @@ public:
 
     static auto needsAnotherAccount(const CouchSeat& seat) -> bool;
     static auto tone(SeatPhase phase) -> Tone;
+    static auto status(const app::Strings& strings, int player, const CouchSeat& seat) -> std::string;
 
 private:
     struct Seated {
@@ -53,8 +54,8 @@ private:
         std::string label;
     };
 
-    auto status(int player, const CouchSeat& seat) const -> std::string;
-    auto failure(const CouchSeat& seat) const -> std::string;
+    static auto failure(const app::Strings& strings, const CouchSeat& seat) -> std::string;
+    auto guestAt(libchiaking::controllers::SeatNumber slot) const -> bool;
     auto withAccount(const std::string& text, libchiaking::controllers::SeatNumber slot) const -> std::string;
     auto taken(libchiaking::controllers::SeatNumber slot) const -> bool;
     auto hasProfiles(libchiaking::controllers::SeatNumber slot) const -> bool;

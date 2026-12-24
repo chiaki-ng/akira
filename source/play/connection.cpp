@@ -1,5 +1,4 @@
 #include "play/connection.hpp"
-#include "play/net_coop_relay.hpp"
 #include "log/log.hpp"
 
 #include <algorithm>
@@ -8,11 +7,13 @@
 #include <utility>
 
 #include "play/chiaki_core.hpp"
+#include "play/couch_seats.hpp"
 #include "consoles/host.hpp"
 #include "accounts/account_settings.hpp"
 #include "play/sample_cadence.hpp"
 #include "play/input_manager.hpp"
 #include "play/session.hpp"
+#include "play/stream_recovery.hpp"
 #include "platform/video/provider.hpp"
 #include "platform/factory.hpp"
 
@@ -53,6 +54,9 @@ Connection::~Connection()
     }
     media.detach();
     ending.reset();
+    for (uint8_t slot = 1; slot < seatCount; slot++)
+        if (const auto seat = libchiaking::controllers::SeatNumber::create(slot))
+            vacate(*seat);
 }
 
 auto Connection::consoleStarter(std::shared_ptr<libchiaking::consoles::Console> console,
@@ -142,97 +146,10 @@ void Connection::sendInput(play::Session& running)
     }
     else
     {
-        if (NetCoopRelay::instance().role() == CoopRole::Host)
-        {
-            inputs[0].state().touches[0] = libchiaking::controllers::ControllerTouch{};
-            inputs[0].state().touches[1] = libchiaking::controllers::ControllerTouch{};
-        }
         media.UpdateControllerState(inputs[0]);
         uint8_t count = 1;
         media.UpdateSecondaryPads(inputs, count);
         couchPadCount = count;
-    }
-
-    auto& relay = NetCoopRelay::instance();
-    if (relay.role() == CoopRole::Guest)
-    {
-        relay.sendGuestInput(inputs[0].state());
-        return;
-    }
-    std::array<libchiaking::controllers::ControllerState, 4> seat_states{
-        inputs[0].state(), inputs[1].state(), inputs[2].state(), inputs[3].state()
-    };
-    std::array<bool, 4> has_remote_seat{false, false, false, false};
-    relay.routeHostInputs(seat_states, has_remote_seat);
-    for (uint8_t s = 0; s < 4; ++s)
-    {
-        if (s > 0 && !has_remote_seat[s] && s >= couchPadCount)
-            inputs[s].set_idle();
-        else
-            inputs[s].state() = seat_states[s];
-    }
-
-    static std::array<bool, 4> remote_seat_requested{false, false, false, false};
-    static std::array<int64_t, 4> assigned_profile_ids{0, 0, 0, 0};
-    const int64_t active_id = this->accounts.activeProfileId();
-
-    for (uint8_t slot = 1; slot < seatCount && slot < 4; ++slot)
-    {
-        const auto seat = libchiaking::controllers::SeatNumber::create(slot);
-        if (!seat) continue;
-        const auto seat_state = running.seats().seat(*seat).state();
-        if (seat_state == play::SeatState::empty)
-        {
-            remote_seat_requested[slot] = false;
-            assigned_profile_ids[slot] = 0;
-        }
-        if (has_remote_seat[slot])
-        {
-            if (couchPadCount < slot + 1)
-                couchPadCount = slot + 1;
-            if (!remote_seat_requested[slot] && seat_state == play::SeatState::empty)
-            {
-                remote_seat_requested[slot] = true;
-                std::optional<libchiaking::AccountId> seat_account;
-                if (ps5)
-                {
-                    for (const auto& prof : this->accounts.profiles())
-                    {
-                        if (!prof.account || prof.id == active_id) continue;
-                        bool in_use = false;
-                        for (uint8_t other = 1; other < 4; ++other)
-                        {
-                            if (other != slot && assigned_profile_ids[other] == prof.id)
-                            {
-                                in_use = true;
-                                break;
-                            }
-                        }
-                        if (in_use) continue;
-                        seat_account = prof.account;
-                        if (seat_account)
-                        {
-                            assigned_profile_ids[slot] = prof.id;
-                            break;
-                        }
-                    }
-                }
-                if (!ps5 || seat_account)
-                {
-                    const auto kind = ps5 ? libchiaking::controllers::ControllerKind::console_default
-                                          : libchiaking::controllers::ControllerKind::dualshock4;
-                    static_cast<void>(running.seats().add_player(*seat, kind, seat_account));
-                }
-            }
-        }
-        else if (remote_seat_requested[slot])
-        {
-            remote_seat_requested[slot] = false;
-            assigned_profile_ids[slot] = 0;
-            inputs[slot].set_idle();
-            if (seat_state != play::SeatState::empty)
-                static_cast<void>(running.seats().remove_player(*seat));
-        }
     }
 
     static_cast<void>(running.controllers().send(libchiaking::controllers::SeatNumber::first(), inputs[0].state()));
@@ -268,6 +185,11 @@ auto Connection::state() const -> std::optional<play::SessionState>
     return running->state();
 }
 
+auto Connection::streaming() const -> bool
+{
+    return StreamRecovery::sessionAlive(state());
+}
+
 bool Connection::submitLoginPin(libchiaking::AccessCode pin)
 {
     const auto running = session();
@@ -290,54 +212,98 @@ void Connection::setInputSuppressed(bool suppressed)
     inputSuppressed.store(suppressed, std::memory_order_release);
 }
 
+auto Connection::controllerKind() const -> libchiaking::controllers::ControllerKind
+{
+    return ps5 ? libchiaking::controllers::ControllerKind::console_default : libchiaking::controllers::ControllerKind::dualshock4;
+}
+
+auto Connection::entryFor(std::optional<accounts::ProfileId> profileId) const -> std::optional<CouchSeat>
+{
+    CouchSeat entry;
+    entry.phase = SeatPhase::Joining;
+    entry.profileId = profileId;
+    if (!ps5)
+        return entry;
+    const std::optional<accounts::Profile> profile = profileId ? this->accounts.findProfile(*profileId) : std::nullopt;
+    if (!profile)
+        return std::nullopt;
+    if (!profile->account)
+    {
+        log::error("Couch: profile {} has an invalid account id", profileId->value());
+        return std::nullopt;
+    }
+    entry.account = profile->account;
+    entry.accountLabel = profile->label();
+    return entry;
+}
+
 bool Connection::addPlayer(libchiaking::controllers::SeatNumber seat, std::optional<accounts::ProfileId> profileId)
 {
-    if (!this->platform.supplies(akira::platform::PlatformCapability::couch_seats))
-        return false;
-
     const auto running = session();
-    if (seat.is_first() || !running)
+    if (!this->platform.supplies(akira::platform::PlatformCapability::couch_seats) || seat.is_first() || !running
+        || seats[seat.index()].guest)
         return false;
-
-    std::optional<libchiaking::AccountId> account;
-    std::string label;
-    if (ps5)
-    {
-        const std::optional<accounts::Profile> profile = profileId ? this->accounts.findProfile(*profileId) : std::nullopt;
-        if (!profile)
-            return false;
-        account = profile->account;
-        if (!account)
-        {
-            log::error("Couch: profile {} has an invalid account id", profileId->value());
-            return false;
-        }
-        label = profile->label();
-    }
-
-    const auto kind = ps5 ? libchiaking::controllers::ControllerKind::console_default : libchiaking::controllers::ControllerKind::dualshock4;
-    const auto added = running->seats().add_player(seat, kind, account);
-    CouchSeat& entry = seats[seat.index()];
-    entry = CouchSeat{};
-    entry.accountLabel = label;
-    entry.profileId = profileId;
+    const std::optional<CouchSeat> entry = entryFor(profileId);
+    if (!entry)
+        return false;
+    CouchSeat& held = seats[seat.index()];
+    held = *entry;
+    const auto added = running->seats().add_player(seat, controllerKind(), entry->account);
     if (!added)
     {
         log::error("Couch: join for player {} refused: {}", seat.index() + 1, static_cast<int>(added.error()));
-        entry.phase = SeatPhase::Failed;
-        entry.refusal = play::SeatRefusal::not_sent(seat, play::EndReason::Cause::invalid_state);
+        held.phase = SeatPhase::Failed;
+        held.refusal = play::SeatRefusal::not_sent(seat, play::EndReason::Cause::invalid_state);
         return false;
     }
     log::info("Couch: requesting player {}", seat.index() + 1);
-    entry.phase = SeatPhase::Joining;
     return true;
+}
+
+auto Connection::holdGuestSeat(std::optional<accounts::ProfileId> profileId)
+    -> std::optional<libchiaking::kakusan::GuestSeating>
+{
+    std::optional<CouchSeat> entry = entryFor(profileId);
+    if (!entry || !session())
+        return std::nullopt;
+    CouchSeats* local = this->platform.couchSeats();
+    for (uint8_t slot = 1; slot < seatCount; slot++)
+    {
+        const auto seat = libchiaking::controllers::SeatNumber::create(slot);
+        if (!seat || seats[slot].phase != SeatPhase::Empty || (local && !local->reserveSeat(slot)))
+            continue;
+        entry->guest = true;
+        seats[slot] = *entry;
+        return libchiaking::kakusan::GuestSeating{ .controller = controllerKind(), .as = entry->account, .preferred = *seat };
+    }
+    return std::nullopt;
+}
+
+void Connection::guestSeated(libchiaking::controllers::SeatNumber seat)
+{
+    if (seats[seat.index()].guest)
+        seats[seat.index()].phase = SeatPhase::Playing;
+}
+
+void Connection::releaseGuestSeat(libchiaking::controllers::SeatNumber seat)
+{
+    if (seats[seat.index()].guest)
+        vacate(seat);
+}
+
+void Connection::vacate(libchiaking::controllers::SeatNumber seat)
+{
+    CouchSeats* local = this->platform.couchSeats();
+    if (local && seats[seat.index()].guest)
+        local->releaseSeat(static_cast<uint8_t>(seat.index()));
+    seats[seat.index()] = CouchSeat{};
 }
 
 void Connection::removePlayer(libchiaking::controllers::SeatNumber seat)
 {
-    if (seat.is_first())
+    if (seat.is_first() || seats[seat.index()].guest)
         return;
-    seats[seat.index()] = CouchSeat{};
+    vacate(seat);
     if (const auto running = session())
     {
         log::info("Couch: closing pad for player {}", seat.index() + 1);
@@ -397,8 +363,19 @@ bool Connection::seatPlaying(libchiaking::controllers::SeatNumber seat) const
 
 auto Connection::couchProfileChoices(libchiaking::controllers::SeatNumber seat) const -> std::vector<CouchProfileChoice>
 {
+    return seat.is_first() ? std::vector<CouchProfileChoice>() : profilesExcept(seat);
+}
+
+auto Connection::guestProfileChoices() const -> std::vector<CouchProfileChoice>
+{
+    return profilesExcept(std::nullopt);
+}
+
+auto Connection::profilesExcept(std::optional<libchiaking::controllers::SeatNumber> seat) const
+    -> std::vector<CouchProfileChoice>
+{
     std::vector<CouchProfileChoice> choices;
-    if (!ps5 || seat.is_first())
+    if (!ps5)
         return choices;
 
     const int64_t activeProfileId = this->accounts.activeProfileId();
@@ -408,7 +385,7 @@ auto Connection::couchProfileChoices(libchiaking::controllers::SeatNumber seat) 
         if (!id || profile.id == activeProfileId || !profile.account)
             continue;
         const bool assignedElsewhere = std::ranges::any_of(std::views::iota(uint8_t{1}, seatCount),
-            [&](uint8_t other) { return other != seat.index() && seats[other].phase != SeatPhase::Empty && seats[other].profileId == id; });
+            [&](uint8_t other) { return (!seat || other != seat->index()) && seats[other].phase != SeatPhase::Empty && seats[other].profileId == id; });
         if (!assignedElsewhere)
             choices.push_back({*id, profile.label(), profile.accountText(), profile.avatarUrl});
     }
@@ -453,24 +430,7 @@ void Connection::on_feedback(const libchiaking::controllers::ControllerFeedback&
         return;
     }
 
-    if (const auto* haptics = feedback.get<libchiaking::controllers::HapticAudio>())
-    {
-        if (haptics->playable())
-            media.HapticCB(haptics->pcm);
-    }
-    else if (const auto* rumble = feedback.get<libchiaking::controllers::Rumble>())
-    {
-        media.SetRumble(rumble->left, rumble->right);
-    }
-    else if (feedback.get<libchiaking::controllers::MotionReset>())
-    {
-        if (auto* input = media.getInputManager())
-            input->resetMotionControls();
-    }
-    else
-    {
-        media.ApplyPadFeedback(feedback);
-    }
+    media.feel(feedback);
 }
 
 void Connection::routeCouchFeedback(const libchiaking::controllers::ControllerFeedback& feedback)

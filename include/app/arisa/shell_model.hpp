@@ -17,7 +17,7 @@ namespace akira::app::arisa {
 class ShellModel {
 public:
     enum class Phase { Starting, Restricted, Home, Connecting, Streaming };
-    enum class Page { Consoles, Trophies };
+    enum class Page { Consoles, Trophies, JoinStream };
 
     struct Ending {
         std::string title;

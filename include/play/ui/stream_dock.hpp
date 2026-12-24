@@ -22,6 +22,7 @@
 #include "play/volume.hpp"
 #include "play/diagnostics_appearance.hpp"
 #include "play/diagnostics_report.hpp"
+#include "play/ui/share_model.hpp"
 #include "play/ui/couch.hpp"
 #include "play/ui/mapping.hpp"
 #include "play/ui/stream_commands.hpp"
@@ -35,7 +36,7 @@ namespace akira::play::ui {
 
 class StreamDock final : public ::arisa::composition::Component {
 public:
-    enum class Panel { Stream, Colour, Sound, Statistics, Controls, Players, Session };
+    enum class Panel { Stream, Colour, Sound, Statistics, Controls, Players, Share, Session };
 
     static constexpr float panelWidth = 700.0F;
 
@@ -82,7 +83,7 @@ public:
         Couch* couch, const app::Strings& strings);
     StreamDock(Session session, StreamCommands& commands, settings::ui::ControlOptions& controlOptions,
         settings::ui::PictureOptions* picture, settings::ui::SoundOptions* sound, Mapping& mapping, Couch* couch,
-        const app::Strings& strings);
+        const app::Strings& strings, ShareModel* share = nullptr);
 
     bool operator==(const StreamDock& other) const = default;
 
@@ -139,6 +140,7 @@ private:
     settings::ui::SoundOptions* sound = nullptr;
     Mapping* mapping;
     Couch* couch;
+    ShareModel* share = nullptr;
     const app::Strings* strings;
 };
 

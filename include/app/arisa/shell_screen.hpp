@@ -18,6 +18,7 @@
 #include "consoles/ui/console_commands.hpp"
 #include "consoles/ui/console_shelf.hpp"
 #include "play/ui/connecting_screen.hpp"
+#include "play/ui/share_join.hpp"
 #include "play/ui/stream_commands.hpp"
 #include "settings/ui/settings_screen.hpp"
 
@@ -41,6 +42,7 @@ public:
         const ArtSession* art = nullptr;
         consoles::ui::RecentShelf* recent = nullptr;
         trophies::ui::TrophyModel* trophies = nullptr;
+        play::ui::ShareJoin* share = nullptr;
     };
 
     static constexpr float pageLeading = 112.0F;

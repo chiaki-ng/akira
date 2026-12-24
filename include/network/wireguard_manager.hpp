@@ -48,6 +48,9 @@ public:
     std::string getLastError() const;
     auto homeNetwork(const std::string& consoleAddress) -> libchiaking::consoles::HomeNetwork;
     auto discoveryNetwork() -> libchiaking::consoles::HomeNetwork;
+    auto sharedNetwork() -> libchiaking::consoles::HomeNetwork;
+    auto tunnelAddress() const -> std::optional<libchiaking::platform::IpAddress>;
+    auto carries(const libchiaking::platform::IpAddress& address) const -> bool;
     auto tunnels(const std::string& consoleAddress) const -> bool;
     auto allowedHosts() const -> std::vector<libchiaking::platform::IpAddress>;
 
@@ -64,6 +67,7 @@ private:
     static auto readSecret(const std::string& path) -> std::optional<libchiaking::SecretString>;
     static auto terminated(std::string_view value) -> libchiaking::SecretString;
     static std::optional<uint16_t> uint16Of(std::string_view text);
+    auto allowedRoutes() const -> std::vector<RoutingNetworkProvider::Prefix>;
     auto routesFor(const std::string& consoleAddress) const -> std::vector<RoutingNetworkProvider::Prefix>;
 
     play::ChiakiCore& core;

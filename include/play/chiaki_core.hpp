@@ -9,6 +9,7 @@
 
 #include <libchiaking/catalog_types.hpp>
 #include <libchiaking/chiaki_ng.hpp>
+#include <libchiaking/kakusan.hpp>
 #include <libchiaking/play_types.hpp>
 #include <libchiaking/platform/stock_providers.hpp>
 #include <libchiaking/platform/defaults.hpp>
@@ -56,6 +57,7 @@ public:
     auto crypto() noexcept -> libchiaking::platform::CryptoProvider& { return cryptoProvider; }
     auto network() noexcept -> libchiaking::platform::NetworkProvider& { return factory.network(); }
     auto http() noexcept -> libchiaking::platform::SelectedCurlHttpProvider& { return httpProvider; }
+    auto gateway() noexcept -> libchiaking::platform::GatewayProvider* { return gatewayProvider.get(); }
     auto log() noexcept -> log::CoreLog& { return coreLog; }
     auto records() noexcept -> libchiaking::platform::RecordStore& { return recordStore; }
 
@@ -74,6 +76,15 @@ private:
         auto save(libchiaking::catalog::ServiceGeneration service,
             std::span<const libchiaking::play::DatacenterMeasurement> measurements)
             -> libchiaking::Expected<void, Error> override;
+    };
+
+    class UnkeptDevices final : public libchiaking::kakusan::DeviceStore {
+    public:
+        auto load_identity() -> libchiaking::Expected<std::optional<libchiaking::kakusan::SavedIdentity>, Error> override;
+        auto save_identity(const libchiaking::kakusan::SavedIdentity& identity) -> libchiaking::Expected<void, Error> override;
+        auto load_devices() -> libchiaking::Expected<std::vector<libchiaking::kakusan::SavedDevice>, Error> override;
+        auto save(const libchiaking::kakusan::SavedDevice& device) -> libchiaking::Expected<void, Error> override;
+        auto remove(const libchiaking::kakusan::IdentityKey& key) -> libchiaking::Expected<void, Error> override;
     };
 
     static auto transportSettings() noexcept -> libchiaking::platform::HttpTransportSettings;
@@ -97,9 +108,11 @@ private:
     libchiaking::platform::SystemSecureRandom secureRandom;
     libchiaking::platform::libnx::LibnxCryptoProvider cryptoProvider{secureRandom};
     std::unique_ptr<libchiaking::platform::GatewayProvider> gatewayProvider;
+    libchiaking::platform::mbedtls::MbedTlsSecureDatagramProvider secureDatagrams;
     libchiaking::platform::DefaultPlatformFactory factory;
     libchiaking::platform::DefaultStorageProvider recordStore;
     UnkeptDatacenters datacenters;
+    UnkeptDevices devices;
     libchiaking::Expected<libchiaking::ChiakiNg, Missing> chiakiNg;
     std::optional<accounts::Accounts> psnAccounts;
 };

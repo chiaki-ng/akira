@@ -22,6 +22,7 @@ namespace akira::play::ui {
 class ConnectingScreen final : public ::arisa::composition::Component {
 public:
     enum class Capsule { Done, Active, Waiting };
+    enum class Detail { Stages, Log, Waiting };
 
     static constexpr float titleSize = 30.0F;
     static constexpr float titleTracking = -0.7F;
@@ -68,7 +69,8 @@ public:
         int steps = ConnectFlow::stageCount;
         std::string activity;
         std::string details;
-        bool stages = true;
+        std::string address;
+        Detail detail = Detail::Stages;
         std::vector<std::string> log;
 
         friend bool operator==(const Progress&, const Progress&) = default;
@@ -87,6 +89,9 @@ private:
     auto bar() const -> ::arisa::composition::Element;
     auto operation() const -> ::arisa::composition::Element;
     auto stagesShown() const -> ::arisa::composition::Element;
+    auto waitingShown() const -> ::arisa::composition::Element;
+    auto detailShown() const -> ::arisa::composition::Element;
+    auto title() const -> std::string;
     auto logShown() const -> ::arisa::composition::Element;
     static auto pill(Capsule state) -> ::arisa::composition::Element;
     auto layered(::arisa::composition::Context& context) const -> ::arisa::composition::Element;
