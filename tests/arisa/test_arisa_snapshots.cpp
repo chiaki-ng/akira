@@ -69,6 +69,7 @@
 #include "consoles/ui/recent_shelf.hpp"
 #include "consoles/ui/console_shelf.hpp"
 #include "fake_account_desk.hpp"
+#include "fake_share_table.hpp"
 #include "fake_couch_table.hpp"
 #include "fake_ui_dispatcher.hpp"
 #include "log/ui/log_shelf.hpp"
@@ -396,7 +397,11 @@ public:
     std::optional<float> uiScale;
     std::optional<arisa::theme::DynamicTypeSize> typeSize;
 
-    auto shell() -> composition::Element { return ShellScreen(model, notices, parts, *strings); }
+    auto shell() -> composition::Element
+    {
+        parts.share = &joinModel;
+        return ShellScreen(model, notices, parts, *strings);
+    }
 
     auto consoleCard(const akira::consoles::ui::ConsoleShelf::Card& card,
         std::optional<akira::consoles::ui::RecentShelf::Banner> banner) -> composition::Element
@@ -438,6 +443,12 @@ public:
     }
 
     void checkNat() { nat->start(); }
+
+    auto type(std::string_view key, std::string text) -> bool
+    {
+        providers.text_input().push(std::move(text));
+        return press(key) && settle(30);
+    }
 
     auto press(std::string_view key) -> bool
     {
@@ -561,6 +572,19 @@ public:
                     .opening = Control::Players,
                 },
                 streamCommands, controls, mapping, &*couch, *strings));
+    }
+
+    auto shareDock() -> composition::Element
+    {
+        using Control = akira::play::StreamControls::Control;
+        return components::ZStack(components::ZStackOptions{ .alignment = composition::Alignment::bottom }, video(),
+            akira::play::ui::StreamDock(
+                akira::play::ui::StreamDock::Session{
+                    .console = "Living room",
+                    .controls = { Control::Power },
+                    .diagnostics = {},
+                },
+                streamCommands, controls, nullptr, nullptr, mapping, nullptr, *strings, &share.emplace(shareTable, *strings)));
     }
 
     auto overVideo(composition::Element shown) -> composition::Element
@@ -790,6 +814,10 @@ public:
     auto accountModel() -> akira::accounts::ui::AccountModel& { return *accounts; }
     auto accountDesk() -> tests::FakeAccountDesk& { return desk; }
     auto table() -> tests::FakeCouchTable& { return couchTable; }
+    auto text() const -> const akira::app::Strings& { return *strings; }
+    auto shareJoin() -> akira::play::ui::ShareJoin& { return joinModel; }
+    auto shareSeats() -> tests::FakeShareTable& { return shareTable; }
+    auto shareModel() -> akira::play::ui::ShareModel& { return *share; }
     auto text() -> const StringCatalog& { return *strings; }
 
     ShellModel model;
@@ -903,6 +931,10 @@ private:
     std::optional<runtime::InputBlock> streamBlocked;
     std::optional<runtime::InputPassthrough> dockPassed;
     tests::FakeCouchTable couchTable;
+    tests::FakeShareTable shareTable;
+    tests::FakeShareDoor shareDoor;
+    akira::play::ui::ShareJoin joinModel{ shareDoor };
+    std::optional<akira::play::ui::ShareModel> share;
     std::optional<akira::play::ui::Couch> couch;
     tests::FakeAccountDesk desk;
     std::optional<akira::accounts::ui::AccountModel> accounts;
@@ -1497,6 +1529,130 @@ TEST(arisa_stream_dock_focus_moves_with_the_dock_buttons)
     CHECK(shots.shows("stream-dock.akira/diagnostics/level"));
 }
 
+TEST(arisa_shot_share_guest_waits)
+{
+    Shots shots;
+    shots.model.ready();
+    const std::string console = shots.text().format("akira/share/hosted_by", "203.0.113.7");
+    shots.model.connecting(console);
+    const auto show = [&shots, &console](const char* key) {
+        const std::string status = shots.text().text(key);
+        shots.model.stage(akira::play::ui::ConnectingScreen::Progress{
+            .console = console, .status = status, .detail = akira::play::ui::ConnectingScreen::Detail::Waiting });
+    };
+    show("akira/share/joining");
+    REQUIRE(shots.start(shots.shell()));
+    CHECK(shots.shows("connecting.status"));
+    CHECK(shots.write("share_guest_joining"));
+    shots.model.stage(akira::play::ui::ConnectingScreen::Progress{ .console = console,
+        .status = shots.text().text("akira/share/reply_address"), .details = shots.text().text("akira/share/reply_address_hint"),
+        .address = "198.51.100.24:40123", .detail = akira::play::ui::ConnectingScreen::Detail::Waiting });
+    REQUIRE(shots.settle());
+    CHECK(shots.shows("connecting.address"));
+    CHECK(shots.write("share_guest_address"));
+    show("akira/share/awaiting_seat");
+    REQUIRE(shots.settle());
+    CHECK(shots.write("share_guest_awaiting"));
+}
+
+TEST(arisa_shot_share_host)
+{
+    using akira::play::share::GuestId;
+    using akira::play::share::GuestStep;
+    using akira::play::share::Holepunch;
+    using Port = akira::play::share::ShareTable::Port;
+    Shots shots;
+    REQUIRE(shots.start(shots.shareDock()));
+    CHECK(shots.write("share_idle"));
+    REQUIRE(shots.press("share.host"));
+    CHECK(!shots.shows("share.holepunch"));
+    CHECK(!shots.shows("share.open-port"));
+    CHECK(shots.write("share_open"));
+    const auto redraw = [&shots] {
+        shots.shareModel().tick();
+        return shots.settle();
+    };
+    shots.shareModel().useHolepunch();
+    REQUIRE(shots.settle());
+    CHECK(shots.write("share_holepunch_asking"));
+    shots.shareSeats().open.holepunch
+        = Holepunch{ .address = Holepunch::Address::Known, .seen = libchiaking::platform::SocketEndpoint{
+                         .address = libchiaking::platform::IpAddress::ipv4({ 203, 0, 113, 7 }), .port = 51820 } };
+    REQUIRE(redraw());
+    CHECK(shots.shows("share.guest-address"));
+    CHECK(shots.shows("share.guest-port"));
+    CHECK(shots.write("share_holepunch"));
+    CHECK(shots.shows("share.connect-guest"));
+    shots.shareSeats().open.holepunch->call = Holepunch::Call::Calling;
+    REQUIRE(redraw());
+    CHECK(!shots.shows("share.connect-guest"));
+    CHECK(shots.write("share_holepunch_calling"));
+    REQUIRE(shots.press("share.cancel-call"));
+    REQUIRE(redraw());
+    CHECK(shots.shows("share.connect-guest"));
+    shots.shareSeats().open.tunnel = "10.8.0.2";
+    shots.shareSeats().open.holepunch->portsDiffer = true;
+    shots.shareSeats().open.holepunch->call = Holepunch::Call::Unanswered;
+    shots.shareSeats().listed = { { .id = GuestId{ 1 }, .step = GuestStep::Playing,
+                                     .seat = libchiaking::controllers::SeatNumber::create(1) },
+        { .id = GuestId{ 2 }, .step = GuestStep::Waiting }, { .id = GuestId{ 3 }, .step = GuestStep::Connecting } };
+    REQUIRE(redraw());
+    CHECK(shots.write("share_holepunch_unanswered"));
+    shots.shareModel().usePort();
+    REQUIRE(shots.settle());
+    shots.shareSeats().open.port = Port::Closed;
+    shots.shareSeats().open.address = "203.0.113.7";
+    REQUIRE(redraw());
+    CHECK(shots.write("share_port_closed"));
+    shots.shareSeats().open.port = Port::Open;
+    shots.shareSeats().open.address = "203.0.113.7";
+    shots.shareSeats().choices = { akira::play::CouchProfileChoice{
+        .profileId = tests::FakeCouchTable::profile(7), .label = "mika" } };
+    REQUIRE(redraw());
+    CHECK(shots.shows("share.remove.1"));
+    CHECK(shots.write("share_port_open"));
+    REQUIRE(shots.press("share.give.2"));
+    CHECK(shots.shows("share.profile.7"));
+    CHECK(shots.write("share_profile"));
+}
+
+TEST(arisa_shot_share_page)
+{
+    Shots shots;
+    shots.showConsoles({ Shots::facts("Living room", true, true, false) });
+    shots.model.ready();
+    REQUIRE(shots.start(shots.shell()));
+    shots.model.show(ShellModel::Page::JoinStream);
+    REQUIRE(shots.settle());
+    CHECK(shots.shows("share.join.address"));
+    CHECK(shots.shows("share.join.port"));
+    CHECK(shots.shows("share.join.code"));
+    CHECK(!shots.shows("consoles.grid"));
+    CHECK(shots.write("share_page"));
+    shots.shareJoin().submit("192.168.20.31", "", "ABC");
+    REQUIRE(shots.settle());
+    CHECK(shots.shows("share.join.problem"));
+    CHECK(shots.write("share_page_problem"));
+}
+
+TEST(arisa_share_page_sends_the_port_that_was_typed)
+{
+    Shots shots;
+    shots.model.ready();
+    REQUIRE(shots.start(shots.shell()));
+    shots.model.show(ShellModel::Page::JoinStream);
+    REQUIRE(shots.settle());
+    CHECK(shots.type("share.join.address", "140.228.89.235"));
+    CHECK(shots.type("share.join.port", "39298"));
+    CHECK(shots.type("share.join.code", "VD854TKL"));
+    CHECK(shots.press("share.join.submit"));
+    const auto view = shots.shareJoin().view().get();
+    CHECK(!view.problem.has_value());
+    CHECK(view.host == "140.228.89.235");
+    CHECK(view.port == "39298");
+    CHECK(view.code == "VD854TKL");
+}
+
 TEST(arisa_shot_couch_players)
 {
     Shots shots;
@@ -1728,7 +1884,7 @@ TEST(arisa_shot_connecting_log_and_login_pin)
     shots.model.ready();
     shots.showHouse();
     shots.model.connecting("Living room");
-    akira::play::ui::ConnectingScreen::Progress shown{ .console = "Living room", .stages = false };
+    akira::play::ui::ConnectingScreen::Progress shown{ .console = "Living room", .detail = akira::play::ui::ConnectingScreen::Detail::Log };
     for (const char* line : { "21:40:12 Starting connection...", "21:40:12 [ARISA] starting stream to Living room",
              "21:40:12 [SESSION] requesting session at 192.168.20.40", "21:40:13 [SESSION] ctrl connected, auth ok",
              "21:40:13 [TAKION] negotiating protocol version 12", "21:40:13 [TAKION] measuring the connection",

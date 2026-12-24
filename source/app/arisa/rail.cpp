@@ -192,6 +192,7 @@ auto Rail::pages(const ShellModel::View& view) -> std::vector<ShellModel::Page>
     std::vector<ShellModel::Page> shown{ ShellModel::Page::Consoles };
     if (view.trophiesOffered)
         shown.push_back(ShellModel::Page::Trophies);
+    shown.push_back(ShellModel::Page::JoinStream);
     return shown;
 }
 
@@ -200,6 +201,7 @@ auto Rail::title(ShellModel::Page page) const -> std::string
     switch (page)
     {
         case ShellModel::Page::Consoles: return strings->text("akira/tabs/consoles");
+        case ShellModel::Page::JoinStream: return strings->text("akira/share/join_title");
         case ShellModel::Page::Trophies: return strings->text("akira/tabs/trophies");
     }
     return {};
@@ -210,6 +212,7 @@ auto Rail::symbol(ShellModel::Page page) -> std::string
     switch (page)
     {
         case ShellModel::Page::Consoles: return "sports_esports";
+        case ShellModel::Page::JoinStream: return "lan";
         case ShellModel::Page::Trophies: return "trophy";
     }
     return "circle";

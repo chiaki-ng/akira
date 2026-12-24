@@ -40,36 +40,36 @@ auto SeatBoard::tone(SeatPhase phase) -> Tone
     return Tone::Neutral;
 }
 
-auto SeatBoard::failure(const CouchSeat& seat) const -> std::string
+auto SeatBoard::failure(const app::Strings& strings, const CouchSeat& seat) -> std::string
 {
     using Kind = libchiaking::play::SeatRefusal::Kind;
     if (seat.dropped)
-        return strings->text("akira/couch/failed_released");
+        return strings.text("akira/couch/failed_released");
     if (!seat.refusal)
-        return strings->text("akira/couch/failed_refused");
+        return strings.text("akira/couch/failed_refused");
     switch (seat.refusal->kind())
     {
-        case Kind::timed_out: return strings->text("akira/couch/failed_timed_out");
-        case Kind::account_not_on_console: return strings->text("akira/couch/failed_not_on_console");
-        case Kind::passcode_attempts_used: return strings->text("akira/couch/failed_passcodes");
-        case Kind::not_sent: return strings->text("akira/couch/failed_not_sent");
-        case Kind::no_free_seat: return strings->text("akira/couch/failed_no_seat");
+        case Kind::timed_out: return strings.text("akira/couch/failed_timed_out");
+        case Kind::account_not_on_console: return strings.text("akira/couch/failed_not_on_console");
+        case Kind::passcode_attempts_used: return strings.text("akira/couch/failed_passcodes");
+        case Kind::not_sent: return strings.text("akira/couch/failed_not_sent");
+        case Kind::no_free_seat: return strings.text("akira/couch/failed_no_seat");
         case Kind::refused_by_console: break;
     }
-    return strings->format("akira/couch/failed_status", static_cast<int>(seat.refusal->console_status().value_or(0)));
+    return strings.format("akira/couch/failed_status", static_cast<int>(seat.refusal->console_status().value_or(0)));
 }
 
-auto SeatBoard::status(int player, const CouchSeat& seat) const -> std::string
+auto SeatBoard::status(const app::Strings& strings, int player, const CouchSeat& seat) -> std::string
 {
     switch (seat.phase)
     {
-        case SeatPhase::Playing: return strings->format("akira/couch/player_ready", player);
-        case SeatPhase::Passcode: return strings->text("akira/couch/passcode_wait");
-        case SeatPhase::Failed: return failure(seat);
+        case SeatPhase::Playing: return strings.format("akira/couch/player_ready", player);
+        case SeatPhase::Passcode: return strings.text("akira/couch/passcode_wait");
+        case SeatPhase::Failed: return failure(strings, seat);
         case SeatPhase::Empty:
         case SeatPhase::Joining: break;
     }
-    return strings->text("akira/couch/joining");
+    return strings.text("akira/couch/joining");
 }
 
 auto SeatBoard::withAccount(const std::string& text, libchiaking::controllers::SeatNumber slot) const -> std::string
@@ -84,7 +84,12 @@ auto SeatBoard::withAccount(const std::string& text, libchiaking::controllers::S
 
 auto SeatBoard::taken(libchiaking::controllers::SeatNumber slot) const -> bool
 {
-    return std::ranges::find(roster, slot, &Seated::slot) != roster.end();
+    return guestAt(slot) || std::ranges::find(roster, slot, &Seated::slot) != roster.end();
+}
+
+auto SeatBoard::guestAt(libchiaking::controllers::SeatNumber slot) const -> bool
+{
+    return table->seat(slot).guest;
 }
 
 auto SeatBoard::hasProfiles(libchiaking::controllers::SeatNumber slot) const -> bool
@@ -111,12 +116,12 @@ auto SeatBoard::lowestOpen() const -> std::optional<libchiaking::controllers::Se
 
 auto SeatBoard::seated() const -> int
 {
-    return 1 + static_cast<int>(roster.size());
+    return 1 + static_cast<int>(std::ranges::count_if(addedSeats(), [this](const auto& slot) { return taken(slot); }));
 }
 
 auto SeatBoard::full() const -> bool
 {
-    return roster.size() >= CouchTable::seatCount - 1U;
+    return !lowestOpen().has_value();
 }
 
 auto SeatBoard::rows() const -> std::vector<Row>
@@ -139,10 +144,22 @@ auto SeatBoard::rows() const -> std::vector<Row>
         shown.push_back(Row{ .slot = seated.slot,
             .player = player,
             .device = seated.label,
-            .status = withAccount(status(player, seat), seated.slot),
+            .status = withAccount(status(*strings, player, seat), seated.slot),
             .tone = tone(seat.phase),
             .action = action,
             .pad = seated.pad });
+    }
+    for (const libchiaking::controllers::SeatNumber slot : addedSeats())
+    {
+        if (!guestAt(slot))
+            continue;
+        const CouchSeat seat = table->seat(slot);
+        const int player = slot.index() + 1;
+        shown.push_back(Row{ .slot = slot,
+            .player = player,
+            .device = strings->text("akira/share/remote_player"),
+            .status = withAccount(status(*strings, player, seat), slot),
+            .tone = tone(seat.phase) });
     }
     const std::optional<libchiaking::controllers::SeatNumber> invite = lowestOpen();
     for (const libchiaking::controllers::SeatNumber slot : addedSeats())

@@ -24,6 +24,9 @@
 #include "log/log_tail.hpp"
 #include "play/connect_flow.hpp"
 #include "play/connection.hpp"
+#include "play/share/share_door.hpp"
+#include "play/share/share_guest.hpp"
+#include "play/share/invitation.hpp"
 #include "play/session_ending.hpp"
 #include "play/stream_launcher.hpp"
 #include "play/ui/connecting_screen.hpp"
@@ -31,6 +34,8 @@
 #include "play/menu_hold.hpp"
 #include "play/diagnostics_report.hpp"
 #include "play/stream_controls.hpp"
+#include "play/stream_link.hpp"
+#include "play/ui/share_model.hpp"
 #include "play/ui/couch.hpp"
 #include "play/ui/mapping.hpp"
 #include "play/ui/stream_commands.hpp"
@@ -48,11 +53,14 @@ class Notifier;
 
 namespace akira::app::arisa {
 
+class ShareBridge;
 class CouchBridge;
 class ShellModel;
 class Window;
 
 class StreamDriver final : public play::ConnectionListener,
+                           public play::share::ShareGuestListener,
+                           public play::share::ShareDoor,
                            public play::ui::StreamCommands,
                            public consoles::ui::ConsoleStarter,
                            public std::enable_shared_from_this<StreamDriver> {
@@ -62,9 +70,13 @@ public:
         play::ui::Couch* model = nullptr;
     };
 
+    struct ShareModel {
+        ShareBridge* table;
+        play::ui::ShareModel* model;
+    };
 
     StreamDriver(Services& services, StreamStage& stage, Window& window, ShellModel& model, Notifier& notifier, settings::ui::ControlOptions& controlOptions, settings::ui::PictureOptions& picture,
-        settings::ui::SoundOptions& sound, play::ui::Mapping& mapping, Couch couch, std::function<void()> ended);
+        settings::ui::SoundOptions& sound, play::ui::Mapping& mapping, Couch couch, ShareModel share, std::function<void()> ended);
     ~StreamDriver() override;
 
     StreamDriver(const StreamDriver&) = delete;
@@ -72,11 +84,13 @@ public:
 
     void watchFocus();
     void start(consoles::Host& host) override;
+    auto lastHost() const -> std::string override;
+    void join(play::share::Invitation invitation) override;
     void prepare(const consoles::Host& target, std::string activity) override;
     bool prepared(const consoles::Host& target) const override;
     void tick();
     void padArrived(play::PadId pad);
-    auto active() const -> bool { return connection != nullptr; }
+    auto active() const -> bool { return link != nullptr; }
 
     void cancel() override;
     void reconnect() override;
@@ -91,6 +105,12 @@ public:
     auto diagnostics() -> play::DiagnosticsReport override;
     void submitLoginPin(libchiaking::AccessCode pin) override;
     void cancelLoginPin() override;
+
+    void onHostSilent(const std::string& address) override;
+    void onHostReached() override;
+    void onSeatAwaited() override;
+    void onHostStream(const play::share::HostStream& stream) override;
+    void onHostGone(play::share::GuestFlow::Ending ending) override;
 
     void onConnectProgress(const libchiaking::play::ConnectProgress& progress) override;
     void onPlaying() override;
@@ -133,6 +153,11 @@ private:
     void focusChanged(bool focused);
     static auto overlayMode(play::DiagnosticsAppearance::Level level) -> play::StatsOverlayMode;
     void stop();
+    void endHosting();
+    enum class GuestWait { Host, Reply, Seat };
+
+    static auto endingKey(play::share::GuestFlow::Ending ending) -> const char*;
+    static auto guestWaitKey(GuestWait wait) -> const char*;
     void endAttempt();
     auto offersRest() const -> bool;
     void askRest();
@@ -149,13 +174,19 @@ private:
     settings::ui::SoundOptions& sound;
     play::ui::Mapping& mapping;
     Couch couch;
+    ShareModel share;
     Notifier& notifier;
     std::function<void()> ended;
     StreamHud hud;
     play::StreamControls controls;
     play::MenuHold menuHold;
     play::ConnectFlow flow;
+    std::shared_ptr<play::StreamLink> link;
     std::shared_ptr<play::Connection> connection;
+    std::shared_ptr<play::share::ShareGuest> guest;
+    GuestWait guestWait = GuestWait::Host;
+    std::string ownAddress;
+    std::optional<play::share::Invitation> invitation;
     std::optional<BackgroundWork::Pause> backgroundPause;
     std::optional<consoles::DiscoveryGate::Hold> discoveryHold;
     std::optional<libchiaking::AccessCode> typedPin;

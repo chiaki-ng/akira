@@ -17,6 +17,8 @@
 #include "app/ui_window.hpp"
 #include "play/audio_worker.hpp"
 #include "play/colour_adjustments.hpp"
+#include "play/share/guest_stage.hpp"
+#include "play/share/host_stream.hpp"
 #include "play/rumble_profile.hpp"
 #include "platform/feedback/provider.hpp"
 #include "play/stream_stats.hpp"
@@ -42,7 +44,7 @@ class HapticManager;
 class InputManager;
 class StreamState;
 
-class Session
+class Session final : public share::GuestStage
 {
 private:
     akira::platform::PlatformFactory& m_platform;
@@ -116,11 +118,15 @@ public:
 
     void applyRumbleProfile(const RumbleProfile& profile);
 
-    ~Session();
+    ~Session() override;
 
-    void describeStream(const libchiaking::media::StreamDescription& description);
-    libchiaking::media::VideoResult submitVideo(const libchiaking::media::VideoUnit& unit);
-    libchiaking::media::AudioResult submitAudio(const libchiaking::media::AudioUnit& unit);
+    void describeStream(const libchiaking::media::StreamDescription& description) override;
+    libchiaking::media::VideoResult submitVideo(const libchiaking::media::VideoUnit& unit) override;
+    libchiaking::media::AudioResult submitAudio(const libchiaking::media::AudioUnit& unit) override;
+    void feel(const libchiaking::controllers::ControllerFeedback& feedback) override;
+    void readPad(libchiaking::controllers::ControllerInput& input) override { UpdateControllerState(input); }
+    void releasePad() override { forgetTouches(); }
+    [[nodiscard]] bool openGuestStream(const share::HostStream& stream, const std::string& context);
     bool initVideo(int video_width, int video_height);
     bool initAVCodec(bool hevc, bool ps5, int video_width = 0, int video_height = 0);
     bool freeVideo();

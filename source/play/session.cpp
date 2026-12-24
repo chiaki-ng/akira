@@ -267,6 +267,39 @@ void Session::ApplyPadFeedback(const libchiaking::controllers::ControllerFeedbac
         m_pad_feedback->apply(feedback);
 }
 
+void Session::feel(const libchiaking::controllers::ControllerFeedback& feedback)
+{
+    if (const auto* haptics = feedback.get<libchiaking::controllers::HapticAudio>())
+    {
+        if (haptics->playable())
+            HapticCB(haptics->pcm);
+    }
+    else if (const auto* rumble = feedback.get<libchiaking::controllers::Rumble>())
+        SetRumble(rumble->left, rumble->right);
+    else if (feedback.get<libchiaking::controllers::MotionReset>())
+    {
+        if (m_input_manager)
+            m_input_manager->resetMotionControls();
+    }
+    else
+        ApplyPadFeedback(feedback);
+}
+
+bool Session::openGuestStream(const share::HostStream& stream, const std::string& context)
+{
+    const int width = static_cast<int>(stream.width);
+    const int height = static_cast<int>(stream.height);
+    if (m_input_manager)
+        m_input_manager->setTargetPS5(stream.ps5);
+    setRequestedProfile(width, height, 0, 0, stream.hevc);
+    if (!initAVCodec(stream.hevc, stream.ps5, width, height) || !initVideo(width, height))
+        return false;
+    describeStream(stream.description);
+    setConnectionContext(context);
+    startStreamTimer();
+    return true;
+}
+
 void Session::HapticCB(std::span<const std::byte> pcm)
 {
     if (m_haptic_manager)
