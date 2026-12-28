@@ -64,7 +64,7 @@ bool Session::configureAudio(const libchiaking::media::AudioFormat& format, bool
     m_audio_decoder.emplace(std::move(created).value());
     m_audio.close();
     const auto opened = m_audio.open(static_cast<unsigned int>(m_audio_decoder->output_channels()),
-                                     m_audio_decoder->sample_rate());
+                                     m_audio_decoder->sample_rate(), m_audio_cushion);
     m_audio_open.store(opened.has_value(), std::memory_order_release);
     if (!opened)
         log::error("Stream audio output refused {} channels at {} Hz: {}", m_audio_decoder->output_channels(),
@@ -247,6 +247,7 @@ bool Session::freeVideo()
     m_audio_decoder.reset();
     m_audio_open.store(false, std::memory_order_release);
     m_audio.close();
+    m_audio_cushion = AudioOutput::Cushion::Direct;
 
     resetStreamStats();
 
@@ -294,6 +295,7 @@ bool Session::openGuestStream(const share::HostStream& stream, const std::string
     setRequestedProfile(width, height, 0, 0, stream.hevc);
     if (!initAVCodec(stream.hevc, stream.ps5, width, height) || !initVideo(width, height))
         return false;
+    m_audio_cushion = AudioOutput::Cushion::Shared;
     describeStream(stream.description);
     setConnectionContext(context);
     startStreamTimer();

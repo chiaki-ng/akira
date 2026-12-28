@@ -15,6 +15,7 @@
 
 #include "app/exception.hpp"
 #include "app/ui_window.hpp"
+#include "play/audio_output.hpp"
 #include "play/audio_worker.hpp"
 #include "play/colour_adjustments.hpp"
 #include "play/share/guest_stage.hpp"
@@ -38,7 +39,6 @@ class DeveloperSettings;
 
 namespace akira::play {
 
-class AudioOutput;
 class ControllerSettings;
 class HapticManager;
 class InputManager;
@@ -54,6 +54,7 @@ private:
     std::atomic<bool> quit = false;
 
     AudioOutput& m_audio;
+    AudioOutput::Cushion m_audio_cushion = AudioOutput::Cushion::Direct;
     std::atomic<bool> m_audio_open{false};
     std::unique_ptr<HapticManager> m_haptic_manager;
     std::unique_ptr<InputManager> m_input_manager;
