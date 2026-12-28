@@ -65,7 +65,10 @@ auto ShareBridge::guestEnvironment(Services& services, const libchiaking::platfo
         }
     }
     if (services.wireGuard.carries(host))
+    {
         made.chosen = services.wireGuard.sharedNetwork();
+        made.tunnel = services.wireGuard.tunnelAddress();
+    }
     else if (network::PublicAddress::reachable(host))
         made.stunServers = addressServers();
     return made;

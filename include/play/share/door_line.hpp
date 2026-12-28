@@ -21,7 +21,6 @@ class DoorLine {
 public:
     using Address = libchiaking::platform::IpAddress;
     using Endpoint = libchiaking::platform::SocketEndpoint;
-    static constexpr std::size_t receiveBuffer = 1024 * 1024;
 
     using Carrier = std::function<bool(std::span<const std::byte>)>;
 
@@ -53,6 +52,7 @@ public:
 
     static auto hostAddress() -> Address;
     static auto guestAddress(const Nonce& guest) -> Address;
+    [[nodiscard]] static auto widen(libchiaking::platform::UdpSocket& socket) -> bool;
 
     auto address() const -> const Address& { return own; }
 
@@ -70,6 +70,8 @@ public:
 
 private:
     static constexpr std::uint16_t firstFreePort = 49152;
+    static constexpr std::size_t largestReceiveBuffer = 1024 * 1024;
+    static constexpr std::size_t smallestReceiveBuffer = 64 * 1024;
 
     Address own;
     std::mutex peersMutex;

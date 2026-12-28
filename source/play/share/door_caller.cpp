@@ -35,15 +35,13 @@ auto DoorCaller::open(Environment environment, Invitation invitation) -> std::un
         log::error("[SHARE] the guest could not open its socket");
         return nullptr;
     }
-    const auto localAny = invitation.host.address.is_ipv6()
-        ? platform::IpAddress::any_ipv6()
-        : platform::IpAddress::any_ipv4();
-    if (const auto bound = (*socket)->bind({ .address = localAny, .port = 0 }); !bound)
+    const platform::IpAddress source = environment.sourceFor(invitation.host.address);
+    if (const auto bound = (*socket)->bind({ .address = source, .port = 0 }); !bound)
     {
         log::error("[SHARE] the guest could not bind its socket: {}", static_cast<int>(bound.error()));
         return nullptr;
     }
-    if (!(*socket)->set_receive_buffer_size(DoorLine::receiveBuffer))
+    if (!DoorLine::widen(**socket))
         log::warning("[SHARE] the guest kept its small receive buffer");
     return std::make_unique<DoorCaller>(environment, std::move(invitation), nonce, std::move(socket).value(),
         std::move(poller).value());

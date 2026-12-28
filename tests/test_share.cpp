@@ -3,6 +3,7 @@
 #include <atomic>
 #include <chrono>
 #include <functional>
+#include <limits>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -483,6 +484,9 @@ public:
 
     std::atomic<int> dropped{ 0 };
     std::set<std::uint16_t> forwarded;
+    std::optional<net::IpAddress> bound;
+    std::size_t largestBuffer = std::numeric_limits<std::size_t>::max();
+    std::size_t buffer = 0;
 
 private:
     class Socket final : public net::UdpSocket {
@@ -496,6 +500,7 @@ private:
         auto owner() const noexcept -> const net::NetworkProvider& override { return router; }
         auto bind(const net::SocketEndpoint& endpoint) -> Result<void> override
         {
+            router.bound = endpoint.address;
             forwarded = router.forwarded.contains(endpoint.port);
             return real->bind(endpoint);
         }
@@ -521,7 +526,14 @@ private:
         {
             return real->set_boolean_option(option, enabled);
         }
-        auto set_receive_buffer_size(std::size_t bytes) -> Result<void> override { return real->set_receive_buffer_size(bytes); }
+        auto set_receive_buffer_size(std::size_t bytes) -> Result<void> override
+        {
+            if (bytes > router.largestBuffer)
+                return libchiaking::unexpected(net::NetError::invalid_argument);
+            router.buffer = bytes;
+            return real->set_receive_buffer_size(bytes);
+        }
+        auto receive_buffer_size() -> Result<std::size_t> override { return router.buffer; }
         auto local_endpoint() -> Result<net::SocketEndpoint> override { return real->local_endpoint(); }
         auto close() -> Result<void> override { return real->close(); }
 
@@ -657,6 +669,38 @@ TEST(share_address_is_read_with_either_port_mark_and_shown_with_its_port)
         CHECK(!HostAddress::parseWithPort(typed).has_value());
     CHECK(HostAddress::parse("203.0.113.7")->port == Datagram::port);
     CHECK(HostAddress::withPort({ address.address, Datagram::port }) == "203.0.113.7:9298");
+}
+
+TEST(share_guest_speaks_from_the_tunnel_only_when_the_host_is_behind_it)
+{
+    ShareWorld world;
+    HomeRouter router{ world.network };
+    Environment made = world.environment();
+    Environment guest{ .lan = router, .threading = made.threading, .clock = made.clock, .random = made.random, .crypto = made.crypto };
+    const auto invitation = [] {
+        return Invitation{ .host = { net::IpAddress::loopback_ipv4(), 39471 }, .code = *JoinCode::parse("66Z6-4R7M") };
+    };
+    REQUIRE(DoorCaller::open(guest, invitation()) != nullptr);
+    CHECK(router.bound == net::IpAddress::any_ipv4());
+    guest.tunnel = net::IpAddress::loopback_ipv4();
+    REQUIRE(DoorCaller::open(guest, invitation()) != nullptr);
+    CHECK(router.bound == net::IpAddress::loopback_ipv4());
+}
+
+TEST(share_door_settles_for_the_largest_receive_buffer_it_is_allowed)
+{
+    ShareWorld world;
+    HomeRouter router{ world.network };
+    const auto socket = static_cast<net::NetworkProvider&>(router).sockets().create_udp_socket(net::IpAddress::loopback_ipv4());
+    REQUIRE(socket.has_value());
+    router.largestBuffer = 300 * 1024;
+    CHECK(DoorLine::widen(**socket));
+    CHECK(router.buffer == 256 * 1024);
+    router.largestBuffer = 0;
+    CHECK(DoorLine::widen(**socket));
+    CHECK(router.buffer == 256 * 1024);
+    router.buffer = 0;
+    CHECK(!DoorLine::widen(**socket));
 }
 
 TEST(share_holepunch_gets_through_two_home_routers_once_both_sides_send)

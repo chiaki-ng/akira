@@ -34,7 +34,7 @@ auto DoorKeeper::open(Environment environment, Reception& reception, const std::
             log::error("[SHARE] port {} could not be opened: {}", port, static_cast<int>(bound.error()));
             return std::unexpected(Failure::Port);
         }
-        if (line && !(*socket)->set_receive_buffer_size(DoorLine::receiveBuffer))
+        if (line && !DoorLine::widen(**socket))
             log::warning("[SHARE] port {} kept its small receive buffer", port);
         sockets.push_back(std::move(socket).value());
     }

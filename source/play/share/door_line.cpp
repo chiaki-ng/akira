@@ -46,6 +46,18 @@ auto DoorLine::guestAddress(const Nonce& guest) -> Address
     return Address::ipv4({ 198, 19, std::to_integer<std::uint8_t>(guest[0]), std::to_integer<std::uint8_t>(guest[1]) });
 }
 
+auto DoorLine::widen(libchiaking::platform::UdpSocket& socket) -> bool
+{
+    const auto current = socket.receive_buffer_size();
+    const std::size_t kept = current ? *current : 0;
+    for (std::size_t size = largestReceiveBuffer; size > kept && size >= smallestReceiveBuffer; size /= 2)
+    {
+        if (socket.set_receive_buffer_size(size))
+            return true;
+    }
+    return kept >= smallestReceiveBuffer;
+}
+
 void DoorLine::connect(const Address& peer, Carrier carrier)
 {
     const std::lock_guard lock(peersMutex);
