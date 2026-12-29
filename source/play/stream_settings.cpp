@@ -45,6 +45,9 @@ void StreamSettings::read(const toml::table& config)
         : RendererKind::Drako3d;
 
     const auto picture = config["picture"];
+    pacing = picture["frame_pacing"].value_or(false);
+    generation = picture["frame_generation"].value_or(false);
+    generateFullRate = picture["frame_generation_full_rate"].value_or(false);
     if (auto val = picture["dithering_enabled"].value<bool>())
         dithering = *val;
     if (auto val = picture["dithering_strength"].value<double>())
@@ -97,6 +100,9 @@ void StreamSettings::write(toml::table& config) const
     video.insert("renderer", renderer == RendererKind::Drako3d ? "drako3d" : "vulkan");
 
     toml::table picture;
+    picture.insert("frame_pacing", pacing);
+    picture.insert("frame_generation", generation);
+    picture.insert("frame_generation_full_rate", generateFullRate);
     picture.insert("dithering_enabled", dithering);
     picture.insert("dithering_strength", static_cast<double>(ditherStrength));
     picture.insert("rcas_enabled", rcas);

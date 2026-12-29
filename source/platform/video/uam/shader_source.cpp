@@ -15,7 +15,7 @@ namespace akira::platform::uam
 {
 
 UamShaderSource::UamShaderSource(std::string directory, const play::StreamSettings& stream)
-    : m_directory(std::move(directory))
+    : ShaderSource(std::move(directory))
     , m_stream(stream)
 {
     uam_init();
@@ -28,12 +28,12 @@ UamShaderSource::~UamShaderSource()
 
 std::optional<deko3d::ShaderSource::Code> UamShaderSource::load(deko3d::StaticShader shader)
 {
-    return compile(akira::text::format("{}/{}.glsl", m_directory, stem(shader)), isVertex(shader), {});
+    return compile(akira::text::format("{}/{}.glsl", directory(), stem(shader)), isVertex(shader), {});
 }
 
 std::optional<deko3d::ShaderSource::Code> UamShaderSource::load(const deko3d::VideoFragmentVariant& variant)
 {
-    return compile(akira::text::format("{}/video_fsh.glsl", m_directory), false, fragmentDefines(variant));
+    return compile(akira::text::format("{}/video_fsh.glsl", directory()), false, fragmentDefines(variant));
 }
 
 std::optional<deko3d::ShaderSource::Code> UamShaderSource::compile(const std::string& path, bool vertex,

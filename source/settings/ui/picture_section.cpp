@@ -76,10 +76,34 @@ auto PictureSection::body(composition::Context& context) const -> composition::E
     sections.push_back(structure::Section(routePicker(chosen, legacy)));
     sections.push_back(stream(profile));
     sections.push_back(upscaling(profile, values));
+    sections.push_back(smoothMotion(rows, profile));
     sections.push_back(adjustments(rows));
     if (std::vector<composition::Element> choices = renderer(rows); !choices.empty())
         sections.push_back(rows.section(rows.text("akira/settings/renderer"), std::move(choices)));
     return structure::Form(std::move(sections));
+}
+
+auto PictureSection::smoothMotion(const SettingRows& rows, const play::PictureProfile& profile) const
+    -> composition::Element
+{
+    play::StreamSettings& stream = model->parts().stream;
+    const DeviceFeatures& features = model->features();
+    const bool generating = features.frameGeneration && stream.frameGeneration();
+    std::vector<composition::Element> shown;
+    if (features.frameGeneration)
+        shown.push_back(rows.toggle(rows.text("akira/settings/frame_generation"), "settings/frameGeneration",
+            [&stream] { return stream.frameGeneration(); }, [&stream](bool value) { stream.setFrameGeneration(value); }));
+    if (generating && features.highRefresh)
+        shown.push_back(rows.toggle(rows.text("akira/settings/frame_generation_full_rate"), "settings/frameGenerationFullRate",
+            [&stream] { return stream.fullRateGeneration(); }, [&stream](bool value) { stream.setFullRateGeneration(value); }));
+    if (generating && !features.highRefresh && profile.fps() != play::VideoFps::Fps30)
+        shown.push_back(rows.note(rows.text("akira/settings/frame_generation_needs_30"), true));
+    if (generating)
+        shown.push_back(rows.value(rows.text("akira/settings/frame_pacing"), rows.text("akira/settings/frame_pacing_included")));
+    else
+        shown.push_back(rows.toggle(rows.text("akira/settings/frame_pacing"), "settings/framePacing",
+            [&stream] { return stream.framePacing(); }, [&stream](bool value) { stream.setFramePacing(value); }));
+    return rows.experimentalSection(rows.text("akira/settings/smooth_motion"), std::move(shown));
 }
 
 auto PictureSection::adjustments(const SettingRows& rows) const -> composition::Element

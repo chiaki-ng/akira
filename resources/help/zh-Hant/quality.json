@@ -44,6 +44,9 @@
     "body": "通過 Akira WireGuard 隧道請求的影片位元率，以 500 kbps 為步進。主機實際提供的位元率可能更低。",
     "image": ""
   },
+  "settings/frameGeneration": { "title": "畫格生成", "body": "在主機畫面的畫格之間繪製額外的畫格，使動態更流暢。會略微增加操作延遲，快速移動時可能出現輕微瑕疵。30 fps 串流會變為 60。60 fps 串流在 Switch 2 內建螢幕上會變為 120。下次開始串流時生效。", "image": "" },
+  "settings/frameGenerationFullRate": { "title": "將 30 fps 補滿至 120 Hz", "body": "在 30 fps 遊戲的畫格之間繪製三個額外的畫格而不是一個，以利用 120 Hz 螢幕的每次更新。畫面更流暢，但生成的畫面更多，瑕疵和操作延遲也會略微增加。60 fps 遊戲不受影響。下次開始串流時生效。", "image": "" },
+  "settings/framePacing": { "title": "均勻畫格節奏", "body": "按螢幕更新顯示畫面，而不是收到即顯示，可掩蓋網路時間波動。會略微增加操作延遲。下次開始串流時生效。", "image": "" },
   "settings/enableDithering": {
     "title": "抖動",
     "body": "新增細微噪點，減少漸變中可見的色帶。",

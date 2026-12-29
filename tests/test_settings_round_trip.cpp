@@ -60,6 +60,9 @@ fsr_enabled = true
 fsr_target = 720
 
 [picture]
+frame_pacing = true
+frame_generation = true
+frame_generation_full_rate = true
 dithering_enabled = true
 dithering_strength = 4.5
 rcas_enabled = true
@@ -460,6 +463,8 @@ TEST(settings_round_trip_reads_every_typed_value)
     CHECK(stream.zeroCopyVideo());
     CHECK(stream.softwareHevc());
     CHECK(stream.videoRenderer() == play::RendererKind::Vulkan);
+    CHECK(stream.framePacing());
+    CHECK(stream.frameGeneration());
     CHECK(stream.ditheringEnabled());
     CHECK_EQ(stream.ditheringStrength(), 4.5f);
     CHECK(stream.rcasEnabled());

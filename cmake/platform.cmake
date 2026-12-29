@@ -15,6 +15,7 @@ if (AKIRA_PLATFORM_NX)
         video/nvtegra
         video/uam
         display/fixed
+        display/vsync
         updates/github
         stats/nxext
         pads/couch
@@ -33,6 +34,7 @@ else()
         video/viddec
         video/software
         display/per_mode
+        display/vsync
         updates/github
         stats/none
         pads/hid

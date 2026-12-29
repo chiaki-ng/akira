@@ -23,6 +23,7 @@
 #include <utility>
 #include <vector>
 
+#include "app/ui/pill.hpp"
 #include "play/share/datagram.hpp"
 #include "play/share/host_address.hpp"
 #include "util/text_format.hpp"
@@ -246,9 +247,11 @@ auto SharePanel::body(composition::Context& context) const -> composition::Eleme
     const auto typed = context.state(guestAddress);
     const auto typedPort = context.state(guestPort);
     std::vector<composition::Element> rows;
-    rows.push_back(components::Text(strings->text("akira/share/title"))
-                       .font(theme::Font::title2)
-                       .font_weight(theme::Font::Weight::semibold));
+    rows.push_back(components::HStack(components::HStackOptions{ .spacing = theme::Space{ 10.0F } },
+        components::Text(strings->text("akira/share/title"))
+            .font(theme::Font::title2)
+            .font_weight(theme::Font::Weight::semibold),
+        app::ui::Pill(strings->text("akira/common/experimental"))));
     if (view.failure)
         rows.push_back(components::Text(strings->text(failureKey(*view.failure)))
                            .font(theme::Font::callout)

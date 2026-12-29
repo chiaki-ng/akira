@@ -25,13 +25,15 @@ class VulkanHost;
 
 class VulkanPresenter final : public platform::vulkan::Presentation, private play::PresentLoop::Target {
 public:
-    VulkanPresenter(VulkanHost& host, platform::vulkan::FramePass& pass);
+    VulkanPresenter(VulkanHost& host, platform::vulkan::FramePass& pass, platform::DisplayProvider& display,
+        const play::Playout& playout);
     ~VulkanPresenter() override;
 
     VulkanPresenter(const VulkanPresenter&) = delete;
     VulkanPresenter& operator=(const VulkanPresenter&) = delete;
 
     void frameReady() override;
+    void sourceRate(std::uint32_t rate) override { loop.sourceRate(rate); }
     void paused(bool paused) override;
 
     auto takenOver() const -> bool { return seized.load(std::memory_order_acquire); }
@@ -121,7 +123,11 @@ private:
     auto present(play::PresentTiming::Kind kind, play::PresentTiming& timing)
         -> std::expected<play::PresentLoop::Presented, play::PresentTiming::Miss> override;
     void swapInterval(std::uint32_t interval) override;
+    void applyInterval();
     auto awaitScene(std::chrono::milliseconds limit) -> play::PresentLoop::Scene override;
+    void advance(const play::Advance& advance) override;
+    void forget() override;
+    void enterPacingThread() override;
     [[nodiscard]] auto seize() -> bool;
     void follow(const Gpu::FrameTarget& frame);
     void collectReadback();
@@ -135,6 +141,7 @@ private:
 
     VulkanHost& host;
     platform::vulkan::FramePass& pass;
+    platform::DisplayProvider& display;
     std::array<std::unique_ptr<FrameSlot>, slotCount> slots;
     std::uint32_t next = 0;
     std::uint64_t serial = 0;

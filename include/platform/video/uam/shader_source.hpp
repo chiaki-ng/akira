@@ -21,6 +21,7 @@ public:
     UamShaderSource(const UamShaderSource&) = delete;
     UamShaderSource& operator=(const UamShaderSource&) = delete;
 
+    using ShaderSource::load;
     std::optional<Code> load(deko3d::StaticShader shader) override;
     std::optional<Code> load(const deko3d::VideoFragmentVariant& variant) override;
     deko3d::DitherStrength ditherStrength() const override { return deko3d::DitherStrength::Baked; }
@@ -32,7 +33,6 @@ private:
     static std::string injectDefines(std::string source, const std::string& defines);
     std::string fragmentDefines(const deko3d::VideoFragmentVariant& variant) const;
 
-    std::string m_directory;
     const play::StreamSettings& m_stream;
 };
 

@@ -352,6 +352,8 @@ auto App::features() -> settings::DeviceFeatures
     const platform::VideoOptions options = video->options();
     made.softwareHevc = options.softwareHevc;
     made.zeroCopy = options.zeroCopy;
+    made.frameGeneration = options.frameGeneration;
+    made.highRefresh = platform.supplies(platform::PlatformCapability::high_refresh);
     made.videoName = video->name();
     return made;
 }

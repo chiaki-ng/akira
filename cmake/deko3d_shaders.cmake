@@ -25,3 +25,8 @@ execute_process(COMMAND ${NX_UAM_EXE} -s vert --min-stall=6 -o "${SHADER_OUT_DIR
 execute_process(COMMAND ${NX_UAM_EXE} -s frag --min-stall=6 -o "${SHADER_OUT_DIR}/text_fsh.dksh" "${SHADER_DIR}/text_fsh.glsl" TIMEOUT 5)
 message(STATUS "Compiled text shaders to ${SHADER_OUT_DIR}")
 message(STATUS "Video shaders will be compiled at runtime via uam library")
+
+include(framegen_shaders)
+set(FRAMEGEN_COMPILER ${NX_UAM_EXE} --min-stall=6)
+set(FRAMEGEN_OUTPUT_DIR "${SHADER_OUT_DIR}/framegen")
+framegen_shaders()

@@ -48,7 +48,8 @@ std::unique_ptr<VideoProvider> NxPlatformFactory::createVideo()
     return std::make_unique<deko3d::Deko3dVideoProvider>("Deko3d",
         deko3d::Deko3dVideoProvider::Presentation{ .gpu = m_services.gpu.deko3d().value().get(),
             .stream = m_services.stream, .streamState = m_services.streamState, .wireGuard = m_services.wireGuard,
-            .palette = m_services.overlayPalette },
+            .palette = m_services.overlayPalette, .display = m_display,
+            .generation = m_generation },
         deko3d::Deko3dVideoProvider::DecoderChoice{ .name = "FFmpeg nvtegra", .stat = "NVTEGRA",
             .make = [] { return std::make_unique<nvtegra::NvtegraDecoder>(); } },
         [&stream = m_services.stream] { return std::make_unique<uam::UamShaderSource>("romfs:/shaders", stream); });

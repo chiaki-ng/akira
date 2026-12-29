@@ -191,6 +191,7 @@ public:
         sampled.total_ms = 34.0F;
         sampled.net_ms = 12.0F;
         sampled.visual_ms = 8.4F;
+        sampled.draw_ms = 2.4F;
         sampled.decode_ms = 4.2F;
         sampled.present_ms = 4.2F;
         sampled.jitter_ms = 1.2F;
@@ -207,6 +208,7 @@ public:
             stats.measured_bitrate_mbps = 22.0F + static_cast<float>((step * 7) % 9) * 0.6F;
             stats.source_fps = step % 23 == 0 ? 52.0F : 60.0F;
             stats.visual_ms = 7.0F + static_cast<float>((step * 5) % 7) * 0.5F;
+            stats.draw_ms = 2.0F + static_cast<float>((step * 5) % 7) * 0.1F;
             if (step == 40 || step == 71)
                 stats.network_frames_lost += 1;
             history.record(stats, 0.5);

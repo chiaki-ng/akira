@@ -3,9 +3,17 @@
 
 #include <fstream>
 #include <iterator>
+#include <utility>
+
+#include "util/text_format.hpp"
 
 namespace akira::platform::deko3d
 {
+
+ShaderSource::ShaderSource(std::string directory)
+    : m_directory(std::move(directory))
+{
+}
 
 std::string_view ShaderSource::stem(StaticShader shader)
 {
@@ -17,6 +25,28 @@ std::string_view ShaderSource::stem(StaticShader shader)
     case StaticShader::BorderFragment: return "border_fsh";
     }
     return {};
+}
+
+std::string_view ShaderSource::stem(GeneratorShader shader)
+{
+    switch (shader)
+    {
+    case GeneratorShader::Shrink: return "shrink";
+    case GeneratorShader::Search: return "search";
+    case GeneratorShader::Settle: return "settle";
+    case GeneratorShader::Choose: return "choose";
+    case GeneratorShader::BuildLuma: return "build_luma";
+    case GeneratorShader::BuildChroma: return "build_chroma";
+    }
+    return {};
+}
+
+std::optional<ShaderSource::Code> ShaderSource::load(GeneratorShader shader)
+{
+    const auto contents = readFile(akira::text::format("{}/framegen/{}.dksh", m_directory, stem(shader)));
+    if (!contents)
+        return std::nullopt;
+    return Code(contents->begin(), contents->end());
 }
 
 bool ShaderSource::isVertex(StaticShader shader)

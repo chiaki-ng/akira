@@ -53,6 +53,11 @@ public:
         }
     }
     virtual float getRenderFPS() const { return 0.0f; }
+    virtual float getGeneratedFPS() const { return 0.0f; }
+    virtual float getQueueMs() const { return 0.0f; }
+    virtual float getDrawMs() const { return 0.0f; }
+    virtual float getGenerationMs() const { return 0.0f; }
+    virtual int getGameFPS() const { return 0; }
     virtual auto upscaling() const -> play::UpscalingSummary { return {}; }
     virtual void setPaused(bool paused) { (void)paused; }
     virtual void setColour(const play::ColourAdjustments& colour) { (void)colour; }

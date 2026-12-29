@@ -82,7 +82,7 @@ std::unique_ptr<VideoProvider> OuncePlatformFactory::createVideo()
 std::unique_ptr<VideoProvider> OuncePlatformFactory::drako3dVideo(deko3d::GpuHost& gpu)
 {
     return std::make_unique<drako3d::Drako3dVideoProvider>(gpu, m_services.stream, m_services.streamState,
-        m_services.developer, m_services.wireGuard, m_services.overlayPalette);
+        m_services.developer, m_services.wireGuard, m_services.overlayPalette, m_display);
 }
 #endif
 
@@ -90,7 +90,7 @@ std::unique_ptr<VideoProvider> OuncePlatformFactory::drako3dVideo(deko3d::GpuHos
 std::unique_ptr<VideoProvider> OuncePlatformFactory::vulkanVideo(vulkan::GpuHost& gpu)
 {
     return std::make_unique<vulkan::VulkanVideoProvider>(gpu, m_services.stream, m_services.streamState,
-        m_services.developer, m_services.wireGuard, m_services.overlayPalette);
+        m_services.developer, m_services.wireGuard, m_services.overlayPalette, m_display);
 }
 #endif
 

@@ -6,6 +6,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -91,6 +92,15 @@ private:
     Clock::time_point m_window_start{};
     std::uint64_t m_window_frames = 0;
     double m_window_decode_us = 0.0;
+    double m_window_longest_decode_us = 0.0;
+    double m_window_longest_gap_us = 0.0;
+    std::size_t m_window_largest = 0;
+    std::uint64_t m_window_packets = 0;
+    double m_window_interval_us = 0.0;
+    double m_window_deviation_us = 0.0;
+    std::uint64_t m_window_intervals = 0;
+    double m_usual_interval_us = 0.0;
+    std::optional<Clock::time_point> m_last_packet;
     std::uint64_t m_drops = 0;
 };
 
