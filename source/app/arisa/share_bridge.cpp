@@ -1,6 +1,7 @@
 #include "app/arisa/share_bridge.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <chrono>
 #include <utility>
 
@@ -274,7 +275,7 @@ void ShareBridge::settle()
             live->releaseGuestSeat(entry.second);
             return true;
         }
-        if (guest->step == GuestStep::Playing)
+        if (guest->step == GuestStep::Playing && !entry.second.is_first())
             live->guestSeated(entry.second);
         return false;
     });
@@ -304,18 +305,74 @@ auto ShareBridge::maskedName(const std::string& name) const -> std::string
 auto ShareBridge::giveSeat(play::share::GuestId guest, std::optional<accounts::ProfileId> profile) -> bool
 {
     const auto live = session.lock();
-    if (!host || !live || held.contains(guest))
+    if (!host || !live)
+        return false;
+    const auto existing = held.find(guest);
+    if (existing != held.end() && !existing->second.is_first())
         return false;
     const auto seating = live->holdGuestSeat(profile);
     if (!seating || !seating->preferred)
         return false;
-    if (!host->giveSeat(guest, *seating))
+    const bool ok = existing != held.end()
+        ? host->reseat(guest, *seating)
+        : host->giveSeat(guest, *seating);
+    if (!ok)
     {
         live->releaseGuestSeat(*seating->preferred);
         return false;
     }
-    held.emplace(guest, *seating->preferred);
+    held.insert_or_assign(guest, *seating->preferred);
     return true;
+}
+
+auto ShareBridge::giveSharedControls(play::share::GuestId guest) -> bool
+{
+    const auto live = session.lock();
+    if (!host || !live)
+        return false;
+    const auto first = libchiaking::controllers::SeatNumber::first();
+    const auto existing = held.find(guest);
+    if (existing != held.end() && existing->second.is_first())
+        return true;
+    const libchiaking::kakusan::GuestSeating seating{
+        .controller = libchiaking::controllers::ControllerKind::console_default,
+        .as = std::nullopt,
+        .preferred = first
+    };
+    const bool ok = existing != held.end()
+        ? host->reseat(guest, seating)
+        : host->giveSeat(guest, seating);
+    if (!ok)
+        return false;
+    if (existing != held.end())
+        live->releaseGuestSeat(existing->second);
+    held.insert_or_assign(guest, first);
+    return true;
+}
+
+void ShareBridge::mergeSharedControls(libchiaking::controllers::ControllerState& dst) const
+{
+    if (!host)
+        return;
+    const auto shared = host->sharedControllerState();
+    if (!shared)
+        return;
+    dst.buttons |= shared->buttons;
+    if (shared->l2 > dst.l2) dst.l2 = shared->l2;
+    if (shared->r2 > dst.r2) dst.r2 = shared->r2;
+    if (std::abs(static_cast<int>(shared->left_x)) > std::abs(static_cast<int>(dst.left_x)))
+        dst.left_x = shared->left_x;
+    if (std::abs(static_cast<int>(shared->left_y)) > std::abs(static_cast<int>(dst.left_y)))
+        dst.left_y = shared->left_y;
+    if (std::abs(static_cast<int>(shared->right_x)) > std::abs(static_cast<int>(dst.right_x)))
+        dst.right_x = shared->right_x;
+    if (std::abs(static_cast<int>(shared->right_y)) > std::abs(static_cast<int>(dst.right_y)))
+        dst.right_y = shared->right_y;
+    for (std::size_t i = 0; i < shared->touches.size(); ++i)
+    {
+        if (shared->touches[i].id >= 0)
+            dst.touches[i] = shared->touches[i];
+    }
 }
 
 void ShareBridge::remove(play::share::GuestId guest)

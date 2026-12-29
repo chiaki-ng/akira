@@ -152,7 +152,13 @@ void Connection::sendInput(play::Session& running)
         couchPadCount = count;
     }
 
-    static_cast<void>(running.controllers().send(libchiaking::controllers::SeatNumber::first(), inputs[0].state()));
+    auto primaryState = inputs[0].state();
+    {
+        const std::lock_guard lock(mergerMutex);
+        if (sharedInputMerger)
+            sharedInputMerger(primaryState);
+    }
+    static_cast<void>(running.controllers().send(libchiaking::controllers::SeatNumber::first(), primaryState));
     for (uint8_t slot = 1; slot < couchPadCount && slot < seatCount; slot++)
     {
         const auto seat = libchiaking::controllers::SeatNumber::create(slot);
@@ -210,6 +216,12 @@ void Connection::leave(bool restConsole)
 void Connection::setInputSuppressed(bool suppressed)
 {
     inputSuppressed.store(suppressed, std::memory_order_release);
+}
+
+void Connection::setSharedInputMerger(std::function<void(libchiaking::controllers::ControllerState&)> merger)
+{
+    const std::lock_guard lock(mergerMutex);
+    sharedInputMerger = std::move(merger);
 }
 
 auto Connection::controllerKind() const -> libchiaking::controllers::ControllerKind

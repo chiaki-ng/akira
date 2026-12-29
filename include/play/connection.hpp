@@ -81,6 +81,7 @@ public:
     bool submitLoginPin(libchiaking::AccessCode pin);
     void leave(bool restConsole) override;
     void setInputSuppressed(bool suppressed) override;
+    void setSharedInputMerger(std::function<void(libchiaking::controllers::ControllerState&)> merger);
     auto streaming() const -> bool override;
     auto running() const -> std::shared_ptr<libchiaking::play::Session> { return session(); }
 
@@ -141,6 +142,8 @@ private:
     mutable std::mutex sessionMutex;
     std::shared_ptr<libchiaking::play::Session> active;
     std::atomic<bool> inputSuppressed{false};
+    mutable std::mutex mergerMutex;
+    std::function<void(libchiaking::controllers::ControllerState&)> sharedInputMerger;
 
     std::array<libchiaking::controllers::ControllerInput, seatCount> inputs{};
     uint8_t couchPadCount = 1;

@@ -188,6 +188,12 @@ auto SharePanel::row(const ShareModel::Row& shown, std::size_t number) const -> 
     if (shown.waiting)
         parts.push_back(action(strings->text("akira/share/give_seat"), "share.give." + key,
             [held = share, guest = shown.guest] { held->giveSeat(guest); }));
+    else if (shown.playing && shown.sharedControls)
+        parts.push_back(action(strings->text("akira/share/choose_profile_short"), "share.profile-switch." + key,
+            [held = share, guest = shown.guest] { held->giveSeat(guest); }));
+    else if (shown.playing)
+        parts.push_back(action(strings->text("akira/share/share_controls"), "share.shared-controls." + key,
+            [held = share, guest = shown.guest] { held->giveSharedControls(guest); }));
     parts.push_back(action(strings->text("akira/share/remove"), "share.remove." + key,
         [held = share, guest = shown.guest] { held->remove(guest); }));
     return components::HStack(components::HStackOptions{ .spacing = theme::Space{ 12.0F } }, std::move(parts))
@@ -230,6 +236,8 @@ auto SharePanel::profiles(const ShareModel::View& view) const -> composition::El
     for (const ShareModel::Profile& profile : view.profiles)
         rows.push_back(action(profile.label, akira::text::format("share.profile.{}", profile.id.value()),
             [held = share, id = profile.id] { held->chooseProfile(id); }));
+    rows.push_back(action(strings->text("akira/share/share_controls"), "share.profile.shared-controls",
+        [held = share] { held->chooseSharedControls(); }));
     rows.push_back(components::Text(strings->text("akira/couch/profile_requirement"))
                        .font(theme::Font::footnote)
                        .foreground_style(theme::ColourRole::secondary_label));

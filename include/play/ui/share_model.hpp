@@ -24,6 +24,8 @@ public:
         std::string status;
         SeatBoard::Tone tone = SeatBoard::Tone::Neutral;
         bool waiting = false;
+        bool playing = false;
+        bool sharedControls = false;
 
         friend bool operator==(const Row&, const Row&) = default;
     };
@@ -60,6 +62,8 @@ public:
     void hangUp();
     void giveSeat(share::GuestId guest);
     void chooseProfile(accounts::ProfileId profile);
+    void giveSharedControls(share::GuestId guest);
+    void chooseSharedControls();
     void remove(share::GuestId guest);
     [[nodiscard]] auto takeArrival() -> bool { return std::exchange(arrival, false); }
     [[nodiscard]] auto back() -> bool;

@@ -49,7 +49,9 @@ public:
     auto profileChoices() const -> std::vector<play::CouchProfileChoice> override;
     auto maskedName(const std::string& name) const -> std::string override;
     [[nodiscard]] auto giveSeat(play::share::GuestId guest, std::optional<accounts::ProfileId> profile) -> bool override;
+    [[nodiscard]] auto giveSharedControls(play::share::GuestId guest) -> bool override;
     void remove(play::share::GuestId guest) override;
+    void mergeSharedControls(libchiaking::controllers::ControllerState& state) const;
 
 private:
     using Opened = std::expected<std::unique_ptr<play::share::ShareHost>, play::share::ShareHost::Failure>;
