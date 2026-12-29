@@ -116,3 +116,24 @@ TEST(seat_board_without_profiles_explains_the_open_slot)
     REQUIRE(board.candidates().size() == 1);
     CHECK(board.candidates().front().label == "DualSense");
 }
+
+TEST(seat_board_keeps_guest_seats_away_from_local_players)
+{
+    FakeCouchTable table;
+    table.console5 = false;
+    table.listed = pads();
+    table.seats[FakeCouchTable::number(1)] =
+        akira::play::CouchSeat{ .phase = akira::play::SeatPhase::Playing, .guest = true };
+    const tests::FakeStrings text({ { "akira/share/remote_player", "Remote guest" } });
+    const SeatBoard board(table, text);
+    CHECK(board.seated() == 2);
+    CHECK(!board.full());
+    CHECK(board.lowestOpen() == std::optional(FakeCouchTable::number(2)));
+    const std::vector<SeatBoard::Row> rows = board.rows();
+    REQUIRE(rows.size() == 4);
+    CHECK(rows[1].device == "Remote guest");
+    CHECK(rows[1].action == SeatBoard::Action::None);
+    CHECK(!rows[1].pad.has_value());
+    CHECK(rows[2].slot == FakeCouchTable::number(2));
+    CHECK(rows[2].action == SeatBoard::Action::Invite);
+}

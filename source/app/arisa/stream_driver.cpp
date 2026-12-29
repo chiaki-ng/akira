@@ -13,6 +13,7 @@
 
 #include "accounts/account_settings.hpp"
 #include "app/arisa/confirmation.hpp"
+#include "app/arisa/share_bridge.hpp"
 #include "app/arisa/couch_bridge.hpp"
 #include "app/arisa/shell_model.hpp"
 #include "app/arisa/window.hpp"
@@ -27,7 +28,10 @@
 #include "network/network_settings.hpp"
 #include "network/wireguard_manager.hpp"
 #include "platform/factory.hpp"
+#include "play/chiaki_core.hpp"
+#include "play/share/host_address.hpp"
 #include "play/connect_failure.hpp"
+#include "play/share/share_settings.hpp"
 #include "play/input_manager.hpp"
 #include "play/lazy_session.hpp"
 #include "play/session.hpp"
@@ -56,7 +60,7 @@ namespace runtime = ::arisa::runtime;
 
 StreamDriver::StreamDriver(Services& services, StreamStage& stage, Window& window, ShellModel& model, Notifier& notifier,
     settings::ui::ControlOptions& controlOptions, settings::ui::PictureOptions& picture, settings::ui::SoundOptions& sound,
-    play::ui::Mapping& mapping, Couch couch, std::function<void()> ended)
+    play::ui::Mapping& mapping, Couch couch, ShareModel share, std::function<void()> ended)
     : services(services)
     , stage(stage)
     , window(window)
@@ -66,6 +70,7 @@ StreamDriver::StreamDriver(Services& services, StreamStage& stage, Window& windo
     , sound(sound)
     , mapping(mapping)
     , couch(couch)
+    , share(share)
     , notifier(notifier)
     , ended(std::move(ended))
     , hud(services, stage)
@@ -82,8 +87,8 @@ StreamDriver::~StreamDriver()
     hud.hide();
     if (video == Video::shown)
         services.session.get().claimTouches(nullptr);
-    if (connection)
-        connection->leave(sessionStarted && services.appSettings.sleepOnExit() && host);
+    if (link)
+        link->leave(sessionStarted && services.appSettings.sleepOnExit() && host);
     passcode.reset();
     prompt.reset();
     closePicker();
@@ -93,6 +98,10 @@ StreamDriver::~StreamDriver()
     stage.close();
     if (couch.table)
         couch.table->detach();
+    endHosting();
+    share.table->detach();
+    guest.reset();
+    link.reset();
     connection.reset();
 }
 
@@ -123,7 +132,7 @@ void StreamDriver::watchFocus()
 
 void StreamDriver::prepare(const consoles::Host& target, std::string activity)
 {
-    if (connection || picker || fileLogQuestion)
+    if (link || picker || fileLogQuestion)
         return;
     preparing = target.getHostName();
     model.connecting(target.getHostName());
@@ -139,7 +148,7 @@ bool StreamDriver::prepared(const consoles::Host& target) const
 void StreamDriver::start(consoles::Host& target)
 {
     preparing.reset();
-    if (connection || picker || fileLogQuestion)
+    if (link || picker || fileLogQuestion)
         return;
     discoveryHold.emplace(services.discoveryGate);
     if (services.developer.fileLogging())
@@ -194,7 +203,7 @@ void StreamDriver::fileLoggingAnswered(bool turnOff)
 
 void StreamDriver::begin(consoles::Host& target)
 {
-    if (connection || picker)
+    if (link || picker)
         return;
     if (!couch.table || !couch.model)
     {
@@ -338,19 +347,19 @@ void StreamDriver::passcodeClosed()
 
 void StreamDriver::pauseForUi()
 {
-    if (!connection)
+    if (!link)
         return;
-    connection->setInputSuppressed(true);
+    link->setInputSuppressed(true);
     services.session.get().setVideoPaused(true);
     padsOwned.reset();
 }
 
 void StreamDriver::resumeAfterUi()
 {
-    if (!connection)
+    if (!link)
         return;
     services.session.get().setVideoPaused(false);
-    connection->setInputSuppressed(false);
+    link->setInputSuppressed(false);
     if (video == Video::shown && !dock)
         padsOwned.emplace(stage.blockInput());
 }
@@ -362,7 +371,7 @@ auto StreamDriver::couchVisible() const -> bool
 
 void StreamDriver::open(consoles::Host& target, libchiaking::play::ConsoleHandover handover)
 {
-    if (connection)
+    if (link)
         return;
 
     play::Session& session = services.session.get();
@@ -374,6 +383,7 @@ void StreamDriver::open(consoles::Host& target, libchiaking::play::ConsoleHandov
     log::info("[ARISA] starting stream to {}", target.getHostName());
     if (!prepareController())
     {
+        endHosting();
         endAttempt();
         fail(services.strings.text("akira/stream/failed_init_controller"), false);
         return;
@@ -386,6 +396,7 @@ void StreamDriver::open(consoles::Host& target, libchiaking::play::ConsoleHandov
     {
         log::error("[ARISA] the stream could not start: failure {}", static_cast<int>(opened.error()));
         session.freeVideo();
+        endHosting();
         endAttempt();
         fail(services.strings.format("akira/connection/connect_failed_title", services.strings.text(failureKey(opened.error()))),
             false);
@@ -393,6 +404,9 @@ void StreamDriver::open(consoles::Host& target, libchiaking::play::ConsoleHandov
     }
 
     connection = std::move(*opened);
+    link = connection;
+    invitation.reset();
+    share.table->attach(connection, target.isPS5());
     backgroundPause.emplace();
     host = &target;
     lastConsole = target.getHostName();
@@ -413,15 +427,153 @@ void StreamDriver::open(consoles::Host& target, libchiaking::play::ConsoleHandov
     model.connecting(target.getHostName());
 }
 
+auto StreamDriver::lastHost() const -> std::string
+{
+    return services.shareSettings.lastHost();
+}
+
+void StreamDriver::join(play::share::Invitation wanted)
+{
+    preparing.reset();
+    if (link || picker || fileLogQuestion)
+        return;
+    const std::string address = play::share::HostAddress::shown(wanted.host);
+    if (wanted.host.port == play::share::Datagram::port && services.shareSettings.lastHost() != address)
+    {
+        services.shareSettings.setLastHost(address);
+        services.store.save();
+    }
+    discoveryHold.emplace(services.discoveryGate);
+    if (!prepareController())
+    {
+        endAttempt();
+        fail(services.strings.text("akira/stream/failed_init_controller"), false);
+        return;
+    }
+    play::Session& session = services.session.get();
+    session.setVolume(services.stream.volume());
+    services.streamState.setProfile(play::StreamProfile::Local);
+    invitation.emplace(std::move(wanted));
+    auto kakusan = services.core.opened() ? std::optional(services.core.chiaki().kakusan()) : std::nullopt;
+    std::shared_ptr<play::share::ShareGuest> opened;
+    if (kakusan && *kakusan)
+        opened = std::make_shared<play::share::ShareGuest>(ShareBridge::guestEnvironment(services, invitation->host.address), std::move(*kakusan).value(), session,
+            weak_from_this(), services.dispatcher);
+    if (!opened || !opened->open(invitation->clone()))
+    {
+        log::error("[SHARE] this console cannot join a host");
+        endAttempt();
+        fail(services.strings.text(endingKey(play::share::GuestFlow::Ending::Failed)), false);
+        return;
+    }
+    guestWait = GuestWait::Host;
+    ownAddress.clear();
+    guest = std::move(opened);
+    link = guest;
+    backgroundPause.emplace();
+    host = nullptr;
+    lastConsole = services.strings.format("akira/share/hosted_by", libchiaking::platform::to_string(invitation->host.address));
+    sessionStarted = false;
+    controls = play::StreamControls();
+    controls.offerSleep(false);
+    session.setStatsOverlayMode(overlayMode(services.stream.diagnostics().level));
+    controls.showStats(session.getStatsOverlayMode());
+    hud.restart(services.stream.diagnostics());
+    model.connecting(lastConsole);
+    log::info("[SHARE] joining a host on port {}", invitation->host.port);
+}
+
+void StreamDriver::onHostSilent(const std::string& address)
+{
+    guestWait = GuestWait::Reply;
+    ownAddress = address;
+}
+
+void StreamDriver::onHostReached()
+{
+    guestWait = GuestWait::Host;
+}
+
+void StreamDriver::onSeatAwaited()
+{
+    guestWait = GuestWait::Seat;
+}
+
+void StreamDriver::onHostStream(const play::share::HostStream& stream)
+{
+    if (!guest)
+        return;
+    log::info("[SHARE] the host streams {}x{}, {}", stream.width, stream.height, stream.hevc ? "HEVC" : "H.264");
+    if (!services.session.get().openGuestStream(stream, lastConsole))
+    {
+        stop();
+        fail(services.strings.text(endingKey(play::share::GuestFlow::Ending::Failed)), false);
+        return;
+    }
+    sessionStarted = true;
+    guest->play();
+}
+
+void StreamDriver::onHostGone(play::share::GuestFlow::Ending ending)
+{
+    if (!guest)
+        return;
+    stop();
+    fail(services.strings.text(endingKey(ending)), ending == play::share::GuestFlow::Ending::HostLost);
+}
+
+auto StreamDriver::guestWaitKey(GuestWait wait) -> const char*
+{
+    switch (wait)
+    {
+        case GuestWait::Reply: return "akira/share/reply_address";
+        case GuestWait::Seat: return "akira/share/awaiting_seat";
+        case GuestWait::Host: break;
+    }
+    return "akira/share/joining";
+}
+
+auto StreamDriver::endingKey(play::share::GuestFlow::Ending ending) -> const char*
+{
+    using Ending = play::share::GuestFlow::Ending;
+    switch (ending)
+    {
+        case Ending::Unreachable: return "akira/share/ended_unreachable";
+        case Ending::WrongCode: return "akira/share/ended_wrong_code";
+        case Ending::Full: return "akira/share/ended_full";
+        case Ending::HostStopped: return "akira/share/ended_stopped";
+        case Ending::HostLost: return "akira/share/ended_lost";
+        case Ending::SeatRefused: return "akira/share/ended_seat_refused";
+        case Ending::ClocksDiffer: return "akira/share/ended_clocks";
+        case Ending::NoAddress: return "akira/share/ended_no_address";
+        case Ending::HolepunchFailed: return "akira/share/ended_holepunch";
+        case Ending::NoPath: return "akira/share/ended_no_path";
+        case Ending::Failed: break;
+    }
+    return "akira/share/ended_failed";
+}
+
+void StreamDriver::endHosting()
+{
+    if (share.table->phase() != play::share::ShareTable::Phase::Idle)
+        share.model->stop();
+}
+
 void StreamDriver::tick()
 {
     if (couchVisible())
         couch.model->tick(Clock::now());
-    if (!connection)
+    if (connection && share.table->phase() != play::share::ShareTable::Phase::Idle)
+    {
+        share.model->tick();
+        if (share.model->takeArrival() && share.table->ps5())
+            notifier.notify(services.strings.text("akira/share/guest_arrived"));
+    }
+    if (!link)
         return;
 
     followStage();
-    if (!connection)
+    if (!link)
         return;
 
     if (video != Video::shown)
@@ -439,7 +591,7 @@ void StreamDriver::tick()
     if (!services.session.get().mainLoop())
     {
         log::warning("[ARISA] the session main loop stopped");
-        connection->leave(false);
+        link->leave(false);
         stop();
     }
 }
@@ -452,7 +604,7 @@ void StreamDriver::followStage()
     if (const std::optional<std::string> refused = stage.takeRefusal())
     {
         log::error("[ARISA] the stream could not take over the display: {}", *refused);
-        connection->leave(false);
+        link->leave(false);
         stop();
         fail(services.strings.format("akira/stream/session_ended", *refused), false);
         return;
@@ -471,6 +623,8 @@ void StreamDriver::enterVideo()
     services.platform.display().streaming(true);
     model.streaming();
     hud.claimTouches();
+    if (guest)
+        services.session.get().markStreamActive();
     if (play::InputManager* input = services.session.get().getInputManager())
         input->setScreenshotChord(services.appSettings.screenshotChord());
     if (!dock)
@@ -489,7 +643,7 @@ void StreamDriver::followMenu()
 void StreamDriver::openDock(std::optional<play::StreamControls::Control> opening)
 {
     play::Session& session = services.session.get();
-    connection->setInputSuppressed(true);
+    link->setInputSuppressed(true);
     session.setVideoPaused(true);
     session.muteHaptics(true);
     if (!padsOwned)
@@ -510,9 +664,10 @@ void StreamDriver::openDock(std::optional<play::StreamControls::Control> opening
                 .diagnostics = services.stream.diagnostics(),
                 .players = players,
                 .opening = opening,
-                .profile = services.streamState.profile(),
+                .profile = connection ? std::optional(services.streamState.profile()) : std::nullopt,
             },
-            *this, controlOptions, &picture, &sound, mapping, couch.model, services.strings),
+            *this, controlOptions, &picture, &sound, mapping, couch.model, services.strings,
+            connection ? share.model : nullptr),
         runtime::OverlayBehaviour{
             .input = composition::OverlayInput::modal,
             .alignment = composition::Alignment::bottom,
@@ -533,17 +688,17 @@ void StreamDriver::closeDock()
     dockInput.reset();
     if (wasOpen)
         services.session.get().muteHaptics(false);
-    if (wasOpen && video == Video::shown && connection)
+    if (wasOpen && video == Video::shown && link)
         hud.show();
 }
 
 void StreamDriver::resume()
 {
-    if (!connection)
+    if (!link)
         return;
     closeDock();
     services.session.get().setVideoPaused(false);
-    connection->setInputSuppressed(false);
+    link->setInputSuppressed(false);
     log::info("[ARISA] stream resumed");
 }
 
@@ -554,7 +709,7 @@ auto StreamDriver::offersRest() const -> bool
 
 void StreamDriver::leave(bool rest)
 {
-    if (!connection || confirmLeave)
+    if (!link || confirmLeave)
         return;
     if (!rest && offersRest())
     {
@@ -594,39 +749,45 @@ void StreamDriver::askRest()
 void StreamDriver::finishLeave(bool rest)
 {
     confirmLeave.reset();
-    if (!connection)
+    if (!link)
         return;
     log::info("[ARISA] leaving the stream, rest={}", rest);
     const std::string console = host ? host->getHostName() : lastConsole;
-    connection->leave(rest);
+    link->leave(rest);
     stop();
     notifier.notify(services.strings.format(rest ? "akira/stream/going_to_rest" : "akira/stream/disconnected_from", console));
 }
 
 void StreamDriver::cancel()
 {
-    if (!connection && (preparing || discoveryHold))
+    if (!link && (preparing || discoveryHold))
     {
         log::info("[ARISA] connection cancelled before the stream started");
         endAttempt();
         notifier.notify(services.strings.text("akira/connection/cancelled"));
         return;
     }
-    if (!connection)
+    if (!link)
         return;
     log::info("[ARISA] connection cancelled");
-    connection->leave(false);
+    link->leave(false);
     stop();
     notifier.notify(services.strings.text("akira/connection/cancelled"));
 }
 
 void StreamDriver::reconnect()
 {
-    if (connection)
+    if (link)
         return;
+    if (invitation)
+    {
+        join(invitation->clone());
+        return;
+    }
     consoles::Host* const target = services.hosts.find(lastConsole);
     if (!target)
     {
+        endHosting();
         typedPin.reset();
         return;
     }
@@ -705,15 +866,15 @@ auto StreamDriver::diagnostics() -> play::DiagnosticsReport
 
 void StreamDriver::focusChanged(bool focused)
 {
-    if (!focused || !connection)
+    if (!focused || !link)
         return;
     if (!play::StreamRecovery::watchesFocus(services.networkSettings.autoReconnect(), sessionStarted))
         return;
-    const bool alive = play::StreamRecovery::sessionAlive(connection->state());
+    const bool alive = link->streaming();
     if (!play::StreamRecovery::lost(video == Video::shown, alive))
         return;
     log::info("[ARISA] the stream died while the app was in the background");
-    connection->leave(false);
+    link->leave(false);
     stop();
     model.ended(ShellModel::Ending{ .title = services.strings.text("akira/stream/disconnected_reconnect"),
         .reconnect = true });
@@ -721,6 +882,8 @@ void StreamDriver::focusChanged(bool focused)
 
 void StreamDriver::stop()
 {
+    endHosting();
+    share.table->detach();
     confirmLeave.reset();
     loginPin.reset();
     stopConnectLog();
@@ -744,6 +907,8 @@ void StreamDriver::stop()
     video = Video::off;
     sessionStarted = false;
     services.streamState.setActive(false);
+    guest.reset();
+    link.reset();
     connection.reset();
     backgroundPause.reset();
     services.session.get().freeVideo();
@@ -945,8 +1110,18 @@ auto StreamDriver::connectingProgress() const -> play::ui::ConnectingScreen::Pro
         play::ui::ConnectingScreen::progressOf(flow.ring(), host ? host->getHostName() : lastConsole, services.strings);
     if (connectLog)
     {
-        shown.stages = false;
+        shown.detail = play::ui::ConnectingScreen::Detail::Log;
         shown.log = connectLog->lines();
+    }
+    if (guest)
+    {
+        shown.detail = play::ui::ConnectingScreen::Detail::Waiting;
+        shown.status = services.strings.text(guestWaitKey(guestWait));
+        if (guestWait == GuestWait::Reply)
+        {
+            shown.address = ownAddress;
+            shown.details = services.strings.text("akira/share/reply_address_hint");
+        }
     }
     return shown;
 }
@@ -958,7 +1133,8 @@ void StreamDriver::onSeatPasscodeNeeded(libchiaking::controllers::SeatNumber sea
         return;
     if (!couch.model)
     {
-        connection->removePlayer(seat);
+        share.table->dismiss(seat);
+        notifier.notify(services.strings.text("akira/share/passcode_unsupported"));
         return;
     }
     if (passcode)

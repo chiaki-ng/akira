@@ -131,6 +131,44 @@ auto ConnectingScreen::stagesShown() const -> composition::Element
         operation());
 }
 
+auto ConnectingScreen::title() const -> std::string
+{
+    return progress.detail == Detail::Waiting ? progress.console : strings->text("akira/connection/starting_stream");
+}
+
+auto ConnectingScreen::waitingShown() const -> composition::Element
+{
+    std::vector<composition::Element> lines;
+    lines.push_back(components::Text(progress.status)
+                        .font(theme::Font::callout)
+                        .foreground_style(theme::ColourValue(theme::ColourRole::label).opacity(0.72F))
+                        .id(composition::ElementKey{ "connecting.status" }));
+    if (!progress.address.empty())
+        lines.push_back(components::Text(progress.address)
+                            .font(theme::Font::title.monospaced())
+                            .id(composition::ElementKey{ "connecting.address" }));
+    if (!progress.details.empty())
+        lines.push_back(components::Text(progress.details)
+                            .font(theme::Font::footnote)
+                            .foreground_style(theme::ColourRole::secondary_label)
+                            .multiline_text_alignment(composition::TextAlignment::center)
+                            .frame({ .max_width = detailWidth })
+                            .id(composition::ElementKey{ "connecting.details" }));
+    return components::VStack(components::VStackOptions{ .spacing = theme::Space{ 14.0F } }, std::move(lines))
+        .padding(theme::Edge::top, theme::Space{ 15.0F });
+}
+
+auto ConnectingScreen::detailShown() const -> composition::Element
+{
+    switch (progress.detail)
+    {
+        case Detail::Stages: return stagesShown();
+        case Detail::Log: return logShown();
+        case Detail::Waiting: break;
+    }
+    return waitingShown();
+}
+
 auto ConnectingScreen::logShown() const -> composition::Element
 {
     std::vector<composition::Element> lines;
@@ -176,7 +214,7 @@ auto ConnectingScreen::strip(float scale) const -> composition::Element
                             .id(composition::ElementKey{ "connecting.activity" }));
     return components::HStack(components::HStackOptions{ .alignment = components::VerticalAlignment::center,
                                   .spacing = theme::Space{ 18.0F * scale } },
-        components::Text(strings->text("akira/connection/starting_stream"))
+        components::Text(title())
             .font(theme::Font::system(15.0F * scale, theme::Font::Weight::semibold))
             .foreground_style(white(1.0F))
             .fixed_size(),
@@ -303,10 +341,10 @@ auto ConnectingScreen::body(composition::Context& context) const -> composition:
         components::VStack(components::VStackOptions{ .spacing = theme::space::none },
             composition::Element(app::arisa::BrandLockup(logoHeight, logoHeight * mascotScale, app::arisa::BrandLockup::Motion::Connecting))
                 .padding(theme::Edge::bottom, theme::Space{ 30.0F }),
-            components::Text(strings->text("akira/connection/starting_stream"))
+            components::Text(title())
                 .font(theme::Font::system(titleSize, theme::Font::Weight::semibold))
                 .tracking(titleTracking),
-            progress.stages ? stagesShown() : logShown(),
+            detailShown(),
             composition::Element(components::Group()).frame({ .height = 32.0F }),
             components::Button(strings->text("akira/common/cancel"), components::ButtonRole::cancel, cancel)
                 .button_style(components::ButtonStyle::plain())

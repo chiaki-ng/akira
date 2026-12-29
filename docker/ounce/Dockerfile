@@ -1,8 +1,8 @@
 ARG BASE=ghcr.io/chiaki-ng/ounce@sha256:b9f40fb5cc875c3e62645d080d24d5b9e53d0f0723155ce5280bebfcd340548b
 FROM ${BASE}
 
-ARG OUNCE_DEPS_RELEASE=ounce-deps-281126
-ARG OUNCE_DEPS_SHA256=60351e882b4fd71bb7bf1c453c9df39f08df15d063b14c4d03668a465d700ad8
+ARG OUNCE_DEPS_RELEASE=ounce-deps-241226
+ARG OUNCE_DEPS_SHA256=b4a4b19e470e083e7890ae24c8b5115fb666879883e334d2143b6fc28c4f2368
 
 RUN apt-get update && apt-get install -y --no-install-recommends ninja-build jq && \
     rm -rf /var/lib/apt/lists/*

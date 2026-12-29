@@ -25,6 +25,8 @@ public:
     virtual bool holdsPickCombo(HidNpadIdType npad) const = 0;
     virtual std::vector<int> batteryLevels(const platform::PadDescription& pad) const = 0;
 
+    [[nodiscard]] virtual bool reserveSeat(uint8_t slot) = 0;
+    virtual void releaseSeat(uint8_t slot) = 0;
     virtual void couchLeave(HidNpadIdType npad) = 0;
     virtual void beginCouchJoin() = 0;
     virtual void cancelCouchJoin() = 0;

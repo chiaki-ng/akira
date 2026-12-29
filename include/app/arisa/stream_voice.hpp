@@ -15,7 +15,8 @@ namespace akira::app::arisa {
 class StreamVoice final : public play::AudioOutput {
 public:
     static constexpr std::uint32_t bufferFrames = 480;
-    static constexpr std::uint32_t bufferCount = 8;
+    static constexpr std::uint32_t directBuffers = 8;
+    static constexpr std::uint32_t sharedBuffers = 16;
 
     explicit StreamVoice(::arisa::provider::AudioProvider& audio);
     ~StreamVoice() override;
@@ -23,7 +24,7 @@ public:
     StreamVoice(const StreamVoice&) = delete;
     StreamVoice& operator=(const StreamVoice&) = delete;
 
-    auto open(unsigned channels, unsigned rate) -> std::expected<void, std::string> override;
+    auto open(unsigned channels, unsigned rate, Cushion cushion) -> std::expected<void, std::string> override;
     void play(std::span<const std::int16_t> samples) override;
     void close() override;
     void setVolume(play::Volume volume) override;

@@ -41,6 +41,7 @@
 #include <vector>
 
 #include "play/ui/button_board_view.hpp"
+#include "play/ui/share_panel.hpp"
 #include "play/ui/players_panel.hpp"
 #include "util/text_format.hpp"
 
@@ -65,7 +66,7 @@ StreamDock::StreamDock(Session session, StreamCommands& commands, settings::ui::
 
 StreamDock::StreamDock(Session session, StreamCommands& commands, settings::ui::ControlOptions& controlOptions,
     settings::ui::PictureOptions* picture, settings::ui::SoundOptions* sound, Mapping& mapping, Couch* couch,
-    const app::Strings& strings)
+    const app::Strings& strings, ShareModel* share)
     : session(std::move(session))
     , commands(&commands)
     , controlOptions(&controlOptions)
@@ -73,6 +74,7 @@ StreamDock::StreamDock(Session session, StreamCommands& commands, settings::ui::
     , sound(sound)
     , mapping(&mapping)
     , couch(couch)
+    , share(share)
     , strings(&strings)
 {
 }
@@ -93,6 +95,8 @@ auto StreamDock::panels() const -> std::vector<Panel>
         shown.push_back(Panel::Controls);
     if (couch && session.players && std::ranges::contains(session.controls, StreamControls::Control::Players))
         shown.push_back(Panel::Players);
+    if (share)
+        shown.push_back(Panel::Share);
     if (std::ranges::contains(session.controls, StreamControls::Control::Power))
         shown.push_back(Panel::Session);
     return shown;
@@ -211,6 +215,8 @@ auto StreamDock::panel(Panel shown, const DiagnosticsReport& report, composition
         content = controlsPanel(pad, board);
     else if (shown == Panel::Players && couch)
         content = PlayersPanel(*couch, *strings);
+    else if (shown == Panel::Share && share)
+        content = SharePanel(*share, *strings);
     else if (shown == Panel::Stream && values)
         content = streamPanel(*values);
     else if (shown == Panel::Colour && values)
@@ -679,6 +685,7 @@ auto StreamDock::title(Panel shown) const -> std::string
         case Panel::Statistics: return strings->text("akira/stream_menu/panel_statistics");
         case Panel::Controls: return title(StreamControls::Control::Pad);
         case Panel::Players: return title(StreamControls::Control::Players);
+        case Panel::Share: return strings->text("akira/share/dock");
         case Panel::Session: break;
     }
     return strings->text("akira/stream_menu/panel_session");
@@ -694,6 +701,7 @@ auto StreamDock::symbol(Panel shown) -> std::string
         case Panel::Statistics: return symbol(StreamControls::Control::Stats);
         case Panel::Controls: return symbol(StreamControls::Control::Pad);
         case Panel::Players: return symbol(StreamControls::Control::Players);
+        case Panel::Share: return "lan";
         case Panel::Session: break;
     }
     return symbol(StreamControls::Control::Power);

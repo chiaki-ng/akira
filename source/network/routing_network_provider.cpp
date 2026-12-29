@@ -70,9 +70,17 @@ public:
         platform::Lock lock(mutex);
         if (auto* tunnel = std::get_if<Tunnel>(&route))
             return (*tunnel)->bind(endpoint.port);
+        if (network.choice == Choice::byBinding && ipv4 && endpoint.address == network.tunnel->address())
+        {
+            carry.port = endpoint.port;
+            return enterTunnel();
+        }
         auto bound = std::get<Lan>(route)->bind(endpoint);
         if (bound)
+        {
             carry.port = endpoint.port;
+            decided = decided || network.choice == Choice::byBinding;
+        }
         return bound;
     }
 
@@ -222,6 +230,11 @@ private:
             decided = true;
             return {};
         }
+        return enterTunnel();
+    }
+
+    auto enterTunnel() -> Expected<void, NetError>
+    {
         auto opened = TunnelStack::Datagram::open(network.tunnel);
         if (!opened)
             return unexpected(opened.error());
@@ -652,22 +665,22 @@ RoutingNetworkProvider::RoutingNetworkProvider(platform::NetworkProvider& lan, p
     , clock(clock)
     , tunnel(std::move(tunnel))
     , tunnelled(std::move(tunnelled))
-    , everythingTunnelled(false)
+    , choice(Choice::byDestination)
 {
 }
 
 RoutingNetworkProvider::RoutingNetworkProvider(Private, platform::NetworkProvider& lan,
                                                platform::ThreadingProvider& threading,
                                                const platform::ClockProvider& clock,
-                                               std::shared_ptr<TunnelStack> tunnel)
+                                               std::shared_ptr<TunnelStack> tunnel, std::vector<Prefix> tunnelled,
+                                               Choice choice)
     : lan(lan)
     , threading(threading)
     , clock(clock)
     , tunnel(std::move(tunnel))
-    , everythingTunnelled(true)
+    , tunnelled(std::move(tunnelled))
+    , choice(choice)
 {
-    if (auto everything = Prefix::parse("0.0.0.0/0"))
-        tunnelled.push_back(*everything);
 }
 
 RoutingNetworkProvider::~RoutingNetworkProvider() = default;
@@ -676,7 +689,40 @@ auto RoutingNetworkProvider::tunnelOnly(platform::NetworkProvider& lan, platform
                                         const platform::ClockProvider& clock, std::shared_ptr<TunnelStack> tunnel)
     -> std::shared_ptr<RoutingNetworkProvider>
 {
-    return std::make_shared<RoutingNetworkProvider>(Private{}, lan, threading, clock, std::move(tunnel));
+    std::vector<Prefix> everything;
+    if (const auto all = Prefix::parse("0.0.0.0/0"))
+        everything.push_back(*all);
+    return std::make_shared<RoutingNetworkProvider>(Private{}, lan, threading, clock, std::move(tunnel),
+                                                    std::move(everything), Choice::tunnelOnly);
+}
+
+auto RoutingNetworkProvider::beside(platform::NetworkProvider& lan, platform::ThreadingProvider& threading,
+                                    const platform::ClockProvider& clock, std::shared_ptr<TunnelStack> tunnel,
+                                    std::vector<Prefix> tunnelled) -> std::shared_ptr<RoutingNetworkProvider>
+{
+    return std::make_shared<RoutingNetworkProvider>(Private{}, lan, threading, clock, std::move(tunnel),
+                                                    std::move(tunnelled), Choice::byBinding);
+}
+
+auto RoutingNetworkProvider::interfaces() noexcept -> platform::InterfacesProvider&
+{
+    if (choice == Choice::byBinding)
+        return *this;
+    return lan.interfaces();
+}
+
+auto RoutingNetworkProvider::enumerate() -> Expected<std::vector<platform::InterfaceInfo>, NetError>
+{
+    auto listed = lan.interfaces().enumerate();
+    std::vector<platform::InterfaceInfo> all = listed ? std::move(listed).value() : std::vector<platform::InterfaceInfo>{};
+    platform::InterfaceInfo own;
+    own.name = "wg0";
+    own.index = static_cast<std::uint32_t>(all.size() + 1);
+    own.address = tunnel->address();
+    own.operational = true;
+    own.lan_adapter = false;
+    all.push_back(std::move(own));
+    return all;
 }
 
 auto RoutingNetworkProvider::capabilities() const noexcept -> platform::NetworkCapabilities
@@ -698,7 +744,7 @@ auto RoutingNetworkProvider::tunnels(const IpAddress& destination) const noexcep
 auto RoutingNetworkProvider::create_udp_socket(const IpAddress& family_of)
     -> Expected<std::unique_ptr<platform::UdpSocket>, NetError>
 {
-    if (everythingTunnelled)
+    if (choice == Choice::tunnelOnly)
     {
         if (!family_of.is_ipv4() || tunnel == nullptr)
             return unexpected(NetError::not_supported);
@@ -717,7 +763,7 @@ auto RoutingNetworkProvider::create_udp_socket(const IpAddress& family_of)
 auto RoutingNetworkProvider::create_tcp_socket(const IpAddress& family_of)
     -> Expected<std::unique_ptr<platform::TcpSocket>, NetError>
 {
-    if (everythingTunnelled)
+    if (choice == Choice::tunnelOnly)
     {
         if (!family_of.is_ipv4() || tunnel == nullptr)
             return unexpected(NetError::not_supported);
@@ -736,7 +782,7 @@ auto RoutingNetworkProvider::create_tcp_socket(const IpAddress& family_of)
 auto RoutingNetworkProvider::create_tcp_listener(const IpAddress& family_of)
     -> Expected<std::unique_ptr<platform::TcpListener>, NetError>
 {
-    if (everythingTunnelled)
+    if (choice == Choice::tunnelOnly)
         return unexpected(NetError::not_supported);
     auto created = lan.sockets().create_tcp_listener(family_of);
     if (!created)

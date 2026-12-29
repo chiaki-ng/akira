@@ -15,6 +15,7 @@
 #include <arisa/runtime/application.hpp>
 
 #include "app/arisa/art_session.hpp"
+#include "app/arisa/share_bridge.hpp"
 #include "app/arisa/couch_bridge.hpp"
 #include "app/arisa/dispatcher.hpp"
 #include "app/arisa/gpu.hpp"
@@ -44,6 +45,8 @@
 #include "log/ui/log_shelf.hpp"
 #include "network/ui/nat_check.hpp"
 #include "network/ui/tunnel_control.hpp"
+#include "play/ui/share_model.hpp"
+#include "play/ui/share_join.hpp"
 #include "play/ui/couch.hpp"
 #include "play/ui/mapping.hpp"
 #include "settings/help_catalog.hpp"
@@ -130,7 +133,10 @@ private:
     std::optional<play::ui::Mapping> mapping;
     std::optional<CouchBridge> couchBridge;
     std::optional<play::ui::Couch> couch;
+    std::optional<ShareBridge> shareBridge;
+    std::optional<play::ui::ShareModel> share;
     std::shared_ptr<StreamDriver> driver;
+    std::optional<play::ui::ShareJoin> shareJoin;
     std::optional<Screenshots> screenshots;
     std::optional<::arisa::support::ScopedCallback> screenshotWatch;
     std::optional<consoles::ui::ConsoleOperations> consoleOperations;

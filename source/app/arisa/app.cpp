@@ -196,14 +196,18 @@ void App::buildScreens()
     logs.emplace(log::LogFiles::directory);
     BootTrace::stage("arisa couch");
     buildCouch();
+    shareBridge.emplace(services);
+    share.emplace(*shareBridge, services.strings);
     BootTrace::stage("arisa stream driver");
     driver = std::make_shared<StreamDriver>(services, *stage, *window, model, notices, *controls, *picture, *sound, *mapping,
         StreamDriver::Couch{ .table = couchBridge ? &*couchBridge : nullptr, .model = couch ? &*couch : nullptr },
+        StreamDriver::ShareModel{ .table = &*shareBridge, .model = &*share },
         [this] {
             if (consoleOperations)
                 consoleOperations->streamEnded();
         });
     driver->watchFocus();
+    shareJoin.emplace(*driver);
     if (couchBridge && couch)
         couchBridge->follow(CouchBridge::Events{
             .joined = [this](play::PadId pad, libchiaking::controllers::SeatNumber slot) { couch->joined(pad, slot); },
@@ -238,6 +242,7 @@ void App::buildScreens()
         .art = &*artSession,
         .recent = &recent,
         .trophies = &*trophyModel,
+        .share = &*shareJoin,
     };
     offerPages();
     BootTrace::stage("arisa shell ready");
@@ -421,7 +426,10 @@ int App::run()
     trophyModel.reset();
     trophyDesk.reset();
     consoleOperations.reset();
+    shareJoin.reset();
     driver.reset();
+    share.reset();
+    shareBridge.reset();
     couch.reset();
     couchBridge.reset();
     accountModel.reset();

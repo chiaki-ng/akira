@@ -12,10 +12,12 @@
 #include <string_view>
 #include <vector>
 
+#include <libchiaking/kakusan.hpp>
 #include <libchiaking/play.hpp>
 
 #include "app/ui_dispatcher.hpp"
 #include "play/couch_seat.hpp"
+#include "play/stream_link.hpp"
 
 namespace akira::consoles {
 class Host;
@@ -52,7 +54,7 @@ public:
     virtual void onSeatDropped(libchiaking::controllers::SeatNumber seat) = 0;
 };
 
-class Connection final : private libchiaking::media::MediaSink, private libchiaking::play::SessionEvents {
+class Connection final : public StreamLink, private libchiaking::media::MediaSink, private libchiaking::play::SessionEvents {
 public:
     using Started = libchiaking::Expected<std::shared_ptr<libchiaking::play::Session>, libchiaking::play::StartRefusal>;
     using Starter = std::function<Started(libchiaking::media::MediaSink&, libchiaking::play::SessionEvents&,
@@ -63,7 +65,7 @@ public:
     Connection(Session& media, std::weak_ptr<ConnectionListener> listener, bool ps5,
                akira::platform::PlatformFactory& platform, const accounts::AccountSettings& accounts,
                app::UiDispatcher& dispatcher, ChiakiCore& core);
-    ~Connection();
+    ~Connection() override;
 
     Connection(const Connection&) = delete;
     Connection& operator=(const Connection&) = delete;
@@ -77,18 +79,29 @@ public:
 
     auto state() const -> std::optional<libchiaking::play::SessionState>;
     bool submitLoginPin(libchiaking::AccessCode pin);
-    void leave(bool restConsole);
-    void setInputSuppressed(bool suppressed);
+    void leave(bool restConsole) override;
+    void setInputSuppressed(bool suppressed) override;
+    auto streaming() const -> bool override;
+    auto running() const -> std::shared_ptr<libchiaking::play::Session> { return session(); }
 
     bool addPlayer(libchiaking::controllers::SeatNumber seat, std::optional<accounts::ProfileId> profileId);
+    [[nodiscard]] auto holdGuestSeat(std::optional<accounts::ProfileId> profileId)
+        -> std::optional<libchiaking::kakusan::GuestSeating>;
+    void guestSeated(libchiaking::controllers::SeatNumber seat);
+    void releaseGuestSeat(libchiaking::controllers::SeatNumber seat);
     void removePlayer(libchiaking::controllers::SeatNumber seat);
     void sendSeatPasscode(libchiaking::controllers::SeatNumber seat, libchiaking::AccessCode passcode);
     auto couchSeat(libchiaking::controllers::SeatNumber seat) const -> const CouchSeat&;
     bool couchSlotAvailable() const;
     bool seatPlaying(libchiaking::controllers::SeatNumber seat) const;
     auto couchProfileChoices(libchiaking::controllers::SeatNumber seat) const -> std::vector<CouchProfileChoice>;
+    auto guestProfileChoices() const -> std::vector<CouchProfileChoice>;
 
 private:
+    [[nodiscard]] auto entryFor(std::optional<accounts::ProfileId> profileId) const -> std::optional<CouchSeat>;
+    auto controllerKind() const -> libchiaking::controllers::ControllerKind;
+    void vacate(libchiaking::controllers::SeatNumber seat);
+    auto profilesExcept(std::optional<libchiaking::controllers::SeatNumber> seat) const -> std::vector<CouchProfileChoice>;
     void askPasscodeAgain(libchiaking::controllers::SeatNumber seat);
     void run(const libchiaking::platform::StopToken& stop);
     void feed(libchiaking::play::Session& active, const libchiaking::platform::StopToken& stop);

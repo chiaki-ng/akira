@@ -22,8 +22,10 @@ struct CouchSeat {
     SeatPhase phase = SeatPhase::Empty;
     std::optional<libchiaking::play::SeatRefusal> refusal;
     bool dropped = false;
+    bool guest = false;
     std::string accountLabel;
     std::optional<accounts::ProfileId> profileId;
+    std::optional<libchiaking::AccountId> account;
 };
 
 struct CouchProfileChoice {

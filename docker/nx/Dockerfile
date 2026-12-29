@@ -1,10 +1,10 @@
 ARG BASE=ghcr.io/chiaki-ng/devkita64@sha256:d78317fc386a2a5d56ad202aee38f3897e8ff727ea882d593045ca8ff8e01a17
 FROM ${BASE}
 
-ARG NX_DEPS_RELEASE=nx-deps-281126
-ARG NX_DEPS_SHA256=20efb5167e769202724beddc87902c53812c93b2d00e32ef85d7ec5e73bab259
-ARG NX_TOOLS_SHA256_X86_64=88fba36922a35d7a2be1d18001a7fbae297edb14de14df0ad3ff16b80a32dc09
-ARG NX_TOOLS_SHA256_AARCH64=a8c1be3b30c763359e6c88b89c3e16ba5fc0a61f0dc9971faaea7b0843bafe97
+ARG NX_DEPS_RELEASE=nx-deps-241226
+ARG NX_DEPS_SHA256=8324f19b6a27352356f8c7af66d964e2be47e01f78665d81a690397a3e041dd1
+ARG NX_TOOLS_SHA256_X86_64=481f7e19b73efb7574c4dc214b5fb73b83f3c37d3acc65941432e848318268c5
+ARG NX_TOOLS_SHA256_AARCH64=46cb9a1e9a1988e0d625234ec7eb7835cc44cda9d871ae856cc8c06b9132dad2
 
 RUN for package in switch-ffmpeg switch-libmpv switch-curl switch-sdl2 switch-libjson-c switch-libopus switch-mbedtls; do \
         dkp-pacman -Rdd --noconfirm "$package" || true; \

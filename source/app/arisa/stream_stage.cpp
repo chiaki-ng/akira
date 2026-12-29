@@ -4,6 +4,9 @@
 #include <utility>
 #include <variant>
 
+#include <arisa/components/environment.hpp>
+#include <arisa/runtime/text_input.hpp>
+
 #include "app/arisa/stage_screen.hpp"
 #include "log/log.hpp"
 
@@ -54,6 +57,7 @@ void StreamStage::embed(OverlayHandoff::Offer offer)
     embedding.reset();
     if (!stage)
         stage.emplace(StageScreen(notices), providers, application.executors());
+    stage->tree().set_environment(::arisa::components::Environment::text_input, std::optional(application.text_input()));
     auto embedded = application.embed(*stage, std::move(offer.frames), offer.extent);
     if (!embedded)
     {

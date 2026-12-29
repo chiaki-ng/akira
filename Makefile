@@ -19,14 +19,14 @@ ifeq ($(PLATFORM),ounce)
 IMAGE_HASH   := $(shell cat "$(CURDIR)/docker/ounce/Dockerfile" "$(CURDIR)/.dockerignore" "$(CURDIR)/scripts/docker/install-ounce-deps.sh" 2>/dev/null | shasum -a 256 | cut -c1-12)
 DOCKER_BUILD  = docker build -f "$(CURDIR)/docker/ounce/Dockerfile"
 IMAGE_DEPS   :=
-OVERRIDES    := CORE WIREGUARD LWIP
+OVERRIDES    := CORE WIREGUARD LWIP MBEDTLS
 SUBMODULE_FLAGS :=
 TEST_PLATFORM_SRC :=
 else
 IMAGE_HASH   := $(shell cat "$(CURDIR)/docker/nx/Dockerfile" "$(CURDIR)/docker/nx/Dockerfile.dockerignore" "$(CURDIR)/scripts/docker/install-nx-deps.sh" 2>/dev/null | shasum -a 256 | cut -c1-12)
 DOCKER_BUILD  = docker build -f "$(CURDIR)/docker/nx/Dockerfile"
 IMAGE_DEPS   :=
-OVERRIDES    := CORE WIREGUARD LWIP NX_DEPS CURL FFMPEG NGHTTP2 SIMDUTF
+OVERRIDES    := CORE WIREGUARD LWIP MBEDTLS NX_DEPS CURL FFMPEG NGHTTP2 SIMDUTF
 SUBMODULE_FLAGS := --recursive
 TEST_PLATFORM_SRC :=
 endif
@@ -88,6 +88,8 @@ ARISA_TEST_MODELS   = $(CURDIR)/source/log/log.cpp \
                       $(CURDIR)/source/play/button_board.cpp \
                       $(CURDIR)/source/play/pad_choice.cpp \
                       $(CURDIR)/source/play/seat_board.cpp \
+                      $(CURDIR)/source/play/share/host_address.cpp \
+                      $(CURDIR)/source/play/share/join_code.cpp \
                       $(CURDIR)/source/app/qr_matrix.cpp \
                       $(CURDIR)/source/app/build_info.cpp \
                       $(CURDIR)/source/log/log_folder.cpp \
@@ -104,6 +106,7 @@ ARISA_TEST_MODELS   = $(CURDIR)/source/log/log.cpp \
                       $(CURDIR)/source/art/address.cpp \
                       $(CORE_DIR)/src/core/version.cpp \
                       $(CORE_DIR)/src/core/play/model/outcome.cpp \
+                      $(CORE_DIR)/src/core/consoles/model/console/hardware_id.cpp \
                       $(CORE_DIR)/src/core/consoles/model/pairing/pairing.cpp \
                       $(CORE_DIR)/src/core/consoles/model/search/subnet.cpp \
                       $(CORE_DIR)/src/platform/net/address.cpp \
@@ -125,6 +128,10 @@ ARISA_TEST_SCREENS  = $(CURDIR)/source/consoles/ui/console_shelf.cpp \
                       $(CURDIR)/source/play/ui/button_board_view.cpp \
                       $(CURDIR)/source/play/ui/couch.cpp \
                       $(CURDIR)/source/play/ui/players_panel.cpp \
+                      $(CURDIR)/source/play/ui/share_model.cpp \
+                      $(CURDIR)/source/play/ui/share_panel.cpp \
+                      $(CURDIR)/source/play/ui/share_join.cpp \
+                      $(CURDIR)/source/play/ui/share_screen.cpp \
                       $(CURDIR)/source/play/ui/pad_picker.cpp \
                       $(CURDIR)/source/play/ui/couch_prompt.cpp \
                       $(CURDIR)/source/play/ui/seat_passcode.cpp \
@@ -237,6 +244,9 @@ TEST_SRC     := $(wildcard $(CURDIR)/tests/*.cpp) \
                 $(CURDIR)/source/app/screenshot.cpp \
                 $(CURDIR)/source/play/stats_hud_placement.cpp \
                 $(CURDIR)/source/play/stream_controls.cpp \
+                $(CURDIR)/source/network/public_address.cpp \
+                $(CURDIR)/source/network/router_ports.cpp \
+                $(filter-out %/share_host.cpp %/share_guest.cpp,$(wildcard $(CURDIR)/source/play/share/*.cpp)) \
                 $(CURDIR)/source/settings/settings_store.cpp \
                 $(CURDIR)/source/settings/developer_settings.cpp \
                 $(CURDIR)/source/play/stream_settings.cpp \
@@ -279,7 +289,14 @@ CORE_TEST_SRC := $(CORE_DIR)/src/platform/crypto/provider.cpp \
                  $(CORE_DIR)/src/platform/memory/secure_zero_darwin.cpp \
                  $(CORE_DIR)/src/platform/net/address.cpp \
                  $(CORE_DIR)/src/platform/net/posix.cpp \
+                 $(CORE_DIR)/src/platform/net/default_network.cpp \
+                 $(CORE_DIR)/src/platform/threading/provider.cpp \
+                 $(CORE_DIR)/src/platform/threading/darwin.cpp \
+                 $(CORE_DIR)/src/platform/clock/steady.cpp \
                  $(CORE_DIR)/src/core/utils/text/ascii.cpp \
+                 $(CORE_DIR)/src/core/kakusan/address_query.cpp \
+                 $(CORE_DIR)/src/core/net/nat/stun/message.cpp \
+                 $(CORE_DIR)/src/core/utils/bytes/byte_io.cpp \
                  $(CORE_DIR)/src/core/catalog/model/details/content_url.cpp \
                  $(CORE_DIR)/src/core/net/transport/http/url.cpp \
                  $(CORE_DIR)/src/core/net/transport/http/percent_encoding.cpp \
@@ -347,6 +364,7 @@ help:
 	@echo "  WITH_CORE=<dir>       libchiaki-core source tree"
 	@echo "  WITH_WIREGUARD=<dir>  switch-wireguard source tree"
 	@echo "  WITH_LWIP=<dir>       lwIP source tree"
+	@echo "  WITH_MBEDTLS=<prefix> an installed Mbed TLS 4 prefix for the platform"
 	@echo "  WITH_NX_DEPS=<dir>    a native-deps pool (out/aarch64/pool) replacing the release"
 	@echo "  WITH_CURL=<prefix>    an installed curl prefix (also FFMPEG, NGHTTP2, SIMDUTF)"
 	@echo ""

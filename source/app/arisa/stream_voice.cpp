@@ -20,14 +20,17 @@ StreamVoice::~StreamVoice()
     close();
 }
 
-auto StreamVoice::open(unsigned channels, unsigned rate) -> std::expected<void, std::string>
+auto StreamVoice::open(unsigned channels, unsigned rate, Cushion cushion) -> std::expected<void, std::string>
 {
     if (channels != provider::AppVoice::channels || rate != provider::AppVoice::sample_rate)
         return std::unexpected(akira::text::format("the app voice plays {} channels at {} Hz, the stream sends {} at {} Hz",
             provider::AppVoice::channels, provider::AppVoice::sample_rate, channels, rate));
+    const provider::AudioBufferCount buffers = cushion == Cushion::Shared
+        ? provider::AudioBufferCount::of<sharedBuffers>()
+        : provider::AudioBufferCount::of<directBuffers>();
     std::expected<provider::AppVoice, provider::ProviderError> opened = audio.open_voice(provider::AppVoiceOptions{
         .buffer_frames = provider::AudioFrames::of<bufferFrames>(),
-        .buffer_count = provider::AudioBufferCount::of<bufferCount>(),
+        .buffer_count = buffers,
         .ui_sounds = provider::UiSounds::duck,
     });
     if (!opened)
@@ -35,7 +38,7 @@ auto StreamVoice::open(unsigned channels, unsigned rate) -> std::expected<void, 
     const std::scoped_lock lock(mutex);
     voice.emplace(std::move(*opened));
     droppedFrames = 0;
-    log::info("[AUDIO] app voice open: {} buffers of {} frames", bufferCount, bufferFrames);
+    log::info("[AUDIO] app voice open: {} buffers of {} frames", buffers.value(), bufferFrames);
     return {};
 }
 

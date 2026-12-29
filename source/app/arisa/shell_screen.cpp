@@ -49,6 +49,7 @@
 #include "app/arisa/rail.hpp"
 #include "app/version.hpp"
 #include "consoles/ui/console_grid.hpp"
+#include "play/ui/share_screen.hpp"
 #include "trophies/ui/trophies_screen.hpp"
 #include "play/ui/connecting_screen.hpp"
 #include "settings/ui/settings_screen.hpp"
@@ -219,6 +220,7 @@ auto ShellScreen::pageTitle(ShellModel::Page shown) const -> std::string
     switch (shown)
     {
         case ShellModel::Page::Trophies: return strings->text("akira/tabs/trophies");
+        case ShellModel::Page::JoinStream: return strings->text("akira/share/join_title");
         case ShellModel::Page::Consoles: break;
     }
     return strings->text("akira/tabs/consoles");
@@ -229,6 +231,9 @@ auto ShellScreen::pageContent(ShellModel::Page shown) const -> composition::Elem
     if (shown == ShellModel::Page::Trophies && parts->trophies)
         return composition::Element(trophies::ui::TrophiesScreen(*parts->trophies, *strings))
             .id(composition::ElementKey{ "shell.trophies" });
+    if (shown == ShellModel::Page::JoinStream && parts->share)
+        return composition::Element(play::ui::ShareScreen(*parts->share, *strings))
+            .id(composition::ElementKey{ "shell.share" });
     return composition::Element(consoles::ui::ConsoleGrid(*parts->shelf, *parts->consoles, parts->recent, *strings))
         .id(composition::ElementKey{ "shell.consoles" });
 }

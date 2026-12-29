@@ -148,6 +148,7 @@ set(AKIRA_SERVICE_LIBRARIES
     libchiaking_curl
     libchiaking_gateway
     libchiaking_crypto_libnx
+    libchiaking_dtls_mbedtls
     libchiaking_media_opus
     libchiaking_simdutf
     CURL::libcurl

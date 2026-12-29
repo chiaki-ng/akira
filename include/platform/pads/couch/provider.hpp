@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <set>
 #include <memory>
 #include <span>
 #include <vector>
@@ -46,6 +47,8 @@ public:
     void routeSeatFeedback(uint8_t, const libchiaking::controllers::ControllerFeedback&) override {}
     void fillStreamStats(play::StreamStats&) override {}
 
+    [[nodiscard]] bool reserveSeat(uint8_t slot) override;
+    void releaseSeat(uint8_t slot) override;
     void couchLeave(HidNpadIdType npad) override;
     std::map<HidNpadIdType, uint8_t> couchRoster() const override;
     uint8_t CouchPadIndexForController(HidNpadIdType npad) override;
@@ -80,6 +83,7 @@ private:
     uint8_t couchJoinLocked(HidNpadIdType npad);
     void couchLeaveLocked(HidNpadIdType npad);
     uint8_t couchPadCountLocked() const;
+    bool slotTakenLocked(uint8_t slot) const;
     bool isClaimableNpadLocked(HidNpadIdType npad) const;
     void pollCouchClaim(Callbacks& callbacks);
     void pollPadArrivals(Callbacks& callbacks);
@@ -93,6 +97,7 @@ private:
 
     HidNpadIdType m_bound_npad = kNoNpad;
     std::map<HidNpadIdType, uint8_t> m_couch_roster;
+    std::set<uint8_t> m_reserved_slots;
     std::map<HidNpadIdType, std::unique_ptr<PadPath>> m_secondary_paths;
     std::map<HidNpadIdType, timing::TimePoint> m_secondary_missing_since;
     std::vector<platform::PadDescription> m_couch_pads;

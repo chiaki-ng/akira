@@ -3,7 +3,9 @@
 #include <arisa/components/text.hpp>
 #include <arisa/components/vstack.hpp>
 #include <arisa/theme/colour.hpp>
+#include <arisa/composition/binding.hpp>
 #include <arisa/composition/overlay_layer.hpp>
+#include <arisa/controls/text_field.hpp>
 #include <arisa/provider/gpu/colour.hpp>
 #include <arisa/provider/headless/headless_factory.hpp>
 #include <arisa/provider/gpu/frame_source.hpp>
@@ -18,8 +20,13 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <memory>
 #include <optional>
+#include <span>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -157,6 +164,7 @@ class StageRig {
 public:
     StageRig()
     {
+        loadFont();
         providers.surface().resize(extent);
         providers.surface().set_scale(provider::SurfaceScale::unit());
         providers.gpu().rasterize(extent);
@@ -180,12 +188,32 @@ public:
         }
     }
 
+    void press(provider::Button button)
+    {
+        for (const provider::Buttons held : { provider::Buttons{ button }, provider::Buttons{} })
+        {
+            provider::InputFrame frame;
+            frame.pads[0] = provider::PadState{ .connected = true, .buttons = held };
+            providers.input().push(std::move(frame));
+            frames(1);
+        }
+    }
+
     provider::headless::HeadlessProviderFactory providers;
     OverlayHandoff handoff;
     Notices notices;
     DecodedSurface decoded;
     std::optional<runtime::Application> application;
     std::optional<StreamStage> stage;
+
+private:
+    void loadFont()
+    {
+        std::ifstream file(std::filesystem::path(ARISA_ASSETS_DIR) / "arisa" / "fonts" / "InterVariable.ttf", std::ios::binary);
+        const std::string read{ std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>() };
+        if (auto path = provider::AssetPath::create("arisa/fonts/InterVariable.ttf"))
+            providers.assets().add(std::move(*path), std::as_bytes(std::span(read)));
+    }
 };
 
 }
@@ -378,6 +406,32 @@ TEST(stream_present_reembeds_the_overlay_when_the_lent_swapchain_resizes)
     REQUIRE(shown.has_value());
     CHECK_EQ(shown->width(), 320u);
     hud.reset();
+    loop.stop();
+    presenter.handBack();
+}
+
+TEST(stream_present_opens_the_keyboard_for_a_text_field_over_the_stream)
+{
+    StageRig rig;
+    REQUIRE(rig.stage.has_value());
+    NullPresenter presenter(rig.providers.gpu(), rig.handoff, rig.decoded);
+    PresentLoop loop(presenter, PresentLoop::Pacing{ .stallRepaint = 10s });
+    loop.frameReady();
+    rig.frames(2);
+    REQUIRE(rig.stage->embedded());
+    std::string typed;
+    rig.providers.text_input().push(std::string("198.51.100.24"));
+    std::optional<runtime::OverlayHandle> dock = rig.stage->overlays().show(arisa::composition::OverlayLayer::dialog,
+        arisa::controls::TextField("Guest", arisa::composition::Binding<std::string>([&typed] { return typed; },
+            [&typed](std::string value) { typed = std::move(value); }))
+            .frame({ .width = 120.0F, .height = 40.0F }),
+        runtime::OverlayBehaviour{ .input = arisa::composition::OverlayInput::modal, .alignment = arisa::composition::Alignment::center });
+    rig.frames(30);
+    rig.press(provider::Button::a);
+    rig.frames(30);
+    CHECK_EQ(rig.providers.text_input().requests().size(), 1u);
+    CHECK(typed == "198.51.100.24");
+    dock.reset();
     loop.stop();
     presenter.handBack();
 }

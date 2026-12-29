@@ -29,6 +29,7 @@ ServiceGraph::ServiceGraph(UiSeams seams)
     , accountSettings(store, [](bool legacy) { httpSetSonyBlocked(legacy); })
     , consoleSettings(store)
     , appSettings_(store)
+    , shareSettings(store)
     , streamState(stream, developer_)
 {
     store.finishLoading();
@@ -134,6 +135,7 @@ void ServiceGraph::startServices()
         .accounts = accountSettings,
         .consoleSettings = consoleSettings,
         .appSettings = appSettings_,
+        .shareSettings = shareSettings,
         .hosts = *hosts,
         .streamState = streamState,
         .dns = dns,
