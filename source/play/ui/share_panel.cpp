@@ -195,6 +195,7 @@ auto SharePanel::row(const ShareModel::Row& shown, std::size_t number) const -> 
         .padding(theme::Insets::symmetric(theme::Space{ 12.0F }, theme::Space{ 8.0F }))
         .frame({ .max_width = composition::infinity, .min_height = 54.0F })
         .background(theme::ColourValue(theme::ColourRole::label).opacity(0.07F), theme::Shape::rounded(12.0F))
+        .focus_section()
         .id(composition::ElementKey{ "share.guest." + key });
 }
 
@@ -217,7 +218,9 @@ auto SharePanel::hosting(const ShareModel::View& view, composition::StateHandle<
                            .foreground_style(theme::ColourRole::secondary_label));
     for (std::size_t index = 0; index < view.rows.size(); ++index)
         rows.push_back(row(view.rows[index], index + 1));
-    rows.push_back(action(strings->text("akira/share/stop"), "share.stop", [held = share] { held->stop(); }));
+    rows.push_back(components::HStack(
+        action(strings->text("akira/share/stop"), "share.stop", [held = share] { held->stop(); }), components::Spacer())
+                       .focus_section());
     return components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
                                   .spacing = theme::Space{ rowSpacing } },
         std::move(rows));

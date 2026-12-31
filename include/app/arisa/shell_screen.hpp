@@ -61,6 +61,7 @@ public:
     static constexpr float glowOpacity = 0.10F;
     static constexpr ::arisa::composition::Namespace endingFocus{ "shell-ending" };
     static constexpr ::arisa::composition::Namespace dnsFocus{ "shell-dns" };
+    static constexpr ::arisa::composition::Namespace contentFocus{ "shell-content" };
     static constexpr float noticeLogoHeight = 70.0F;
     static constexpr float noticeMascotScale = 1.35F;
     static constexpr float noticeWidth = 520.0F;
@@ -76,11 +77,13 @@ private:
 
     auto linking(::arisa::composition::Element content, ::arisa::composition::Context& context) const
         -> ::arisa::composition::Element;
-    auto home(const ShellModel::View& view, RailEdge edge, bool sheet) const -> ::arisa::composition::Element;
+    auto home(const ShellModel::View& view, RailEdge edge, bool sheet, ::arisa::composition::Namespace::ID content) const
+        -> ::arisa::composition::Element;
     auto loadingArt(::arisa::composition::Context& context, const std::string& console) const
         -> std::vector<play::ui::ConnectingScreen::Art>;
     auto railEdge(::arisa::composition::Context& context) const -> RailEdge;
-    auto page(const ShellModel::View& view, RailEdge edge) const -> ::arisa::composition::Element;
+    auto page(const ShellModel::View& view, RailEdge edge, ::arisa::composition::Namespace::ID content) const
+        -> ::arisa::composition::Element;
     auto pageTitle(ShellModel::Page shown) const -> std::string;
     auto pageContent(ShellModel::Page shown) const -> ::arisa::composition::Element;
     auto settingsPanel(RailEdge edge) const -> ::arisa::composition::Element;

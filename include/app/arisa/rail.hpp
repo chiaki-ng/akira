@@ -11,6 +11,7 @@
 #include <arisa/composition/element.hpp>
 #include <arisa/composition/focus_binding.hpp>
 #include <arisa/composition/focus_state.hpp>
+#include <arisa/composition/namespace.hpp>
 #include <arisa/composition/state_key.hpp>
 
 #include "accounts/ui/account_model.hpp"
@@ -39,7 +40,8 @@ public:
     static constexpr float dimOpacity = 0.32F;
     static constexpr ::arisa::composition::FocusState<std::size_t> stopFocus{ "rail.focus" };
 
-    Rail(ShellModel& model, const app::Strings& strings, accounts::ui::AccountModel* accounts, RailEdge edge);
+    Rail(ShellModel& model, const app::Strings& strings, accounts::ui::AccountModel* accounts, RailEdge edge,
+        ::arisa::composition::Namespace::ID content);
 
     bool operator==(const Rail& other) const = default;
 
@@ -68,6 +70,7 @@ private:
     const app::Strings* strings;
     accounts::ui::AccountModel* accounts;
     RailEdge edge;
+    ::arisa::composition::Namespace::ID content;
 };
 
 }

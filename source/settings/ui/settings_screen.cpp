@@ -223,7 +223,9 @@ auto SettingsScreen::detail(const SettingsModel::Status& status, float limit) co
                 .button_style(components::ButtonStyle::glass(theme::Glass::clear()))
                 .button_border_shape(components::ButtonBorderShape::circle())
                 .id(composition::ElementKey{ "settings.detail.back" }),
-            components::Text(heading).font(theme::Font::title3).font_weight(theme::Font::Weight::semibold)),
+            components::Text(heading).font(theme::Font::title3).font_weight(theme::Font::Weight::semibold))
+            .frame({ .max_width = composition::infinity, .alignment = composition::Alignment::leading })
+            .focus_section(),
         std::move(shown)
             .frame({ .max_width = composition::infinity, .max_height = composition::infinity,
                 .alignment = composition::Alignment::top_leading }))
@@ -307,6 +309,8 @@ auto SettingsScreen::body(composition::Context& context) const -> composition::E
                 .control_size(components::ControlSize::small)
                 .labels_hidden()
                 .padding(theme::Edge::top, theme::Space{ 8.0F })
+                .frame({ .max_width = composition::infinity })
+                .focus_section()
                 .id(composition::ElementKey{ "settings.pages" }),
             composition::Element(components::Group()).frame({ .height = 14.0F }),
             components::Divider(),
@@ -316,7 +320,8 @@ auto SettingsScreen::body(composition::Context& context) const -> composition::E
                 .scroll_content_background(composition::Visibility::hidden)
                 .padding(theme::Edge::top, theme::Space{ 6.0F })
                 .frame({ .max_width = composition::infinity, .max_height = composition::infinity,
-                    .alignment = composition::Alignment::top }))
+                    .alignment = composition::Alignment::top })
+                .focus_section())
             .frame({ .max_width = composition::infinity, .max_height = composition::infinity,
                 .alignment = composition::Alignment::top })
             .on_geometry_change(

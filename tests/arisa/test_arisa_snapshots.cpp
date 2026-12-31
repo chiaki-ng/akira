@@ -1927,3 +1927,80 @@ TEST(arisa_shot_fake_consoles)
     CHECK(shots.shows("PS5-Debug-1.primary"));
     CHECK(shots.write("consoles_fake"));
 }
+
+TEST(menu_lets_focus_back_into_every_page)
+{
+    for (const auto page : { ShellModel::Page::Consoles, ShellModel::Page::JoinStream, ShellModel::Page::Trophies })
+    {
+        Shots shots;
+        shots.model.ready();
+        shots.showHouse();
+        shots.model.offer(true);
+        REQUIRE(shots.start(shots.shell()));
+        CHECK(!shots.focusedWithin("rail"));
+        shots.model.show(page);
+        REQUIRE(shots.settle());
+        shots.model.callRail();
+        REQUIRE(shots.settle());
+        CHECK(shots.focusedWithin("rail"));
+        REQUIRE(shots.pad(provider::Buttons{ provider::Button::dpad_right }));
+        REQUIRE(shots.settle());
+        CHECK(shots.focused().has_value() && !shots.focusedWithin("rail"));
+    }
+}
+
+TEST(menu_hands_focus_to_settings)
+{
+    Shots shots;
+    shots.model.ready();
+    shots.showHouse();
+    REQUIRE(shots.start(shots.shell()));
+    shots.model.callRail();
+    REQUIRE(shots.settle());
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::dpad_down }));
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::dpad_down }));
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::a }));
+    REQUIRE(shots.settle(60));
+    CHECK(shots.model.view().get().settings);
+    CHECK(shots.focusedWithin("settings.panel"));
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::dpad_right }));
+    CHECK(shots.focusedWithin("settings.panel"));
+}
+
+TEST(menu_choice_moves_focus_into_its_page)
+{
+    for (const auto page : { ShellModel::Page::Consoles, ShellModel::Page::JoinStream, ShellModel::Page::Trophies })
+    {
+        Shots shots;
+        shots.model.ready();
+        shots.showHouse();
+        shots.model.offer(true);
+        REQUIRE(shots.start(shots.shell()));
+        shots.model.show(page);
+        REQUIRE(shots.settle());
+        shots.model.callRail();
+        REQUIRE(shots.settle());
+        CHECK(shots.focusedWithin("rail"));
+        REQUIRE(shots.pad(provider::Buttons{ provider::Button::a }));
+        REQUIRE(shots.settle());
+        CHECK(shots.focused().has_value());
+        CHECK(!shots.focusedWithin("rail"));
+        CHECK(shots.focusedWithin("shell.page"));
+        CHECK(shots.model.view().get().page == page);
+    }
+}
+
+TEST(menu_choice_enters_the_page_just_highlighted)
+{
+    Shots shots;
+    shots.model.ready();
+    shots.showHouse();
+    REQUIRE(shots.start(shots.shell()));
+    shots.model.callRail();
+    REQUIRE(shots.settle());
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::dpad_down }));
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::a }));
+    REQUIRE(shots.settle());
+    CHECK(shots.model.view().get().page == ShellModel::Page::JoinStream);
+    CHECK(shots.focusedWithin("shell.share"));
+}

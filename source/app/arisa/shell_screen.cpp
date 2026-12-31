@@ -93,7 +93,7 @@ auto ShellScreen::body(composition::Context& context) const -> composition::Elem
         return appletNotice();
     const bool connecting = view.phase == ShellModel::Phase::Connecting;
     const bool settings = view.settings && view.phase == ShellModel::Phase::Home;
-    composition::Element shell = dnsCard(exitCard(ending(announced(home(view, railEdge(context), settings), view.phase == ShellModel::Phase::Streaming),
+    composition::Element shell = dnsCard(exitCard(ending(announced(home(view, railEdge(context), settings, context.namespace_id(contentFocus)), view.phase == ShellModel::Phase::Streaming),
                                                       view, context.namespace_id(endingFocus)),
                                              view),
         view, context.namespace_id(dnsFocus));
@@ -159,14 +159,15 @@ auto ShellScreen::railEdge(composition::Context& context) const -> RailEdge
     return parts->settings.model->parts().app.railEdge();
 }
 
-auto ShellScreen::home(const ShellModel::View& view, RailEdge edge, bool sheet) const -> composition::Element
+auto ShellScreen::home(const ShellModel::View& view, RailEdge edge, bool sheet, composition::Namespace::ID content) const
+    -> composition::Element
 {
     const ShellModel::Page shown = view.page;
     ShellModel* held = model;
-    composition::Element rail = Rail(*model, *strings, parts->settings.accounts, edge);
+    composition::Element rail = Rail(*model, *strings, parts->settings.accounts, edge, content);
     std::vector<composition::Element> layers;
     layers.push_back(backdrop());
-    layers.push_back(page(view, edge));
+    layers.push_back(page(view, edge, content));
     if (edge != RailEdge::Bottom && !sheet)
         layers.push_back(composition::Element(network::ui::NetworkFactsRow(view.network, *strings))
                 .padding(theme::Insets{ .leading = theme::Space{ hintsTrailing },
@@ -194,7 +195,8 @@ auto ShellScreen::backdrop() -> composition::Element
         .id(composition::ElementKey{ "shell.backdrop" });
 }
 
-auto ShellScreen::page(const ShellModel::View& view, RailEdge edge) const -> composition::Element
+auto ShellScreen::page(const ShellModel::View& view, RailEdge edge, composition::Namespace::ID content) const
+    -> composition::Element
 {
     const ShellModel::Page shown = view.page;
     const float railSide = edge == RailEdge::Right ? pageLeading - pageTrailing : 0.0F;
@@ -205,7 +207,9 @@ auto ShellScreen::page(const ShellModel::View& view, RailEdge edge) const -> com
         pageContent(shown)
             .padding(theme::Edge::trailing, theme::Space{ railSide })
             .frame({ .max_width = composition::infinity, .max_height = composition::infinity,
-                .alignment = composition::Alignment::top_leading }))
+                .alignment = composition::Alignment::top_leading })
+            .focus_scope(content))
+        .focus_section()
         .padding(theme::Insets{ .top = theme::Space{ edge == RailEdge::Top ? pageTopUnderBar : pageTop },
             .leading = theme::Space{ edge == RailEdge::Left ? pageLeading : pageTrailing },
             .bottom = theme::Space{ edge == RailEdge::Bottom ? pageBottomOverBar : pageBottom },
@@ -274,7 +278,8 @@ auto ShellScreen::settingsPanel(RailEdge edge) const -> composition::Element
                 .button_border_shape(components::ButtonBorderShape::circle())
                 .id(composition::ElementKey{ "settings.close" }))
             .padding(theme::Insets{ .top = theme::Space{ 16.0F }, .leading = theme::Space{ 22.0F },
-                .trailing = theme::Space{ 18.0F } });
+                .trailing = theme::Space{ 18.0F } })
+            .focus_section();
     composition::Element panel =
         components::VStack(components::VStackOptions{ .spacing = theme::space::none }, std::move(heading),
             composition::Element(settings::ui::SettingsScreen(parts->settings, *strings))

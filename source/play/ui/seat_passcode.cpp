@@ -62,6 +62,8 @@ auto SeatPasscode::body(composition::Context& context) const -> composition::Ele
     rows.push_back(structure::PinField(length,
         composition::Binding<std::string>([typed] { return typed.get(); }, [typed](std::string value) { typed.set(std::move(value)); }),
         structure::PinField::Options{ .secure = true, .complete = submit })
+                       .frame({ .max_width = composition::infinity })
+                       .focus_section()
                        .id(composition::ElementKey{ "seat-passcode.field" }));
     rows.push_back(components::HStack(components::HStackOptions{ .spacing = theme::space::md }, components::Spacer(),
         components::Button(strings->text("akira/common/cancel"), components::ButtonRole::cancel, cancel)
@@ -70,7 +72,8 @@ auto SeatPasscode::body(composition::Context& context) const -> composition::Ele
         components::Button(strings->text("akira/couch/join"), [submit, typed] { submit(typed.get()); })
             .button_style(components::ButtonStyle::glass_prominent())
             .disabled(!libchiaking::AccessCode::parse(typed.get()))
-            .id(composition::ElementKey{ "seat-passcode.join" })));
+            .id(composition::ElementKey{ "seat-passcode.join" }))
+                       .focus_section());
     return components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
                                   .spacing = theme::Space{ 14.0F } },
         std::move(rows))
