@@ -54,10 +54,6 @@ public:
     static constexpr float pageSpacing = 14.0F;
     static constexpr float hintsTrailing = 24.0F;
     static constexpr float hintsBottom = 18.0F;
-    static constexpr float settingsSide = 56.0F;
-    static constexpr float settingsTop = 16.0F;
-    static constexpr float settingsBottom = 50.0F;
-    static constexpr float settingsScrim = 0.16F;
     static constexpr float glowOpacity = 0.10F;
     static constexpr ::arisa::composition::Namespace endingFocus{ "shell-ending" };
     static constexpr ::arisa::composition::Namespace dnsFocus{ "shell-dns" };
@@ -82,11 +78,10 @@ private:
     auto loadingArt(::arisa::composition::Context& context, const std::string& console) const
         -> std::vector<play::ui::ConnectingScreen::Art>;
     auto railEdge(::arisa::composition::Context& context) const -> RailEdge;
-    auto page(const ShellModel::View& view, RailEdge edge, ::arisa::composition::Namespace::ID content) const
+    auto page(const ShellModel::View& view, std::optional<RailEdge> edge, ::arisa::composition::Namespace::ID content) const
         -> ::arisa::composition::Element;
     auto pageTitle(ShellModel::Page shown) const -> std::string;
     auto pageContent(ShellModel::Page shown) const -> ::arisa::composition::Element;
-    auto settingsPanel(RailEdge edge) const -> ::arisa::composition::Element;
     auto announced(::arisa::composition::Element content, bool streaming) const -> ::arisa::composition::Element;
     auto ending(::arisa::composition::Element content, const ShellModel::View& view,
         ::arisa::composition::Namespace::ID focus) const -> ::arisa::composition::Element;
@@ -98,8 +93,8 @@ private:
         ::arisa::composition::Namespace::ID focus) const -> ::arisa::composition::Element;
     auto appletNotice() const -> ::arisa::composition::Element;
     static auto backdrop() -> ::arisa::composition::Element;
-    static auto hints(RailEdge edge) -> ::arisa::composition::Element;
-    static auto railBand(RailEdge edge) -> float;
+    static auto hints(std::optional<RailEdge> edge) -> ::arisa::composition::Element;
+    static auto railBand(std::optional<RailEdge> edge) -> float;
     static auto versionText() -> std::string;
 
     ShellModel* model;

@@ -457,18 +457,9 @@ public:
         return application->root().activate(composition::ElementKey{ std::string(key) }) && settle();
     }
 
-    auto pressWithin(std::string_view scope, std::string_view key) -> bool
-    {
-        const runtime::Introspection& look = application->introspection();
-        for (const runtime::Introspection::NodeRecord& record : look.nodes())
-            if (record.key == key && within(record.id, scope))
-                return application->root().activate(record.id) && settle();
-        return false;
-    }
-
     auto settingsTab(std::size_t index) -> bool
     {
-        return pressWithin("settings.pages", structure::DockBar::key_of(structure::DockBar::tab_key, index));
+        return press("settings.page." + std::to_string(index));
     }
 
     auto themeLoaded() -> bool
@@ -737,10 +728,10 @@ public:
         const runtime::Introspection& look = application->introspection();
         std::optional<runtime::Introspection::NodeRecord> box;
         for (const runtime::Introspection::NodeRecord& record : look.nodes())
-            if (record.flags.glass && within(record.id, scope) && (!box || record.depth < box->depth))
+            if (record.key == scope && (!box || record.depth < box->depth))
                 box = record;
         if (!box)
-            return { "no glass box inside " + std::string(scope) };
+            return { "nothing named " + std::string(scope) };
         const float left = box->bounds.x - slack;
         const float right = box->bounds.x + box->bounds.width + slack;
         std::vector<std::string> found;
@@ -1299,38 +1290,59 @@ TEST(arisa_shot_settings_pages)
     CHECK(shots.write("settings_network_checked"));
 }
 
-TEST(arisa_settings_stay_inside_their_box_at_every_scale)
+class SettingsSpill {
+public:
+    static auto at(float scale) -> bool;
+};
+
+auto SettingsSpill::at(float scale) -> bool
 {
-    constexpr std::array scales{ 1.25F, 1.5F, 2.0F };
     constexpr std::array sizes{ arisa::theme::DynamicTypeSize::large, arisa::theme::DynamicTypeSize::xxx_large };
     constexpr std::size_t pageCount = 12;
     std::size_t failures = 0;
-    for (const float scale : scales)
-        for (const arisa::theme::DynamicTypeSize size : sizes)
+    for (const arisa::theme::DynamicTypeSize size : sizes)
+    {
+        Shots shots;
+        shots.uiScale = scale;
+        shots.typeSize = size;
+        shots.model.ready();
+        shots.showHouse();
+        shots.model.showSettings(true);
+        if (!shots.start(shots.shell()))
+            return false;
+        for (std::size_t index = 0; index < pageCount; ++index)
         {
-            Shots shots;
-            shots.uiScale = scale;
-            shots.typeSize = size;
-            shots.model.ready();
-            shots.showHouse();
-            shots.model.showSettings(true);
-            REQUIRE(shots.start(shots.shell()));
-            for (std::size_t index = 0; index < pageCount; ++index)
-            {
-                REQUIRE(shots.settingsTab(index));
-                const std::vector<std::string> spilled = shots.spills("settings.panel");
-                for (const std::string& line : spilled)
-                    std::fprintf(stderr, "SPILL scale %.2f size %d page %zu: %s\n", scale, static_cast<int>(size), index,
-                        line.c_str());
-                std::fprintf(stderr, "CHECKED scale %.2f size %d page %zu: %zu spill(s)\n", scale, static_cast<int>(size),
-                    index, spilled.size());
-                failures += spilled.size();
-                if (!spilled.empty() || (scale == 2.0F && size == arisa::theme::DynamicTypeSize::xxx_large))
-                    CHECK(shots.write(std::format("settings_spill_{}_{}_{}", static_cast<int>(scale * 100.0F),
-                        static_cast<int>(size), index)));
-            }
+            if (!shots.settingsTab(index))
+                return false;
+            const std::vector<std::string> spilled = shots.spills("settings.panel");
+            for (const std::string& line : spilled)
+                std::fprintf(stderr, "SPILL scale %.2f size %d page %zu: %s\n", scale, static_cast<int>(size), index,
+                    line.c_str());
+            std::fprintf(stderr, "CHECKED scale %.2f size %d page %zu: %zu spill(s)\n", scale, static_cast<int>(size),
+                index, spilled.size());
+            failures += spilled.size();
+            if (!spilled.empty() || (scale == 2.0F && size == arisa::theme::DynamicTypeSize::xxx_large))
+                if (!shots.write(std::format("settings_spill_{}_{}_{}", static_cast<int>(scale * 100.0F),
+                    static_cast<int>(size), index)))
+                    return false;
         }
-    CHECK(failures == 0);
+    }
+    return failures == 0;
+}
+
+TEST(arisa_settings_stay_inside_their_box_at_125_percent)
+{
+    CHECK(SettingsSpill::at(1.25F));
+}
+
+TEST(arisa_settings_stay_inside_their_box_at_150_percent)
+{
+    CHECK(SettingsSpill::at(1.5F));
+}
+
+TEST(arisa_settings_stay_inside_their_box_at_200_percent)
+{
+    CHECK(SettingsSpill::at(2.0F));
 }
 
 TEST(arisa_shot_mapping_board)
@@ -2001,6 +2013,104 @@ TEST(menu_choice_enters_the_page_just_highlighted)
     REQUIRE(shots.pad(provider::Buttons{ provider::Button::dpad_down }));
     REQUIRE(shots.pad(provider::Buttons{ provider::Button::a }));
     REQUIRE(shots.settle());
+    CHECK(shots.model.view().get().page == ShellModel::Page::JoinStream);
+    CHECK(shots.focusedWithin("shell.share"));
+}
+
+TEST(settings_open_on_about_without_the_menu)
+{
+    Shots shots;
+    shots.model.ready();
+    shots.showHouse();
+    REQUIRE(shots.start(shots.shell()));
+    shots.model.callRail();
+    REQUIRE(shots.settle());
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::dpad_down }));
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::dpad_down }));
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::a }));
+    REQUIRE(shots.settle());
+    CHECK(shots.model.view().get().settings);
+    CHECK(shots.focusedWithin("settings.page.11"));
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::dpad_left }));
+    REQUIRE(shots.settle());
+    CHECK(shots.focusedWithin("settings.page.11"));
+    CHECK(!shots.areaOf("rail").has_value());
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::y }));
+    REQUIRE(shots.settle());
+    CHECK(shots.focusedWithin("settings.page.11"));
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::b }));
+    REQUIRE(shots.settle());
+    CHECK(!shots.model.view().get().settings);
+    CHECK(shots.focusedWithin("shell.page"));
+    CHECK(shots.areaOf("rail").has_value());
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::y }));
+    REQUIRE(shots.settle());
+    CHECK(shots.focusedWithin("rail"));
+}
+
+TEST(settings_list_leads_into_every_page_and_back)
+{
+    constexpr std::array order{ 11, 0, 1, 2, 3, 4, 5, 6, 7, 10, 8, 9 };
+    Shots shots;
+    shots.model.ready();
+    shots.showHouse();
+    shots.model.showSettings(true);
+    REQUIRE(shots.start(shots.shell()));
+    for (std::size_t index = 0; index < order.size(); ++index)
+    {
+        const std::string row = "settings.page." + std::to_string(order[index]);
+        CHECK(shots.focusedWithin(row));
+        for (const provider::Button way : { provider::Button::a, provider::Button::dpad_right })
+        {
+            REQUIRE(shots.pad(provider::Buttons{ way }));
+            REQUIRE(shots.settle());
+            REQUIRE(!shots.focusedWithin("settings.pages"));
+            REQUIRE(shots.pad(provider::Buttons{ provider::Button::b }));
+            REQUIRE(shots.settle());
+            CHECK(shots.focusedWithin(row));
+        }
+        REQUIRE(shots.pad(provider::Buttons{ provider::Button::dpad_down }));
+        REQUIRE(shots.settle());
+    }
+}
+
+TEST(settings_details_take_focus_and_give_it_back)
+{
+    using Detail = akira::settings::ui::SettingsModel::Detail;
+    for (const Detail detail : { Detail::Mapping, Detail::Pad, Detail::Logs })
+    {
+        Shots shots;
+        shots.model.ready();
+        shots.showHouse();
+        shots.model.showSettings(true);
+        shots.settingsModel().scanPads();
+        REQUIRE(shots.start(shots.shell()));
+        REQUIRE(shots.settingsTab(3));
+        CHECK(!shots.focusedWithin("settings.pages"));
+        shots.settingsModel().open(detail);
+        REQUIRE(shots.settle());
+        CHECK(shots.focused().has_value() && !shots.focusedWithin("settings.pages"));
+        REQUIRE(shots.pad(provider::Buttons{ provider::Button::b }));
+        REQUIRE(shots.settle());
+        CHECK(shots.settingsModel().view().get().detail == Detail::None);
+        CHECK(shots.model.view().get().settings);
+        CHECK(!shots.focusedWithin("rail"));
+    }
+}
+
+TEST(closing_settings_returns_to_the_page_it_was_opened_from)
+{
+    Shots shots;
+    shots.model.ready();
+    shots.showHouse();
+    REQUIRE(shots.start(shots.shell()));
+    shots.model.show(ShellModel::Page::JoinStream);
+    shots.model.showSettings(true);
+    REQUIRE(shots.settle());
+    CHECK(shots.focusedWithin("settings.pages"));
+    REQUIRE(shots.press("settings.close"));
+    REQUIRE(shots.settle());
+    CHECK(!shots.model.view().get().settings);
     CHECK(shots.model.view().get().page == ShellModel::Page::JoinStream);
     CHECK(shots.focusedWithin("shell.share"));
 }

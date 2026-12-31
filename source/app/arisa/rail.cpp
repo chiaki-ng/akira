@@ -72,7 +72,11 @@ auto Rail::body(composition::Context& context) const -> composition::Element
         shownPages.emplace_back(page);
     }
     stops.push_back(components::Divider());
-    stops.push_back(stop(strings->text("akira/tabs/settings"), "settings", false, [held] { held->showSettings(true); },
+    stops.push_back(stop(strings->text("akira/tabs/settings"), "settings", false,
+        [held, enter, content = content] {
+            held->showSettings(true);
+            enter(content);
+        },
         index++, look));
     if (std::optional<composition::Element> account = profile(context, index, look))
     {
