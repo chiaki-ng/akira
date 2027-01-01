@@ -64,6 +64,16 @@ public:
         }
         return accept;
     }
+    auto giveSharedControls(GuestId guest) -> bool override
+    {
+        sharing.push_back(guest);
+        if (accept)
+        {
+            listed.front().seat = SeatNumber::first();
+            listed.front().step = akira::play::share::GuestStep::Playing;
+        }
+        return accept;
+    }
     void remove(GuestId guest) override { std::erase_if(listed, [guest](const auto& each) { return each.id == guest; }); }
 
     Phase stage = Phase::Idle;
@@ -72,6 +82,7 @@ public:
     std::vector<akira::play::share::GuestSummary> listed;
     std::vector<akira::play::CouchProfileChoice> choices;
     std::vector<std::pair<GuestId, std::optional<ProfileId>>> given;
+    std::vector<GuestId> sharing;
     bool console5 = true;
     bool accept = true;
     int settled = 0;

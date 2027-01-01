@@ -211,20 +211,9 @@ auto ShareHost::giveSeat(GuestId id, const kakusan::GuestSeating& seating) -> bo
 
 auto ShareHost::reseat(GuestId id, const kakusan::GuestSeating& seating) -> bool
 {
-    kakusan::GuestId visit{};
-    {
-        const std::lock_guard lock(mutex);
-        Guest* guest = named(id);
-        if (!guest || !guest->seating)
-            return false;
-        visit = guest->visit;
-    }
-    return shared->reseat(visit, seating).has_value();
-}
-
-auto ShareHost::sharedControllerState() const -> std::optional<libchiaking::controllers::ControllerState>
-{
-    return shared ? shared->shared_controller_state() : std::nullopt;
+    const std::lock_guard lock(mutex);
+    const Guest* guest = named(id);
+    return guest && guest->seating && shared->reseat(guest->visit, seating).has_value();
 }
 
 void ShareHost::remove(GuestId id)

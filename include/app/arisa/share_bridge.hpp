@@ -51,7 +51,6 @@ public:
     [[nodiscard]] auto giveSeat(play::share::GuestId guest, std::optional<accounts::ProfileId> profile) -> bool override;
     [[nodiscard]] auto giveSharedControls(play::share::GuestId guest) -> bool override;
     void remove(play::share::GuestId guest) override;
-    void mergeSharedControls(libchiaking::controllers::ControllerState& state) const;
 
 private:
     using Opened = std::expected<std::unique_ptr<play::share::ShareHost>, play::share::ShareHost::Failure>;
@@ -62,6 +61,7 @@ private:
 
     auto places() const -> std::vector<libchiaking::platform::IpAddress>;
     void takeOpened();
+    [[nodiscard]] auto place(play::share::GuestId guest, const libchiaking::kakusan::GuestSeating& seating) -> bool;
     void forwardPorts();
     auto manualAddress() const -> std::optional<libchiaking::platform::IpAddress>;
 

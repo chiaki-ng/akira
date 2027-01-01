@@ -60,6 +60,8 @@ public:
     using Starter = std::function<Started(libchiaking::media::MediaSink&, libchiaking::play::SessionEvents&,
                                           const libchiaking::platform::StopToken&)>;
 
+    using SharedInput = std::function<std::optional<libchiaking::controllers::ControllerState>()>;
+
     static constexpr uint8_t seatCount = libchiaking::controllers::SeatNumber::count;
 
     Connection(Session& media, std::weak_ptr<ConnectionListener> listener, bool ps5,
@@ -81,13 +83,14 @@ public:
     bool submitLoginPin(libchiaking::AccessCode pin);
     void leave(bool restConsole) override;
     void setInputSuppressed(bool suppressed) override;
-    void setSharedInputMerger(std::function<void(libchiaking::controllers::ControllerState&)> merger);
+    void setSharedInput(SharedInput input);
     auto streaming() const -> bool override;
     auto running() const -> std::shared_ptr<libchiaking::play::Session> { return session(); }
 
     bool addPlayer(libchiaking::controllers::SeatNumber seat, std::optional<accounts::ProfileId> profileId);
     [[nodiscard]] auto holdGuestSeat(std::optional<accounts::ProfileId> profileId)
         -> std::optional<libchiaking::kakusan::GuestSeating>;
+    auto sharedControlsSeating() const -> libchiaking::kakusan::GuestSeating;
     void guestSeated(libchiaking::controllers::SeatNumber seat);
     void releaseGuestSeat(libchiaking::controllers::SeatNumber seat);
     void removePlayer(libchiaking::controllers::SeatNumber seat);
@@ -107,6 +110,7 @@ private:
     void run(const libchiaking::platform::StopToken& stop);
     void feed(libchiaking::play::Session& active, const libchiaking::platform::StopToken& stop);
     void sendInput(libchiaking::play::Session& active);
+    auto firstSeatState() const -> libchiaking::controllers::ControllerState;
     static void drainJournal(const libchiaking::play::Session& active);
     static constexpr std::chrono::microseconds journalDrainPeriod{250000};
     auto session() const -> std::shared_ptr<libchiaking::play::Session>;
@@ -142,8 +146,8 @@ private:
     mutable std::mutex sessionMutex;
     std::shared_ptr<libchiaking::play::Session> active;
     std::atomic<bool> inputSuppressed{false};
-    mutable std::mutex mergerMutex;
-    std::function<void(libchiaking::controllers::ControllerState&)> sharedInputMerger;
+    mutable std::mutex sharedInputMutex;
+    SharedInput sharedInput;
 
     std::array<libchiaking::controllers::ControllerInput, seatCount> inputs{};
     uint8_t couchPadCount = 1;

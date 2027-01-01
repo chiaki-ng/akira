@@ -50,7 +50,10 @@ public:
     auto guests() const -> std::vector<GuestSummary>;
     [[nodiscard]] auto giveSeat(GuestId guest, const libchiaking::kakusan::GuestSeating& seating) -> bool;
     [[nodiscard]] auto reseat(GuestId guest, const libchiaking::kakusan::GuestSeating& seating) -> bool;
-    auto sharedControllerState() const -> std::optional<libchiaking::controllers::ControllerState>;
+    auto sharedControllerState() const -> std::optional<libchiaking::controllers::ControllerState>
+    {
+        return shared->shared_controller_state();
+    }
     void remove(GuestId guest);
 
 private:

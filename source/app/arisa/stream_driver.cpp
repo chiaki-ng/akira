@@ -407,10 +407,6 @@ void StreamDriver::open(consoles::Host& target, libchiaking::play::ConsoleHandov
     link = connection;
     invitation.reset();
     share.table->attach(connection, target.isPS5());
-    if (auto* bridge = dynamic_cast<ShareBridge*>(share.table))
-        connection->setSharedInputMerger([bridge](libchiaking::controllers::ControllerState& state) {
-            bridge->mergeSharedControls(state);
-        });
     backgroundPause.emplace();
     host = &target;
     lastConsole = target.getHostName();
