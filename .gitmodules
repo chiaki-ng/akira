@@ -9,7 +9,7 @@
 	url = https://github.com/lwip-tcpip/lwip.git
 [submodule "library/libchiaki-core"]
 	path = library/libchiaki-core
-	url = https://github.com/chiaki-ng/chiaki-ng-core.git
+	url = git@github.com:chiaki-ng/chiaki-ng-core.git
 [submodule "library/arisa"]
 	path = library/arisa
 	url = https://github.com/xlanor/arisa.git
