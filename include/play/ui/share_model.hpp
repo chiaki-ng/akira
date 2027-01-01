@@ -18,14 +18,13 @@ class ShareModel {
 public:
     enum class Failure { Start, Seat, GuestAddress };
     enum class Way { None, Holepunch, Port };
+    enum class Standing { Arriving, Waiting, Seated, SharingControls };
 
     struct Row {
         share::GuestId guest{};
         std::string status;
         SeatBoard::Tone tone = SeatBoard::Tone::Neutral;
-        bool waiting = false;
-        bool playing = false;
-        bool sharedControls = false;
+        Standing standing = Standing::Arriving;
 
         friend bool operator==(const Row&, const Row&) = default;
     };
@@ -63,7 +62,6 @@ public:
     void giveSeat(share::GuestId guest);
     void chooseProfile(accounts::ProfileId profile);
     void giveSharedControls(share::GuestId guest);
-    void chooseSharedControls();
     void remove(share::GuestId guest);
     [[nodiscard]] auto takeArrival() -> bool { return std::exchange(arrival, false); }
     [[nodiscard]] auto back() -> bool;

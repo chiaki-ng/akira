@@ -1613,7 +1613,14 @@ TEST(arisa_shot_share_host)
     CHECK(shots.write("share_port_open"));
     REQUIRE(shots.press("share.give.2"));
     CHECK(shots.shows("share.profile.7"));
+    CHECK(shots.shows("share.profile.controls"));
     CHECK(shots.write("share_profile"));
+    REQUIRE(shots.shareModel().back());
+    REQUIRE(shots.settle());
+    REQUIRE(shots.press("share.controls.1"));
+    CHECK(!shots.shows("share.controls.1"));
+    CHECK(shots.shows("share.give.1"));
+    CHECK(shots.write("share_controls"));
 }
 
 TEST(arisa_shot_share_page)

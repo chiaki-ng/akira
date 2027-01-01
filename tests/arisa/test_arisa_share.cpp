@@ -40,7 +40,7 @@ TEST(share_model_asks_for_a_profile_before_seating_on_ps5)
     share.tick();
     CHECK(table.settled == 1);
     REQUIRE(share.view().get().rows.size() == 1);
-    CHECK(share.view().get().rows.front().waiting);
+    CHECK(share.view().get().rows.front().standing == ShareModel::Standing::Waiting);
     CHECK(share.takeArrival());
     CHECK(!share.takeArrival());
     share.giveSeat(GuestId{ 4 });
@@ -49,7 +49,7 @@ TEST(share_model_asks_for_a_profile_before_seating_on_ps5)
     share.chooseProfile(share.view().get().profiles.front().id);
     REQUIRE(table.given.size() == 1);
     CHECK(!share.view().get().choosing.has_value());
-    CHECK(!share.view().get().rows.front().waiting);
+    CHECK(share.view().get().rows.front().standing == ShareModel::Standing::Seated);
     CHECK(share.view().get().rows.front().tone == akira::play::SeatBoard::Tone::Ready);
 }
 
@@ -64,9 +64,60 @@ TEST(share_model_reports_a_seat_it_could_not_give_and_removes_a_guest)
     table.accept = false;
     share.giveSeat(GuestId{ 1 });
     CHECK(share.view().get().failure == ShareModel::Failure::Seat);
-    CHECK(share.view().get().rows.front().waiting);
+    CHECK(share.view().get().rows.front().standing == ShareModel::Standing::Waiting);
     share.remove(GuestId{ 1 });
     CHECK(share.view().get().rows.empty());
+}
+
+TEST(share_model_shares_controls_from_the_profile_choice)
+{
+    FakeShareTable table;
+    table.listed = { { .id = GuestId{ 4 }, .step = GuestStep::Waiting } };
+    const tests::FakeStrings text({});
+    ShareModel share(table, text);
+    share.start();
+    share.giveSeat(GuestId{ 4 });
+    REQUIRE(share.view().get().choosing.has_value());
+    share.giveSharedControls(*share.view().get().choosing);
+    REQUIRE(table.sharing.size() == 1);
+    CHECK(table.sharing.front() == GuestId{ 4 });
+    CHECK(table.given.empty());
+    CHECK(!share.view().get().choosing.has_value());
+    CHECK(share.view().get().rows.front().standing == ShareModel::Standing::SharingControls);
+    CHECK(share.view().get().rows.front().status == "akira/share/guest_sharing_controls");
+}
+
+TEST(share_model_moves_a_guest_between_a_seat_and_shared_controls)
+{
+    FakeShareTable table;
+    table.listed = { { .id = GuestId{ 4 }, .step = GuestStep::Waiting } };
+    table.choices = { CouchProfileChoice{ .profileId = *akira::accounts::ProfileId::create(7), .label = "mika" } };
+    const tests::FakeStrings text({});
+    ShareModel share(table, text);
+    share.start();
+    share.giveSeat(GuestId{ 4 });
+    share.chooseProfile(*akira::accounts::ProfileId::create(7));
+    CHECK(share.view().get().rows.front().standing == ShareModel::Standing::Seated);
+    share.giveSharedControls(GuestId{ 4 });
+    CHECK(share.view().get().rows.front().standing == ShareModel::Standing::SharingControls);
+    share.giveSeat(GuestId{ 4 });
+    REQUIRE(share.view().get().choosing.has_value());
+    share.chooseProfile(*akira::accounts::ProfileId::create(7));
+    CHECK(table.given.size() == 2);
+    CHECK(share.view().get().rows.front().standing == ShareModel::Standing::Seated);
+}
+
+TEST(share_model_keeps_the_seat_when_controls_cannot_be_shared)
+{
+    FakeShareTable table;
+    table.listed = { { .id = GuestId{ 4 }, .step = GuestStep::Playing, .seat = FakeShareTable::SeatNumber::create(1) } };
+    const tests::FakeStrings text({});
+    ShareModel share(table, text);
+    share.start();
+    table.accept = false;
+    share.giveSharedControls(GuestId{ 4 });
+    CHECK(share.view().get().failure == ShareModel::Failure::Seat);
+    CHECK(share.view().get().rows.front().standing == ShareModel::Standing::Seated);
 }
 
 TEST(share_model_forgets_a_guest_who_leaves_while_choosing)
