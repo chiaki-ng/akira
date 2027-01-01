@@ -152,6 +152,20 @@ void ShareHost::on_event(SharedSession::Event event)
     }
     else if (const auto* player = std::get_if<SharedSession::PlayerChanged>(&event))
         changed(player->player);
+    else if (const auto* seated = std::get_if<SharedSession::PlayerSeated>(&event))
+    {
+        if (Guest* guest = visiting(seated->guest))
+        {
+            guest->seat = seated->seat;
+            guest->moving = guest->moving && seated->seat.is_first();
+        }
+    }
+    else if (const auto* stayed = std::get_if<SharedSession::PlayerMoveRefused>(&event))
+    {
+        if (Guest* guest = visiting(stayed->guest))
+            guest->moving = false;
+        log::warning("[SHARE] a guest could not move to a seat: {}", stayed->refusal.name());
+    }
     else if (const auto* failed = std::get_if<SharedSession::SharingFailed>(&event))
         log::error("[SHARE] sharing failed: {}", failed->refusal.name());
 }
@@ -177,7 +191,7 @@ auto ShareHost::step(const Guest& guest) const -> GuestStep
 {
     switch (guest.progress)
     {
-        case Progress::playing: return GuestStep::Playing;
+        case Progress::playing: return guest.moving ? GuestStep::Seating : GuestStep::Playing;
         case Progress::getting_ready: return GuestStep::Seating;
         case Progress::waiting_for_seat: return guest.seating ? GuestStep::Seating : GuestStep::Waiting;
         case Progress::waiting:
@@ -212,8 +226,18 @@ auto ShareHost::giveSeat(GuestId id, const kakusan::GuestSeating& seating) -> bo
 auto ShareHost::reseat(GuestId id, const kakusan::GuestSeating& seating) -> bool
 {
     const std::lock_guard lock(mutex);
-    const Guest* guest = named(id);
-    return guest && guest->seating && shared->reseat(guest->visit, seating).has_value();
+    Guest* guest = named(id);
+    if (!guest || !shared->reseat(guest->visit, seating))
+        return false;
+    guest->moving = !seating.preferred || !seating.preferred->is_first();
+    return true;
+}
+
+auto ShareHost::sharesControls(GuestId id) const -> bool
+{
+    const std::lock_guard lock(mutex);
+    const auto found = std::ranges::find(present, id, &Guest::id);
+    return found != present.end() && found->progress == Progress::playing && found->seat && found->seat->is_first();
 }
 
 void ShareHost::remove(GuestId id)

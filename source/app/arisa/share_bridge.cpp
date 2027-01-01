@@ -89,8 +89,11 @@ void ShareBridge::detach()
 void ShareBridge::dismiss(libchiaking::controllers::SeatNumber seat)
 {
     const auto found = std::ranges::find_if(held, [seat](const auto& entry) { return entry.second == seat; });
-    if (found != held.end())
-        remove(found->first);
+    if (found == held.end())
+        return;
+    const play::share::GuestId guest = found->first;
+    if (!host || !host->sharesControls(guest) || !giveSharedControls(guest))
+        remove(guest);
 }
 
 auto ShareBridge::places() const -> std::vector<libchiaking::platform::IpAddress>
@@ -272,15 +275,21 @@ void ShareBridge::settle()
         return;
     forwardPorts();
     const std::vector<GuestSummary> present = host->guests();
-    std::erase_if(held, [&live, &present](const auto& entry) {
+    std::erase_if(held, [&live, &present](auto& entry) {
         const auto guest = std::ranges::find(present, entry.first, &GuestSummary::id);
         if (guest == present.end())
         {
             live->releaseGuestSeat(entry.second);
             return true;
         }
-        if (guest->step == GuestStep::Playing)
-            live->guestSeated(entry.second);
+        if (guest->step != GuestStep::Playing)
+            return false;
+        if (guest->seat && guest->seat->is_first() && !entry.second.is_first())
+        {
+            live->releaseGuestSeat(entry.second);
+            entry.second = *guest->seat;
+        }
+        live->guestSeated(entry.second);
         return false;
     });
     if (console5)
