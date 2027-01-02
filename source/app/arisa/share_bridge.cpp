@@ -89,8 +89,11 @@ void ShareBridge::detach()
 void ShareBridge::dismiss(libchiaking::controllers::SeatNumber seat)
 {
     const auto found = std::ranges::find_if(held, [seat](const auto& entry) { return entry.second == seat; });
-    if (found != held.end())
-        remove(found->first);
+    if (found == held.end())
+        return;
+    const play::share::GuestId guest = found->first;
+    if (!host || !host->sharesControls(guest) || !giveSharedControls(guest))
+        remove(guest);
 }
 
 auto ShareBridge::places() const -> std::vector<libchiaking::platform::IpAddress>
@@ -210,6 +213,8 @@ void ShareBridge::takeOpened()
         return;
     }
     host = std::move(*opened);
+    if (const auto live = session.lock())
+        live->setSharedInput([sharing = host.get()] { return sharing->sharedControllerState(); });
     log::info("[SHARE] sharing started");
 }
 
@@ -250,9 +255,12 @@ void ShareBridge::stop()
         abandoned.push_back(std::exchange(opening, {}));
     if (!host)
         return;
+    const auto live = session.lock();
+    if (live)
+        live->setSharedInput({});
     routerPorts.reset();
     host.reset();
-    if (const auto live = session.lock())
+    if (live)
         for (const auto& [guest, slot] : held)
             live->releaseGuestSeat(slot);
     held.clear();
@@ -267,15 +275,21 @@ void ShareBridge::settle()
         return;
     forwardPorts();
     const std::vector<GuestSummary> present = host->guests();
-    std::erase_if(held, [&live, &present](const auto& entry) {
+    std::erase_if(held, [&live, &present](auto& entry) {
         const auto guest = std::ranges::find(present, entry.first, &GuestSummary::id);
         if (guest == present.end())
         {
             live->releaseGuestSeat(entry.second);
             return true;
         }
-        if (guest->step == GuestStep::Playing)
-            live->guestSeated(entry.second);
+        if (guest->step != GuestStep::Playing)
+            return false;
+        if (guest->seat && guest->seat->is_first() && !entry.second.is_first())
+        {
+            live->releaseGuestSeat(entry.second);
+            entry.second = *guest->seat;
+        }
+        live->guestSeated(entry.second);
         return false;
     });
     if (console5)
@@ -304,18 +318,43 @@ auto ShareBridge::maskedName(const std::string& name) const -> std::string
 auto ShareBridge::giveSeat(play::share::GuestId guest, std::optional<accounts::ProfileId> profile) -> bool
 {
     const auto live = session.lock();
-    if (!host || !live || held.contains(guest))
+    if (!host || !live)
+        return false;
+    if (const auto existing = held.find(guest); existing != held.end() && !existing->second.is_first())
         return false;
     const auto seating = live->holdGuestSeat(profile);
     if (!seating || !seating->preferred)
         return false;
-    if (!host->giveSeat(guest, *seating))
+    if (!place(guest, *seating))
     {
         live->releaseGuestSeat(*seating->preferred);
         return false;
     }
-    held.emplace(guest, *seating->preferred);
     return true;
+}
+
+auto ShareBridge::giveSharedControls(play::share::GuestId guest) -> bool
+{
+    const auto live = session.lock();
+    if (!host || !live)
+        return false;
+    const auto existing = held.find(guest);
+    const auto previous = existing == held.end() ? std::nullopt : std::optional(existing->second);
+    if (previous && previous->is_first())
+        return true;
+    if (!place(guest, live->sharedControlsSeating()))
+        return false;
+    if (previous)
+        live->releaseGuestSeat(*previous);
+    return true;
+}
+
+auto ShareBridge::place(play::share::GuestId guest, const libchiaking::kakusan::GuestSeating& seating) -> bool
+{
+    const bool placed = held.contains(guest) ? host->reseat(guest, seating) : host->giveSeat(guest, seating);
+    if (placed)
+        held.insert_or_assign(guest, *seating.preferred);
+    return placed;
 }
 
 void ShareBridge::remove(play::share::GuestId guest)

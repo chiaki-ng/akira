@@ -152,13 +152,22 @@ void Connection::sendInput(play::Session& running)
         couchPadCount = count;
     }
 
-    static_cast<void>(running.controllers().send(libchiaking::controllers::SeatNumber::first(), inputs[0].state()));
+    static_cast<void>(running.controllers().send(libchiaking::controllers::SeatNumber::first(), firstSeatState()));
     for (uint8_t slot = 1; slot < couchPadCount && slot < seatCount; slot++)
     {
         const auto seat = libchiaking::controllers::SeatNumber::create(slot);
         if (seat && running.seats().seat(*seat).state() == play::SeatState::playing)
             static_cast<void>(running.controllers().send(*seat, inputs[slot].state()));
     }
+}
+
+auto Connection::firstSeatState() const -> libchiaking::controllers::ControllerState
+{
+    const std::lock_guard lock(sharedInputMutex);
+    const auto shared = sharedInput ? sharedInput() : std::nullopt;
+    if (!shared)
+        return inputs[0].state();
+    return inputs[0].merged(libchiaking::controllers::ControllerInput(*shared)).state();
 }
 
 auto Connection::session() const -> std::shared_ptr<play::Session>
@@ -210,6 +219,12 @@ void Connection::leave(bool restConsole)
 void Connection::setInputSuppressed(bool suppressed)
 {
     inputSuppressed.store(suppressed, std::memory_order_release);
+}
+
+void Connection::setSharedInput(SharedInput input)
+{
+    const std::lock_guard lock(sharedInputMutex);
+    sharedInput = std::move(input);
 }
 
 auto Connection::controllerKind() const -> libchiaking::controllers::ControllerKind
@@ -277,6 +292,13 @@ auto Connection::holdGuestSeat(std::optional<accounts::ProfileId> profileId)
         return libchiaking::kakusan::GuestSeating{ .controller = controllerKind(), .as = entry->account, .preferred = *seat };
     }
     return std::nullopt;
+}
+
+auto Connection::sharedControlsSeating() const -> libchiaking::kakusan::GuestSeating
+{
+    return libchiaking::kakusan::GuestSeating{ .controller = controllerKind(),
+        .as = std::nullopt,
+        .preferred = libchiaking::controllers::SeatNumber::first() };
 }
 
 void Connection::guestSeated(libchiaking::controllers::SeatNumber seat)

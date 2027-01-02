@@ -54,11 +54,17 @@ auto ShareModel::row(const share::GuestSummary& guest) const -> Row
             return Row{ .guest = guest.id,
                 .status = strings->text("akira/share/guest_waiting"),
                 .tone = SeatBoard::Tone::Waiting,
-                .waiting = true };
+                .standing = Standing::Waiting };
         case GuestStep::Playing:
+            if (guest.seat && guest.seat->is_first())
+                return Row{ .guest = guest.id,
+                    .status = strings->text("akira/share/guest_sharing_controls"),
+                    .tone = SeatBoard::Tone::Ready,
+                    .standing = Standing::SharingControls };
             return Row{ .guest = guest.id,
                 .status = strings->format("akira/share/guest_playing", player),
-                .tone = SeatBoard::Tone::Ready };
+                .tone = SeatBoard::Tone::Ready,
+                .standing = Standing::Seated };
         case GuestStep::Seating:
             return Row{ .guest = guest.id, .status = strings->text("akira/share/guest_seating"), .tone = SeatBoard::Tone::Waiting };
         case GuestStep::Connecting: break;
@@ -137,6 +143,13 @@ void ShareModel::chooseProfile(accounts::ProfileId profile)
     if (!guest)
         return;
     outcome(table->giveSeat(*guest, profile), Failure::Seat);
+    state.write(&View::choosing, std::optional<share::GuestId>());
+    refresh();
+}
+
+void ShareModel::giveSharedControls(share::GuestId guest)
+{
+    outcome(table->giveSharedControls(guest), Failure::Seat);
     state.write(&View::choosing, std::optional<share::GuestId>());
     refresh();
 }

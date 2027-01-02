@@ -49,6 +49,7 @@ public:
     auto profileChoices() const -> std::vector<play::CouchProfileChoice> override;
     auto maskedName(const std::string& name) const -> std::string override;
     [[nodiscard]] auto giveSeat(play::share::GuestId guest, std::optional<accounts::ProfileId> profile) -> bool override;
+    [[nodiscard]] auto giveSharedControls(play::share::GuestId guest) -> bool override;
     void remove(play::share::GuestId guest) override;
 
 private:
@@ -60,6 +61,7 @@ private:
 
     auto places() const -> std::vector<libchiaking::platform::IpAddress>;
     void takeOpened();
+    [[nodiscard]] auto place(play::share::GuestId guest, const libchiaking::kakusan::GuestSeating& seating) -> bool;
     void forwardPorts();
     auto manualAddress() const -> std::optional<libchiaking::platform::IpAddress>;
 

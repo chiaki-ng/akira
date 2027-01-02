@@ -186,9 +186,12 @@ auto SharePanel::row(const ShareModel::Row& shown, std::size_t number) const -> 
         components::Text(strings->format("akira/share/guest_n", static_cast<int>(number))).font(theme::Font::headline),
         components::Text(shown.status).font(theme::Font::caption).foreground_style(tone(shown.tone)).line_limit(1))
                         .frame({ .max_width = composition::infinity, .alignment = composition::Alignment::leading }));
-    if (shown.waiting)
+    if (shown.standing == ShareModel::Standing::Waiting || shown.standing == ShareModel::Standing::SharingControls)
         parts.push_back(action(strings->text("akira/share/give_seat"), "share.give." + key,
             [held = share, guest = shown.guest] { held->giveSeat(guest); }));
+    else if (shown.standing == ShareModel::Standing::Seated)
+        parts.push_back(action(strings->text("akira/share/share_controls"), "share.controls." + key,
+            [held = share, guest = shown.guest] { held->giveSharedControls(guest); }));
     parts.push_back(action(strings->text("akira/share/remove"), "share.remove." + key,
         [held = share, guest = shown.guest] { held->remove(guest); }));
     return components::HStack(components::HStackOptions{ .spacing = theme::Space{ 12.0F } }, std::move(parts))
@@ -234,6 +237,9 @@ auto SharePanel::profiles(const ShareModel::View& view) const -> composition::El
     for (const ShareModel::Profile& profile : view.profiles)
         rows.push_back(action(profile.label, akira::text::format("share.profile.{}", profile.id.value()),
             [held = share, id = profile.id] { held->chooseProfile(id); }));
+    if (view.choosing)
+        rows.push_back(action(strings->text("akira/share/share_controls"), "share.profile.controls",
+            [held = share, guest = *view.choosing] { held->giveSharedControls(guest); }));
     rows.push_back(components::Text(strings->text("akira/couch/profile_requirement"))
                        .font(theme::Font::footnote)
                        .foreground_style(theme::ColourRole::secondary_label));

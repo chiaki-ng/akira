@@ -49,6 +49,12 @@ public:
     auto holepunch() const -> std::optional<Holepunch> { return door->holepunch(); }
     auto guests() const -> std::vector<GuestSummary>;
     [[nodiscard]] auto giveSeat(GuestId guest, const libchiaking::kakusan::GuestSeating& seating) -> bool;
+    [[nodiscard]] auto reseat(GuestId guest, const libchiaking::kakusan::GuestSeating& seating) -> bool;
+    auto sharesControls(GuestId guest) const -> bool;
+    auto sharedControllerState() const -> std::optional<libchiaking::controllers::ControllerState>
+    {
+        return shared->shared_controller_state();
+    }
     void remove(GuestId guest);
 
 private:
@@ -64,6 +70,7 @@ private:
         bool replied = false;
         bool verified = false;
         bool seating = false;
+        bool moving = false;
     };
 
     static constexpr std::chrono::milliseconds goodbyeLimit{ 500 };

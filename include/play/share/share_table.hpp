@@ -44,6 +44,7 @@ public:
     virtual auto profileChoices() const -> std::vector<CouchProfileChoice> = 0;
     virtual auto maskedName(const std::string& name) const -> std::string = 0;
     [[nodiscard]] virtual auto giveSeat(GuestId guest, std::optional<accounts::ProfileId> profile) -> bool = 0;
+    [[nodiscard]] virtual auto giveSharedControls(GuestId guest) -> bool = 0;
     virtual void remove(GuestId guest) = 0;
 };
 
