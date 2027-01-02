@@ -17,7 +17,7 @@ void DiagnosticsHistory::record(const StreamStats& stats, double seconds)
         .bitrateMbps = stats.measured_bitrate_mbps,
         .rttMilliseconds = stats.rtt_ms,
         .decodedFps = stats.source_fps,
-        .renderMilliseconds = stats.visual_ms,
+        .renderMilliseconds = stats.draw_ms + stats.generation_ms,
         .interval = Interval{ .seconds = seconds,
             .framesLost = grown(stats.network_frames_lost, before.network_frames_lost),
             .keyframeRequests = grown(stats.keyframe_requests, before.keyframe_requests),
@@ -27,7 +27,7 @@ void DiagnosticsHistory::record(const StreamStats& stats, double seconds)
     frame.framesLost = static_cast<double>(frame.interval.framesLost);
     if (frame.interval.framesLost > 0)
         frame.events.push_back(Event::NetworkLoss);
-    if (stats.visual_ms > 0.0f && stats.visual_ms > budgetMilliseconds(stats))
+    if (stats.draw_ms + stats.generation_ms > gpuLimitMilliseconds(stats))
         frame.events.push_back(Event::RenderOverBudget);
     if (frame.interval.decodeErrors > 0)
         frame.events.push_back(Event::DecodeError);
@@ -71,6 +71,17 @@ auto DiagnosticsHistory::marks(Event event) const -> std::vector<std::size_t>
 auto DiagnosticsHistory::budgetMilliseconds(const StreamStats& stats) -> double
 {
     return 1000.0 / static_cast<double>(std::max(1, stats.requested_fps));
+}
+
+auto DiagnosticsHistory::gpuBudgetMilliseconds(const StreamStats& stats) -> double
+{
+    return stats.game_fps > 0 ? 1000.0 / stats.game_fps : budgetMilliseconds(stats);
+}
+
+auto DiagnosticsHistory::gpuLimitMilliseconds(const StreamStats& stats) -> double
+{
+    constexpr double roomForOverlap = 1.25;
+    return gpuBudgetMilliseconds(stats) * (stats.generation_ms > 0.0f ? roomForOverlap : 1.0);
 }
 
 auto DiagnosticsHistory::decodeErrors(const StreamStats& stats) -> std::uint64_t

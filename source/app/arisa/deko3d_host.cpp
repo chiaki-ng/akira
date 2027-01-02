@@ -158,9 +158,11 @@ void Deko3dHost::waitIdle()
         presenter->waitIdle();
 }
 
-auto Deko3dHost::present(platform::deko3d::FramePass& pass) -> std::unique_ptr<platform::deko3d::Presentation>
+auto Deko3dHost::present(platform::deko3d::FramePass& pass, platform::DisplayProvider& display,
+    const play::Playout& playout)
+    -> std::unique_ptr<platform::deko3d::Presentation>
 {
-    return std::make_unique<Deko3dPresenter>(*this, pass);
+    return std::make_unique<Deko3dPresenter>(*this, pass, display, playout);
 }
 
 void Deko3dHost::attach(Deko3dPresenter* presenter)

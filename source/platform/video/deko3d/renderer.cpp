@@ -11,11 +11,14 @@
 #include <cstdio>
 #include <cstring>
 #include <format>
-#include <iterator>
+#include <functional>
+#include <ranges>
+#include <string>
 #include <utility>
 
 extern "C"
 {
+#include <switch.h>
 #include <libavutil/pixfmt.h>
 #include <libswscale/swscale.h>
 }
@@ -102,14 +105,17 @@ void Deko3dRenderer::publishUpscaling()
 
 Deko3dRenderer::Deko3dRenderer(GpuHost& gpu, std::unique_ptr<ShaderSource> shaders, std::string decoderLabel,
     play::StreamSettings& stream, const play::StreamState& streamState, const network::WireGuardManager& wireGuard,
-    const video::OverlayPalette& palette)
+    const video::OverlayPalette& palette, DisplayProvider& display,
+    const FrameGenerationProvider& generation)
     : m_gpu(gpu)
     , m_palette(palette)
+    , m_display(display)
     , m_shaders(std::move(shaders))
     , m_decoder_label(std::move(decoderLabel))
     , m_stream(stream)
     , m_stream_state(streamState)
     , m_wire_guard(wireGuard)
+    , m_generation(generation)
     , m_colour(stream.colour())
 {
 }
@@ -143,7 +149,7 @@ bool Deko3dRenderer::initialize(int frame_width, int frame_height)
 
     auto staticCmdmem = reserve(GpuBuffer::Kind::data, StaticCmdSize, DK_CMDMEM_ALIGNMENT);
     auto updateCmdmem
-        = reserve(GpuBuffer::Kind::data, UpdateCmdSliceSize * m_gpu.framesInFlight(), DK_CMDMEM_ALIGNMENT);
+        = reserve(GpuBuffer::Kind::data, UpdateCmdSize, DK_CMDMEM_ALIGNMENT);
     auto colourUniform = reserve(GpuBuffer::Kind::data, DK_UNIFORM_BUF_ALIGNMENT, DK_UNIFORM_BUF_ALIGNMENT);
     auto vertexBuffer = reserve(GpuBuffer::Kind::data, sizeof(QuadVertexData), alignof(Vertex));
     if (!staticCmdmem || !updateCmdmem || !colourUniform || !vertexBuffer)
@@ -184,60 +190,21 @@ bool Deko3dRenderer::initialize(int frame_width, int frame_height)
     log::info("Deko3dRenderer: shaders and vertex buffer initialized");
 
     m_initialized = true;
-    m_presentation = m_gpu.present(*this);
+    m_presentation = m_gpu.present(*this, m_display, playout());
     return true;
-}
-
-Deko3dRenderer::FrameFormat Deko3dRenderer::formatOf(const VideoFrame& frame)
-{
-    FrameFormat format{ .width = frame.width, .height = frame.height, .layout = frame.layout };
-    if (frame.layout == PlaneLayout::PitchLinear)
-    {
-        format.lumaPitch = frame.lumaPitch;
-        format.chromaPitch = frame.chromaPitch;
-    }
-    return format;
-}
-
-void Deko3dRenderer::initializePlaneLayout(dk::ImageLayout& layout, DkImageFormat format,
-                                           int width, int height, uint32_t pitch) const
-{
-    dk::ImageLayoutMaker maker{m_device};
-    maker.setType(DkImageType_2D)
-        .setFormat(format)
-        .setDimensions(width, height, 1);
-    if (m_frame_format.layout == PlaneLayout::PitchLinear)
-        maker.setFlags(DkImageFlags_PitchLinear | DkImageFlags_Usage2DEngine).setPitchStride(pitch);
-    else
-        maker.setFlags(DkImageFlags_UsageLoadStore | DkImageFlags_Usage2DEngine | DkImageFlags_UsageVideo);
-    maker.initialize(layout);
 }
 
 bool Deko3dRenderer::setupTextures(const VideoFrame& frame)
 {
-    if (m_textures_initialized)
+    if (m_textures)
         return true;
 
-    m_frame_format = formatOf(frame);
-    log::info("Deko3dRenderer::setupTextures: frame={}x{}, pitch_linear={}, pitch={}/{}",
-        frame.width, frame.height, frame.layout == PlaneLayout::PitchLinear,
-        m_frame_format.lumaPitch, m_frame_format.chromaPitch);
+    m_textures = FrameTextures::create(m_gpu, frame);
+    if (!m_textures)
+        return false;
 
     m_frame_width = frame.width;
     m_frame_height = frame.height;
-
-    m_luma_texture_id = m_gpu.allocateImageSlot();
-    m_chroma_texture_id = m_gpu.allocateImageSlot();
-    if (!m_luma_texture_id || !m_chroma_texture_id)
-    {
-        releaseTextures();
-        return false;
-    }
-
-    initializePlaneLayout(m_luma_layout, DkImageFormat_R8_Unorm,
-        m_frame_width, m_frame_height, m_frame_format.lumaPitch);
-    initializePlaneLayout(m_chroma_layout, DkImageFormat_RG8_Unorm,
-        m_frame_width / 2, m_frame_height / 2, m_frame_format.chromaPitch);
 
     bool easuSetting = m_stream_state.easuEnabled();
     bool rcasSetting = m_stream.rcasEnabled();
@@ -247,37 +214,173 @@ bool Deko3dRenderer::setupTextures(const VideoFrame& frame)
     m_fsr_pending = easuNeeded || rcasSetting;
 
     recordStaticVideoCommands();
+    setupGenerator(frame);
 
-    m_textures_initialized = true;
-    log::info("Deko3dRenderer::setupTextures: luma_id={}, chroma_id={}, fsr={}",
-        *m_luma_texture_id, *m_chroma_texture_id, m_fsr_enabled);
     return true;
+}
+
+void Deko3dRenderer::setupGenerator(const VideoFrame& frame)
+{
+    if (!m_stream.frameGeneration())
+        return;
+    m_generation_timing = {};
+    auto made = m_generation.create(m_gpu, *m_shaders,
+        { .width = static_cast<std::uint32_t>(frame.width), .height = static_cast<std::uint32_t>(frame.height) });
+    if (made)
+        m_generator = std::move(*made);
+    else
+        log::warning("[FRAMEGEN] {} is off for this stream: {}", m_generation.name(),
+            made.error() == FrameGenerationProvider::Failure::shader ? "a shader is missing" : "not enough GPU memory");
+}
+
+void Deko3dRenderer::logGenerationTiming()
+{
+    if (!m_generator)
+        return;
+    const std::optional<play::GenerationTiming::Steps> cost = m_generator->takeCost();
+    if (!cost)
+        return;
+    m_generation_time.add(std::ranges::fold_left(*cost, std::chrono::nanoseconds{}, std::plus{}));
+    const std::optional<play::GenerationTiming::Summary> summary = m_generation_timing.measured(*cost);
+    if (!summary)
+        return;
+    using Milliseconds = std::chrono::duration<double, std::milli>;
+    std::string steps;
+    for (const auto& [step, spent] : std::views::zip(m_generator->stepNames(), summary->steps))
+        steps += akira::text::format(" {} {:.2f}", step, Milliseconds(spent).count());
+    log::info("[FRAMEGEN] gpu avg {:.2f} max {:.2f} ms ({} ); {} generated, {} ahead of time, {} skipped while busy",
+        Milliseconds(summary->average).count(), Milliseconds(summary->longest).count(), steps,
+        std::exchange(m_generated, 0), std::exchange(m_generated_ahead, 0), std::exchange(m_generator_busy, 0));
+}
+
+void Deko3dRenderer::advance(const play::Advance& advance)
+{
+    m_frames.advance(advance.discarded);
+}
+
+auto Deko3dRenderer::newestFrame() -> std::optional<VideoFrame>
+{
+    const std::scoped_lock lock(m_frame_ring_mutex);
+    return m_frame_ring[(m_frame_ring_index - 1 + FRAME_RING_SIZE) % FRAME_RING_SIZE];
+}
+
+void Deko3dRenderer::remember(const VideoFrame& frame)
+{
+    const std::scoped_lock lock(m_frame_ring_mutex);
+    m_frame_ring[m_frame_ring_index] = frame;
+    m_frame_ring_index = (m_frame_ring_index + 1) % FRAME_RING_SIZE;
+}
+
+void Deko3dRenderer::showArrived(const VideoFrame& arrived, FrameRecorder& recorder)
+{
+    const std::optional<VideoFrame> previous = newestFrame();
+    if (m_generator && previous && previous->generation != arrived.generation)
+        m_generator->waitIdle();
+    remember(arrived);
+    logGenerationTiming();
+    m_playing.reset();
+    if (m_step && previous)
+        playBetween(*previous, arrived, m_step->count);
+    if (showBetween(recorder))
+        return;
+    m_textures->show(arrived, recorder);
+    m_screen_delay.shown(play::ScreenDelay::Clock::now());
+}
+
+auto Deko3dRenderer::Prepared::joins(const VideoFrame& first, const VideoFrame& second) const -> bool
+{
+    const auto same = [](const VideoFrame& left, const VideoFrame& right) {
+        return left.storage == right.storage && left.cacheKey == right.cacheKey && left.generation == right.generation;
+    };
+    return same(earlier, first) && same(later, second);
+}
+
+auto Deko3dRenderer::generate(const VideoFrame& earlier, const VideoFrame& later, std::uint32_t betweens)
+    -> std::optional<Prepared>
+{
+    if (!m_generator || !m_textures || earlier.generation != later.generation || !m_textures->fits(earlier)
+        || !m_textures->fits(later))
+        return std::nullopt;
+    const Planes from = m_textures->planesOf(earlier);
+    const Planes to = m_textures->planesOf(later);
+    std::vector<FrameGenerator::Between> made = m_generator->between(from, to, betweens);
+    if (made.empty())
+        return std::nullopt;
+    return Prepared{ .earlier = earlier, .later = later, .betweens = std::move(made) };
+}
+
+void Deko3dRenderer::prepareNext(std::uint32_t betweens)
+{
+    const std::optional<VideoFrame> previous = newestFrame();
+    const std::optional<VideoFrame> next = m_frames.upcoming();
+    if (!previous || !next || (m_prepared && m_prepared->joins(*previous, *next)))
+        return;
+    if (std::optional<Prepared> made = generate(*previous, *next, betweens))
+        m_prepared = std::move(made);
+}
+
+void Deko3dRenderer::playBetween(const VideoFrame& earlier, const VideoFrame& later, std::uint32_t betweens)
+{
+    std::optional<Prepared> prepared = std::exchange(m_prepared, std::nullopt);
+    const bool ahead = prepared && prepared->joins(earlier, later);
+    m_playing = ahead ? std::move(prepared) : generate(earlier, later, betweens);
+    m_generated_ahead += ahead ? 1 : 0;
+    if (m_generator && !m_playing)
+        ++m_generator_busy;
+}
+
+auto Deko3dRenderer::showBetween(FrameRecorder& recorder) -> bool
+{
+    if (!m_step || !m_playing || m_step->index >= m_playing->betweens.size())
+        return false;
+    const FrameGenerator::Between& between = m_playing->betweens[m_step->index];
+    ++m_generated;
+    ++m_generated_frame_count;
+    recorder.waitFor(between.ready);
+    m_textures->show(between.planes, recorder);
+    return true;
+}
+
+auto Deko3dRenderer::repeats(const VideoFrame& frame) -> bool
+{
+    constexpr std::size_t columns = 32;
+    constexpr std::size_t rows = 18;
+    if (!m_generator || !frame.storage || frame.width <= 0 || frame.height <= 0 || frame.layout != PlaneLayout::PitchLinear)
+        return false;
+    const auto* luma = static_cast<const std::uint8_t*>(frame.storage);
+    std::array<const std::uint8_t*, columns * rows> points{};
+    for (std::size_t index = 0; index < points.size(); ++index)
+    {
+        const std::size_t x = (2 * (index % columns) + 1) * static_cast<std::size_t>(frame.width) / (2 * columns);
+        const std::size_t y = (2 * (index / columns) + 1) * static_cast<std::size_t>(frame.height) / (2 * rows);
+        points[index] = luma + y * frame.lumaPitch + x;
+        armDCacheFlush(const_cast<std::uint8_t*>(points[index]), 1);
+    }
+    std::array<std::uint8_t, columns * rows> samples{};
+    std::ranges::transform(points, samples.begin(), [](const std::uint8_t* point) { return *point; });
+    const bool wasHalved = m_repeats.halved();
+    const bool repeated = m_repeats.sees(samples) == play::RepeatDetector::Picture::repeated;
+    const bool halved = m_repeats.halved();
+    const std::uint32_t rate = halved ? 30 : 60;
+    if (halved != wasHalved)
+        log::info("[FRAMEGEN] the game now draws {} pictures a second in this 60 fps stream", rate);
+    m_game_fps.store(static_cast<int>(rate), std::memory_order_relaxed);
+    return halved && repeated;
 }
 
 void Deko3dRenderer::releaseTextures()
 {
     m_gpu.waitIdle();
 
-    m_frame_mappings.clear();
-    m_current_mapping_index = -1;
+    m_prepared.reset();
+    m_playing.reset();
+    m_generator.reset();
+    m_textures.reset();
 
     cleanupFsr();
     m_fsr_pending = false;
 
-    if (m_luma_texture_id) {
-        m_gpu.freeImageSlot(*m_luma_texture_id);
-        m_luma_texture_id.reset();
-    }
-    if (m_chroma_texture_id) {
-        m_gpu.freeImageSlot(*m_chroma_texture_id);
-        m_chroma_texture_id.reset();
-    }
-
     m_video_cmdlist = 0;
-
-    m_luma_layout = dk::ImageLayout{};
-    m_chroma_layout = dk::ImageLayout{};
-    m_textures_initialized = false;
 }
 
 void Deko3dRenderer::recordStaticVideoCommands()
@@ -293,8 +396,7 @@ void Deko3dRenderer::recordStaticVideoCommands()
     m_cmdbuf.bindColorWriteState(dk::ColorWriteState{});
 
     m_cmdbuf.bindShaders(DkStageFlag_GraphicsMask, { m_vertex_shader->get(), m_fragment_shader->get() });
-    m_cmdbuf.bindTextures(DkStage_Fragment, 0, dkMakeTextureHandle(*m_luma_texture_id, 0));
-    m_cmdbuf.bindTextures(DkStage_Fragment, 1, dkMakeTextureHandle(*m_chroma_texture_id, 0));
+    m_textures->sampleFrom(m_cmdbuf);
     bindDitherUniform(m_cmdbuf);
     bindColourUniform(m_cmdbuf);
 
@@ -539,7 +641,7 @@ void Deko3dRenderer::initFsr()
     m_update_cmdbuf.addMemory(
         m_update_cmdmem.memblock(),
         m_update_cmdmem.offset(),
-        UpdateCmdSliceSize);
+        UpdateCmdSize);
     if (!m_gpu.writeImageSlot(m_update_cmdbuf, *m_rt_easu_texture_id, m_rt_easu_desc))
         log::error("Deko3dRenderer::initFsr: failed to bind EASU descriptor (id={})", *m_rt_easu_texture_id);
     if (m_rt_rcas_texture_id)
@@ -632,8 +734,7 @@ void Deko3dRenderer::recordFsrCommands()
     if (m_easu_enabled)
     {
         m_fsr_static_cmdbuf.bindShaders(DkStageFlag_GraphicsMask, { m_vertex_shader->get(), m_fsr_easu_shader->get() });
-        m_fsr_static_cmdbuf.bindTextures(DkStage_Fragment, 0, dkMakeTextureHandle(*m_luma_texture_id, 0));
-        m_fsr_static_cmdbuf.bindTextures(DkStage_Fragment, 1, dkMakeTextureHandle(*m_chroma_texture_id, 0));
+        m_textures->sampleFrom(m_fsr_static_cmdbuf);
         m_fsr_static_cmdbuf.bindUniformBuffer(DkStage_Fragment, 0,
             m_fsr_uniform_buffer.gpuAddress(), 64);
         bindDitherUniform(m_fsr_static_cmdbuf);
@@ -642,8 +743,7 @@ void Deko3dRenderer::recordFsrCommands()
     else
     {
         m_fsr_static_cmdbuf.bindShaders(DkStageFlag_GraphicsMask, { m_vertex_shader->get(), m_fragment_shader->get() });
-        m_fsr_static_cmdbuf.bindTextures(DkStage_Fragment, 0, dkMakeTextureHandle(*m_luma_texture_id, 0));
-        m_fsr_static_cmdbuf.bindTextures(DkStage_Fragment, 1, dkMakeTextureHandle(*m_chroma_texture_id, 0));
+        m_textures->sampleFrom(m_fsr_static_cmdbuf);
         bindDitherUniform(m_fsr_static_cmdbuf);
         bindColourUniform(m_fsr_static_cmdbuf);
     }
@@ -711,19 +811,34 @@ void Deko3dRenderer::draw(const VideoFrame& frame)
     if (m_paused.load(std::memory_order_relaxed))
         return;
 
-    std::lock_guard lock(m_frame_ring_mutex);
-    m_current_frame = frame;
+    m_frames.push(frame);
     m_frame_bound.store(true, std::memory_order_release);
 }
 
 void Deko3dRenderer::presentFrame(const VideoFrame& frame)
 {
+    const std::uint32_t streamRate = m_stream_rate.arrived(play::StreamRate::Clock::now(), playout().sourceRate);
+    const bool repeated = streamRate == 60 && repeats(frame);
+    if (m_presentation)
+        m_presentation->sourceRate(streamRate == 60 && m_repeats.halved() ? 30 : streamRate);
+    if (repeated)
+        return;
+
     draw(frame);
 
     if (!m_frame_bound.load(std::memory_order_acquire) || m_paused.load(std::memory_order_relaxed))
         return;
 
     m_presentation->frameReady();
+}
+
+auto Deko3dRenderer::playout() const -> play::Playout
+{
+    return play::Playout{
+        .sourceRate = static_cast<std::uint32_t>(play::toInt(m_stream.videoFps(m_stream_state.profile()))),
+        .paced = m_stream.framePacing() || m_stream.frameGeneration(),
+        .mostBetweens = !m_stream.frameGeneration() ? 0U : m_stream.fullRateGeneration() ? 3U : 1U,
+    };
 }
 
 void Deko3dRenderer::record(FrameRecorder& frame)
@@ -746,10 +861,11 @@ void Deko3dRenderer::recordPresentedFrame()
     if (elapsed >= 1000)
     {
         m_render_fps.store((m_render_frame_count * 1000.0f) / elapsed, std::memory_order_relaxed);
-        log::info("Deko3dRenderer: {} frames presented, 0 copied on the CPU, {} decoder surfaces mapped, {} rebinds in {} ms",
-            m_render_frame_count, m_frame_mappings.size(), m_bound_mappings, elapsed);
+        m_generated_fps.store((std::exchange(m_generated_frame_count, 0) * 1000.0f) / elapsed, std::memory_order_relaxed);
+        log::info("Deko3dRenderer: {} frames presented, 0 copied on the CPU, {} decoder surfaces mapped, {} rebinds in {} ms; "
+                  "real frames shown {:.1f} ms after decoding; drawing takes {:.2f} ms",
+            m_render_frame_count, m_textures->surfaces(), m_textures->takeRebinds(), elapsed, m_screen_delay.milliseconds(), getDrawMs());
         m_render_frame_count = 0;
-        m_bound_mappings = 0;
         m_render_fps_start = now;
     }
 }
@@ -759,26 +875,21 @@ void Deko3dRenderer::renderVideo(FrameRecorder& frame)
     if (!m_initialized || !m_frame_bound.load(std::memory_order_acquire))
         return;
 
-    std::optional<VideoFrame> arriving;
-    {
-        std::lock_guard lock(m_frame_ring_mutex);
-        arriving = std::move(m_current_frame);
-        m_current_frame.reset();
-    }
+    const std::optional<play::FrameQueue<VideoFrame>::Arrival> arriving = m_frames.take();
 
     if (arriving)
     {
-        if (m_textures_initialized && formatOf(*arriving) != m_frame_format)
+        if (m_textures && !m_textures->fits(arriving->frame))
         {
             log::info("Deko3dRenderer: frame format changed from {}x{} to {}x{}, rebuilding textures",
-                m_frame_width, m_frame_height, arriving->width, arriving->height);
+                m_frame_width, m_frame_height, arriving->frame.width, arriving->frame.height);
             releaseTextures();
         }
-        if (!m_textures_initialized && !setupTextures(*arriving))
+        if (!m_textures && !setupTextures(arriving->frame))
             return;
     }
 
-    if (!m_textures_initialized)
+    if (!m_textures)
         return;
 
     if (const bool dithering = m_dithering_wanted.load(std::memory_order_relaxed); dithering != m_dithering_enabled)
@@ -802,18 +913,19 @@ void Deko3dRenderer::renderVideo(FrameRecorder& frame)
 
     if (arriving)
     {
-        const VideoFrame* bound = nullptr;
+        m_screen_delay.taken(arriving->at);
+        showArrived(arriving->frame, frame);
+    }
+    else if (!showBetween(frame))
+    {
+        if (const std::optional<VideoFrame> newest = newestFrame())
         {
-            std::lock_guard lock(m_frame_ring_mutex);
-            auto& slot = m_frame_ring[m_frame_ring_index];
-            slot = std::move(arriving);
-            bound = &*slot;
-            m_frame_ring_index = (m_frame_ring_index + 1) % FRAME_RING_SIZE;
+            m_textures->show(*newest, frame);
+            m_screen_delay.shown(play::ScreenDelay::Clock::now());
         }
-        updateFrameBindings(*bound, frame);
     }
 
-    if (m_current_mapping_index < 0)
+    if (!m_textures->showing())
         return;
 
     if (m_fsr_enabled)
@@ -889,78 +1001,6 @@ void Deko3dRenderer::renderVideo(FrameRecorder& frame)
     recordPresentedFrame();
 }
 
-void Deko3dRenderer::dropOtherGenerations(std::uint64_t generation)
-{
-    if (std::ranges::none_of(m_frame_mappings, [generation](const FrameMapping& m) { return m.generation != generation; }))
-        return;
-    m_gpu.waitIdle();
-    std::erase_if(m_frame_mappings, [generation](const FrameMapping& m) { return m.generation != generation; });
-    m_current_mapping_index = -1;
-}
-
-void Deko3dRenderer::updateFrameBindings(const VideoFrame& frame, FrameRecorder& recorder)
-{
-    const auto match = std::ranges::find_if(m_frame_mappings, [&](const FrameMapping& m) {
-        return m.cacheKey == frame.cacheKey && m.storage == frame.storage
-            && m.size == frame.storageSize && m.chromaOffset == frame.chromaOffset;
-    });
-    int mappingIndex = match == m_frame_mappings.end()
-        ? -1 : static_cast<int>(std::distance(m_frame_mappings.begin(), match));
-
-    if (mappingIndex < 0)
-    {
-        dropOtherGenerations(frame.generation);
-        FrameMapping mapping;
-        mapping.cacheKey = frame.cacheKey;
-        mapping.generation = frame.generation;
-        mapping.storage = frame.storage;
-        mapping.size = frame.storageSize;
-        mapping.chromaOffset = frame.chromaOffset;
-
-        mapping.memblock = dk::MemBlockMaker{m_device, static_cast<uint32_t>(frame.storageSize)}
-            .setFlags(DkMemBlockFlags_CpuUncached | DkMemBlockFlags_GpuCached | DkMemBlockFlags_Image)
-            .setStorage(frame.storage)
-            .create();
-
-        mapping.luma.initialize(m_luma_layout, mapping.memblock, 0);
-        mapping.chroma.initialize(m_chroma_layout, mapping.memblock, static_cast<uint32_t>(frame.chromaOffset));
-
-        mapping.lumaDesc.initialize(mapping.luma);
-        mapping.chromaDesc.initialize(mapping.chroma);
-
-        m_frame_mappings.emplace_back(std::move(mapping));
-        mappingIndex = static_cast<int>(m_frame_mappings.size()) - 1;
-    }
-
-    if (mappingIndex == m_current_mapping_index)
-        return;
-
-    m_update_cmdbuf.clear();
-    m_update_cmdbuf.addMemory(
-        m_update_cmdmem.memblock(),
-        m_update_cmdmem.offset() + m_update_cmdmem_slice * UpdateCmdSliceSize,
-        UpdateCmdSliceSize);
-    m_update_cmdmem_slice = (m_update_cmdmem_slice + 1) % m_gpu.framesInFlight();
-
-    auto& active = m_frame_mappings[mappingIndex];
-    const bool updatedLuma = m_gpu.writeImageSlot(m_update_cmdbuf, *m_luma_texture_id, active.lumaDesc);
-    const bool updatedChroma = m_gpu.writeImageSlot(m_update_cmdbuf, *m_chroma_texture_id, active.chromaDesc);
-
-    if (!updatedLuma || !updatedChroma)
-    {
-        log::error("Deko3dRenderer::updateFrameMapping: failed to bind luma/chroma descriptors (luma={}, chroma={})",
-                            updatedLuma, updatedChroma);
-    }
-    else
-    {
-        m_gpu.invalidateImageSlots(m_update_cmdbuf);
-        m_current_mapping_index = mappingIndex;
-        ++m_bound_mappings;
-    }
-
-    recorder.run(m_update_cmdbuf.finishList());
-}
-
 void Deko3dRenderer::cleanup()
 {
 
@@ -970,13 +1010,15 @@ void Deko3dRenderer::cleanup()
     log::info("Deko3dRenderer::cleanup");
 
     m_presentation.reset();
+    m_prepared.reset();
+    m_playing.reset();
+    m_generator.reset();
 
     m_gpu.waitIdle();
 
-    m_frame_mappings.clear();
-    m_current_mapping_index = -1;
+    m_textures.reset();
 
-    m_current_frame.reset();
+    m_frames.clear();
 
     {
         std::lock_guard lock(m_frame_ring_mutex);
@@ -990,28 +1032,13 @@ void Deko3dRenderer::cleanup()
     m_dither_uniform = {};
     m_colour_uniform = {};
 
-    if (m_luma_texture_id) {
-        m_gpu.freeImageSlot(*m_luma_texture_id);
-        m_luma_texture_id.reset();
-    }
-    if (m_chroma_texture_id) {
-        m_gpu.freeImageSlot(*m_chroma_texture_id);
-        m_chroma_texture_id.reset();
-    }
-
     m_video_cmdlist = 0;
     m_update_cmdmem = {};
     m_static_cmdmem = {};
 
-
-    m_luma_layout = dk::ImageLayout{};
-    m_chroma_layout = dk::ImageLayout{};
-    m_frame_format = FrameFormat{};
-
     m_frame_bound.store(false, std::memory_order_release);
 
     m_initialized = false;
-    m_textures_initialized = false;
 }
 
 void Deko3dRenderer::waitIdle()

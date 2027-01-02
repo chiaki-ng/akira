@@ -100,6 +100,12 @@ public:
     }
 
     void swapInterval(std::uint32_t interval) override { intervals.push_back(interval); }
+    void advance(const akira::play::Advance& advance) override
+    {
+        ++advances;
+        skipped += advance.discarded == allButNewest ? 0 : advance.discarded;
+    }
+    void forget() override {}
 
     auto awaitScene(std::chrono::milliseconds limit) -> PresentLoop::Scene override
     {
@@ -126,6 +132,8 @@ public:
 
     std::vector<const std::byte*> bound;
     std::vector<std::uint32_t> intervals;
+    std::atomic<int> advances{ 0 };
+    std::atomic<std::size_t> skipped{ 0 };
     int overlayRecords = 0;
     int overlayRefusals = 0;
 

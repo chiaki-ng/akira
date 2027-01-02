@@ -50,6 +50,8 @@ public:
     auto empty() const -> bool { return frames.empty(); }
 
     friend bool operator==(const DiagnosticsHistory&, const DiagnosticsHistory&) = default;
+    static auto gpuBudgetMilliseconds(const StreamStats& stats) -> double;
+    static auto gpuLimitMilliseconds(const StreamStats& stats) -> double;
 
 private:
     static auto budgetMilliseconds(const StreamStats& stats) -> double;

@@ -56,8 +56,14 @@ struct StreamStats
 
     float decode_ms = 0.0f;
     float present_ms = 0.0f;
+    float queue_ms = 0.0f;
+    float draw_ms = 0.0f;
+    float generation_ms = 0.0f;
     float jitter_ms = 0.0f;
     float source_fps = 0.0f;
+    float generated_fps = 0.0f;
+    int game_fps = 0;
+    std::uint32_t screen_hz = 0;
     uint64_t decoder_drops = 0;
 
     float net_ms = 0.0f;

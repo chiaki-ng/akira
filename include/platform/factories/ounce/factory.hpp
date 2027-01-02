@@ -13,7 +13,8 @@ namespace akira::platform
 class OuncePlatformFactory final : public PlatformFactory
 {
 public:
-    static constexpr PlatformCapability Capabilities = PlatformCapability::fsr_4k | PlatformCapability::self_update;
+    static constexpr PlatformCapability Capabilities = PlatformCapability::fsr_4k | PlatformCapability::self_update
+        | PlatformCapability::high_refresh;
 
     explicit OuncePlatformFactory(PlatformServices services);
 

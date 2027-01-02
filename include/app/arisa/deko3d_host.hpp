@@ -40,7 +40,9 @@ public:
     auto writeImageSlot(dk::CmdBuf commands, int slot, const dk::ImageDescriptor& descriptor) -> bool override;
     void invalidateImageSlots(dk::CmdBuf commands) override;
     void waitIdle() override;
-    auto present(platform::deko3d::FramePass& pass) -> std::unique_ptr<platform::deko3d::Presentation> override;
+    auto present(platform::deko3d::FramePass& pass, platform::DisplayProvider& display,
+        const play::Playout& playout)
+        -> std::unique_ptr<platform::deko3d::Presentation> override;
 
     auto arisa() -> ::arisa::provider::horizon::Deko3dGpu& { return gpu; }
     auto handoff() -> OverlayHandoff& { return overlayHandoff; }

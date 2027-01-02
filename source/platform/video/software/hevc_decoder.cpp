@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <cmath>
 #include <cstring>
 #include <format>
 #include <iterator>
@@ -118,6 +119,12 @@ bool HevcDecoder::decode(const AVBufferHandle& data, std::size_t size)
 
     const auto entry = Clock::now();
     publishStats(entry);
+    if (m_last_packet)
+        m_window_longest_gap_us = std::max(m_window_longest_gap_us,
+            std::chrono::duration<double, std::micro>(entry - *m_last_packet).count());
+    m_last_packet = entry;
+    m_window_largest = std::max(m_window_largest, size);
+    ++m_window_packets;
     m_last_corrupt = false;
 
     const std::span<const std::uint8_t> sample(data.get()->data, size);
@@ -251,9 +258,19 @@ void HevcDecoder::emit(const AVFrame& decoded, Clock::time_point entry)
         ++m_drops;
         return;
     }
-    m_last_emit = Clock::now();
+    const Clock::time_point emitted = Clock::now();
+    if (m_last_emit != Clock::time_point{})
+    {
+        const double intervalUs = std::chrono::duration<double, std::micro>(emitted - m_last_emit).count();
+        m_window_interval_us += intervalUs;
+        m_window_deviation_us += m_usual_interval_us > 0.0 ? std::abs(intervalUs - m_usual_interval_us) : 0.0;
+        ++m_window_intervals;
+    }
+    m_last_emit = emitted;
     ++m_window_frames;
-    m_window_decode_us += std::chrono::duration<double, std::micro>(m_last_emit - entry).count();
+    const double decodeUs = std::chrono::duration<double, std::micro>(m_last_emit - entry).count();
+    m_window_decode_us += decodeUs;
+    m_window_longest_decode_us = std::max(m_window_longest_decode_us, decodeUs);
     if (m_frame_ready_callback)
         m_frame_ready_callback(std::move(*frame));
     else
@@ -331,11 +348,27 @@ void HevcDecoder::publishStats(Clock::time_point now)
         if (m_window_frames > 0)
             m_stats.decode_ms = static_cast<float>(m_window_decode_us / static_cast<double>(m_window_frames) / 1000.0);
         m_stats.source_fps = static_cast<float>(static_cast<double>(m_window_frames) * 1000.0 / elapsedMs);
+        if (m_window_intervals > 0)
+            m_stats.jitter_ms = static_cast<float>(m_window_deviation_us / static_cast<double>(m_window_intervals) / 1000.0);
         m_stats.decoder_drops = m_drops;
     }
+    log::info("HevcDecoder: {} packets in, longest gap {:.1f} ms, largest {} bytes; {} frames out, decode avg {:.1f} max {:.1f} ms; "
+              "{} dropped so far",
+        m_window_packets, m_window_longest_gap_us / 1000.0, m_window_largest, m_window_frames,
+        m_window_frames > 0 ? m_window_decode_us / static_cast<double>(m_window_frames) / 1000.0 : 0.0,
+        m_window_longest_decode_us / 1000.0, m_drops);
     m_window_start = now;
     m_window_frames = 0;
     m_window_decode_us = 0.0;
+    m_window_longest_decode_us = 0.0;
+    m_window_longest_gap_us = 0.0;
+    m_window_largest = 0;
+    m_window_packets = 0;
+    if (m_window_intervals > 0)
+        m_usual_interval_us = m_window_interval_us / static_cast<double>(m_window_intervals);
+    m_window_interval_us = 0.0;
+    m_window_deviation_us = 0.0;
+    m_window_intervals = 0;
 }
 
 HevcDecoder::Stats HevcDecoder::getStats() const

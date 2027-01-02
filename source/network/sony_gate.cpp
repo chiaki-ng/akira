@@ -8,6 +8,18 @@
 
 namespace akira::network {
 
+SonyGate::Pass::Pass()
+{
+    ++threadPasses_;
+    passes_.fetch_add(1, std::memory_order_acq_rel);
+}
+
+SonyGate::Pass::~Pass()
+{
+    passes_.fetch_sub(1, std::memory_order_acq_rel);
+    --threadPasses_;
+}
+
 void SonyGate::close(bool closed)
 {
     closed_.store(closed, std::memory_order_release);
@@ -20,7 +32,12 @@ bool SonyGate::isClosed()
 
 bool SonyGate::refuses(std::string_view host)
 {
-    if (host.empty() || !isClosed())
+    return isClosed() && passes_.load(std::memory_order_acquire) == 0 && isSony(host);
+}
+
+bool SonyGate::isSony(std::string_view host)
+{
+    if (host.empty())
         return false;
     std::string name(host);
     std::ranges::transform(name, name.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -29,7 +46,7 @@ bool SonyGate::refuses(std::string_view host)
 
 bool SonyGate::refusesUrl(std::string_view url)
 {
-    return isClosed() && refuses(hostOf(url));
+    return isClosed() && threadPasses_ == 0 && isSony(hostOf(url));
 }
 
 std::string_view SonyGate::hostOf(std::string_view url)

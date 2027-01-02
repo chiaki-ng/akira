@@ -96,12 +96,13 @@ VulkanRenderer::OverlayTarget::OverlayTarget(DescriptorPool pool, std::array<Ren
 
 
 VulkanRenderer::VulkanRenderer(GpuHost& gpu, play::StreamSettings& stream, const play::StreamState& streamState,
-    const network::WireGuardManager& wireGuard, const video::OverlayPalette& palette)
+    const network::WireGuardManager& wireGuard, const video::OverlayPalette& palette, DisplayProvider& display)
     : m_gpu(gpu)
     , m_stream(stream)
     , m_stream_state(streamState)
     , m_wire_guard(wireGuard)
     , m_palette(palette)
+    , m_display(display)
     , m_colour(stream.colour())
 {
 }
@@ -389,7 +390,7 @@ bool VulkanRenderer::initialize(int frame_width, int frame_height)
     }
 
     m_dithering_enabled.store(m_stream.ditheringEnabled(), std::memory_order_relaxed);
-    m_presentation = m_gpu.present(*this);
+    m_presentation = m_gpu.present(*this, m_display, playout());
     m_initialized.store(true, std::memory_order_release);
     log::info("VulkanRenderer: initialized (dithering={})", m_dithering_enabled.load());
     return true;
@@ -1135,19 +1136,29 @@ void VulkanRenderer::draw(Frame frame)
     if (m_paused.load(std::memory_order_relaxed))
         return;
 
-    std::lock_guard lock(m_frame_mutex);
-    m_current_frame = std::move(frame);
+    m_frames.push(std::move(frame));
     m_frame_bound.store(true, std::memory_order_release);
 }
 
 void VulkanRenderer::presentFrame(Frame frame)
 {
     draw(std::move(frame));
+    const std::uint32_t streamRate = m_stream_rate.arrived(play::StreamRate::Clock::now(), playout().sourceRate);
+    if (m_presentation)
+        m_presentation->sourceRate(streamRate);
 
     if (!m_frame_bound.load(std::memory_order_acquire) || m_paused.load(std::memory_order_relaxed))
         return;
 
     m_presentation->frameReady();
+}
+
+auto VulkanRenderer::playout() const -> play::Playout
+{
+    return play::Playout{
+        .sourceRate = static_cast<std::uint32_t>(play::toInt(m_stream.videoFps(m_stream_state.profile()))),
+        .paced = m_stream.framePacing(),
+    };
 }
 
 void VulkanRenderer::record(FrameRecorder& frame)
@@ -1187,11 +1198,16 @@ void VulkanRenderer::renderVideo(FrameRecorder& frameRecorder)
         return;
 
     Frame frame;
+    if (const std::optional<play::FrameQueue<Frame>::Arrival> arrived = m_frames.take())
     {
-        std::lock_guard lock(m_frame_mutex);
-        frame = std::move(m_current_frame);
-        if (!frame)
-            frame = m_last_frame;
+        frame = arrived->frame;
+        m_screen_delay.taken(arrived->at);
+        m_screen_delay.shown(play::ScreenDelay::Clock::now());
+    }
+    if (!frame)
+    {
+        const std::scoped_lock lock(m_frame_mutex);
+        frame = m_last_frame;
     }
     if (!frame)
         return;
@@ -1409,7 +1425,7 @@ void VulkanRenderer::cleanup()
     Retired retired{ .fsr = std::move(m_fsr) };
     {
         std::lock_guard lock(m_frame_mutex);
-        m_current_frame.reset();
+        m_frames.clear();
         retired.frame = std::move(m_last_frame);
         retired.cache = std::move(m_cache);
     }

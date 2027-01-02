@@ -4,6 +4,7 @@
 #include "util/base64.hpp"
 #include "util/hex.hpp"
 #include "log/log.hpp"
+#include "network/sony_gate.hpp"
 
 #include <array>
 #include <format>
@@ -278,7 +279,11 @@ void Accounts::retireSignInThread()
 void Accounts::startSignInThread(const char* name, std::function<void(platform::StopToken)> work,
                                  const Delivery& deliver)
 {
-    auto started = platform::Thread::start(threading, name, platform::ThreadRole::unspecified, std::move(work));
+    auto started = platform::Thread::start(threading, name, platform::ThreadRole::unspecified,
+        [work = std::move(work)](platform::StopToken stop) {
+            const network::SonyGate::Pass pass;
+            work(std::move(stop));
+        });
     if (!started) {
         deliver(SignInOutcome::Failed, nullptr);
         return;

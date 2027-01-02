@@ -181,6 +181,8 @@ auto StreamDock::dock(composition::StateHandle<int> chosen, const std::vector<Pa
         [chosen](std::size_t index) { chosen.set(static_cast<int>(index)); });
     return composition::Element(structure::DockBar(std::move(selection), std::move(items), std::move(trailing)))
         .background(theme::ColourValue(theme::ColourRole::window_background).opacity(scrimOpacity), theme::Shape::capsule())
+        .frame({ .min_width = panelWidth })
+        .focus_section()
         .id(composition::ElementKey{ "stream-dock.tabs" });
 }
 
@@ -229,6 +231,7 @@ auto StreamDock::panel(Panel shown, const DiagnosticsReport& report, composition
         .background(theme::ColourValue(theme::ColourRole::window_background).opacity(scrimOpacity),
             components::GlassPanel::shape(components::PanelRadius::large))
         .glass_panel(components::PanelRadius::large)
+        .focus_section()
         .id(composition::ElementKey{ "stream-dock.panel" });
 }
 

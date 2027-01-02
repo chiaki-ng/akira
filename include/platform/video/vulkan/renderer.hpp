@@ -7,6 +7,10 @@
 #include "platform/video/renderer.hpp"
 #include "platform/video/vulkan/device_handle.hpp"
 #include "platform/video/vulkan/gpu_host.hpp"
+#include "play/frame_queue.hpp"
+#include "play/playout.hpp"
+#include "play/screen_delay.hpp"
+#include "play/stream_rate.hpp"
 
 #include <vulkan/vulkan.h>
 
@@ -43,7 +47,7 @@ class VulkanRenderer final : public VideoRenderer, private FramePass
 {
 public:
     VulkanRenderer(GpuHost& gpu, play::StreamSettings& stream, const play::StreamState& streamState,
-        const network::WireGuardManager& wireGuard, const video::OverlayPalette& palette);
+        const network::WireGuardManager& wireGuard, const video::OverlayPalette& palette, DisplayProvider& display);
     ~VulkanRenderer() override;
     VulkanRenderer(const VulkanRenderer&) = delete;
     VulkanRenderer& operator=(const VulkanRenderer&) = delete;
@@ -58,6 +62,7 @@ public:
     void waitIdle() override;
 
     float getRenderFPS() const override { return m_render_fps.load(std::memory_order_relaxed); }
+    float getQueueMs() const override { return playout().paced ? m_screen_delay.milliseconds() : 0.0f; }
     auto upscaling() const -> play::UpscalingSummary override;
     void setPaused(bool paused) override;
 
@@ -331,6 +336,9 @@ private:
     void retire(Retired retired);
 
     void record(FrameRecorder& frame) override;
+    void advance(const play::Advance& advance) override { m_frames.advance(advance.discarded); }
+    void forget() override { m_frames.clear(); }
+    auto playout() const -> play::Playout;
     void renderVideo(FrameRecorder& frame);
     void recordAcquire(FrameRecorder& frame, const PlaneImport& import);
     void drawVideoFsr(FrameRecorder& frame, const PlaneImport& import, const FsrState& fsr, VideoPush push);
@@ -345,6 +353,7 @@ private:
     const play::StreamState& m_stream_state;
     const network::WireGuardManager& m_wire_guard;
     const video::OverlayPalette& m_palette;
+    DisplayProvider& m_display;
     std::unique_ptr<Presentation> m_presentation;
     std::atomic<bool> m_initialized{false};
     std::atomic<bool> m_paused{false};
@@ -369,7 +378,9 @@ private:
     FsrSummary m_fsr_summary;
 
     std::mutex m_frame_mutex;
-    Frame m_current_frame;
+    play::FrameQueue<Frame> m_frames;
+    play::ScreenDelay m_screen_delay;
+    play::StreamRate m_stream_rate;
     Frame m_last_frame;
     std::atomic<bool> m_frame_bound{false};
 

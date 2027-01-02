@@ -113,9 +113,11 @@ auto VulkanHost::waitIdle() -> VkResult
     return result;
 }
 
-auto VulkanHost::present(platform::vulkan::FramePass& pass) -> std::unique_ptr<platform::vulkan::Presentation>
+auto VulkanHost::present(platform::vulkan::FramePass& pass, platform::DisplayProvider& display,
+    const play::Playout& playout)
+    -> std::unique_ptr<platform::vulkan::Presentation>
 {
-    return std::make_unique<VulkanPresenter>(*this, pass);
+    return std::make_unique<VulkanPresenter>(*this, pass, display, playout);
 }
 
 void VulkanHost::attach(VulkanPresenter* presenter)

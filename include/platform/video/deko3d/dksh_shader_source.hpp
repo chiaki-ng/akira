@@ -14,6 +14,7 @@ class DkshShaderSource final : public ShaderSource
 public:
     explicit DkshShaderSource(std::string directory);
 
+    using ShaderSource::load;
     std::optional<Code> load(StaticShader shader) override;
     std::optional<Code> load(const VideoFragmentVariant& variant) override;
     DitherStrength ditherStrength() const override { return DitherStrength::Uniform; }
@@ -22,8 +23,6 @@ public:
 
 private:
     std::optional<Code> read(std::string_view fileName) const;
-
-    std::string m_directory;
 };
 
 }

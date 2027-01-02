@@ -83,6 +83,12 @@ public:
     auto volume() const -> Volume { return streamVolume; }
     void setVolume(Volume chosen) { streamVolume = chosen; }
 
+    bool framePacing() const { return pacing; }
+    void setFramePacing(bool enabled) { pacing = enabled; }
+    bool frameGeneration() const { return generation; }
+    void setFrameGeneration(bool enabled) { generation = enabled; }
+    bool fullRateGeneration() const { return generateFullRate; }
+    void setFullRateGeneration(bool enabled) { generateFullRate = enabled; }
     bool ditheringEnabled() const { return dithering; }
     void setDitheringEnabled(bool enabled) { dithering = enabled; }
     float ditheringStrength() const { return ditherStrength; }
@@ -143,6 +149,9 @@ private:
         {VideoResolution::P720, VideoFps::Fps30, 5000},
     }};
     bool bitrateUnlocked = false;
+    bool pacing = false;
+    bool generation = false;
+    bool generateFullRate = false;
     bool rcas = false;
     float sharpness = 0.2f;
     ColourAdjustments adjustments;

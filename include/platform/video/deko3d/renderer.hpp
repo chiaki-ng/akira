@@ -16,9 +16,19 @@
 
 
 #include "platform/video/deko3d/frame.hpp"
+#include "platform/video/deko3d/frame_generation_provider.hpp"
+#include "platform/video/deko3d/frame_generator.hpp"
+#include "platform/video/deko3d/frame_textures.hpp"
 #include "platform/video/deko3d/gpu_host.hpp"
 #include "platform/video/deko3d/shader.hpp"
 #include "platform/video/deko3d/shader_source.hpp"
+#include "play/frame_queue.hpp"
+#include "play/generation_timing.hpp"
+#include "play/playout.hpp"
+#include "play/repeat_detector.hpp"
+#include "play/running_average.hpp"
+#include "play/screen_delay.hpp"
+#include "play/stream_rate.hpp"
 
 namespace akira::network {
 class WireGuardManager;
@@ -37,7 +47,8 @@ class Deko3dRenderer : public VideoRenderer, private FramePass
 public:
     Deko3dRenderer(GpuHost& gpu, std::unique_ptr<ShaderSource> shaders, std::string decoderLabel,
         play::StreamSettings& stream, const play::StreamState& streamState, const network::WireGuardManager& wireGuard,
-        const video::OverlayPalette& palette);
+        const video::OverlayPalette& palette, DisplayProvider& display,
+        const FrameGenerationProvider& generation);
     ~Deko3dRenderer() override;
     Deko3dRenderer(const Deko3dRenderer&) = delete;
     Deko3dRenderer& operator=(const Deko3dRenderer&) = delete;
@@ -51,6 +62,11 @@ public:
 
     void setStreamStats(const play::StreamStats& stats) override { m_stats = stats; }
     float getRenderFPS() const override { return m_render_fps.load(std::memory_order_relaxed); }
+    float getDrawMs() const override { return m_presentation ? m_presentation->drawMs() : 0.0f; }
+    int getGameFPS() const override { return m_game_fps.load(std::memory_order_relaxed); }
+    float getGenerationMs() const override { return m_generation_time.milliseconds(); }
+    float getQueueMs() const override { return playout().paced ? m_screen_delay.milliseconds() : 0.0f; }
+    float getGeneratedFPS() const override { return m_generated_fps.load(std::memory_order_relaxed); }
     auto upscaling() const -> play::UpscalingSummary override;
     void setPaused(bool paused);
     void updateResolution(int width, int height) { m_frame_width = width; m_frame_height = height; }
@@ -63,6 +79,7 @@ public:
 private:
     GpuHost& m_gpu;
     const video::OverlayPalette& m_palette;
+    DisplayProvider& m_display;
     std::unique_ptr<Presentation> m_presentation;
     std::unique_ptr<ShaderSource> m_shaders;
     std::string m_decoder_label;
@@ -86,8 +103,7 @@ private:
 
     dk::UniqueCmdBuf m_update_cmdbuf;
     GpuBuffer m_update_cmdmem;
-    uint32_t m_update_cmdmem_slice = 0;
-    static constexpr unsigned UpdateCmdSliceSize = 0x1000;
+    static constexpr unsigned UpdateCmdSize = 0x1000;
 
     std::optional<Shader> m_vertex_shader;
 
@@ -100,48 +116,42 @@ private:
 
     GpuBuffer m_vertex_buffer;
 
-    dk::ImageLayout m_luma_layout;
-    dk::ImageLayout m_chroma_layout;
+    std::optional<FrameTextures> m_textures;
+    std::unique_ptr<FrameGenerator> m_generator;
 
-    struct FrameFormat {
-        int width = 0;
-        int height = 0;
-        PlaneLayout layout = PlaneLayout::BlockLinear;
-        uint32_t lumaPitch = 0;
-        uint32_t chromaPitch = 0;
+    struct Prepared {
+        VideoFrame earlier;
+        VideoFrame later;
+        std::vector<FrameGenerator::Between> betweens;
 
-        bool operator==(const FrameFormat& other) const = default;
+        auto joins(const VideoFrame& first, const VideoFrame& second) const -> bool;
     };
 
-    FrameFormat m_frame_format;
+    std::optional<Prepared> m_prepared;
+    std::optional<Prepared> m_playing;
+    std::optional<play::BetweenStep> m_step;
+    play::RepeatDetector m_repeats;
+    play::StreamRate m_stream_rate;
+    std::atomic<int> m_game_fps{ 0 };
+    play::GenerationTiming m_generation_timing;
+    play::RunningAverage m_generation_time;
+    std::uint64_t m_generated = 0;
+    std::uint64_t m_generated_ahead = 0;
+    std::uint64_t m_generator_busy = 0;
+    const FrameGenerationProvider& m_generation;
 
-    struct FrameMapping {
-        uint64_t cacheKey = 0;
-        uint64_t generation = 0;
-        void* storage = nullptr;
-        size_t size = 0;
-        size_t chromaOffset = 0;
-        dk::UniqueMemBlock memblock;
-        dk::Image luma;
-        dk::Image chroma;
-        dk::ImageDescriptor lumaDesc;
-        dk::ImageDescriptor chromaDesc;
-    };
-
-    std::vector<FrameMapping> m_frame_mappings;
-    int m_current_mapping_index = -1;
-
-    std::optional<int> m_luma_texture_id;
-    std::optional<int> m_chroma_texture_id;
-
-    bool m_textures_initialized = false;
-
-    static FrameFormat formatOf(const VideoFrame& frame);
     bool setupTextures(const VideoFrame& frame);
-    void initializePlaneLayout(dk::ImageLayout& layout, DkImageFormat format, int width, int height, uint32_t pitch) const;
+    void setupGenerator(const VideoFrame& frame);
+    void logGenerationTiming();
+    auto newestFrame() -> std::optional<VideoFrame>;
+    void remember(const VideoFrame& frame);
+    [[nodiscard]] auto generate(const VideoFrame& earlier, const VideoFrame& later, std::uint32_t betweens)
+        -> std::optional<Prepared>;
+    [[nodiscard]] auto repeats(const VideoFrame& frame) -> bool;
+    void showArrived(const VideoFrame& arrived, FrameRecorder& recorder);
+    void playBetween(const VideoFrame& earlier, const VideoFrame& later, std::uint32_t betweens);
+    [[nodiscard]] auto showBetween(FrameRecorder& recorder) -> bool;
     void releaseTextures();
-    void dropOtherGenerations(std::uint64_t generation);
-    void updateFrameBindings(const VideoFrame& frame, FrameRecorder& recorder);
     void recordStaticVideoCommands();
 
     auto reserve(GpuBuffer::Kind kind, std::uint32_t size, std::uint32_t alignment) -> std::optional<GpuBuffer>;
@@ -217,20 +227,27 @@ private:
     std::mutex m_frame_ring_mutex;
     std::array<std::optional<VideoFrame>, FRAME_RING_SIZE> m_frame_ring;
     int m_frame_ring_index = 0;
-    std::optional<VideoFrame> m_current_frame;
+    play::FrameQueue<VideoFrame> m_frames;
+    play::ScreenDelay m_screen_delay;
 
     static void copyPlane(const VideoFrame& frame, size_t offset, uint32_t pitch,
                           uint32_t rowBytes, int rows, std::span<uint8_t> dst);
     static size_t blockLinearOffset(uint32_t x, uint32_t y, uint32_t pitch, uint32_t blockHeightLog2);
 
     void record(FrameRecorder& frame) override;
+    void advance(const play::Advance& advance) override;
+    void forget() override { m_frames.clear(); }
+    void choose(std::optional<play::BetweenStep> between) override { m_step = between; }
+    void prepareNext(std::uint32_t betweens) override;
+    auto playout() const -> play::Playout;
     void renderVideo(FrameRecorder& frame);
     void recordPresentedFrame();
-    std::uint64_t m_bound_mappings = 0;
 
     uint64_t m_render_frame_count = 0;
     std::chrono::steady_clock::time_point m_render_fps_start;
     std::atomic<float> m_render_fps{0.0f};
+    std::atomic<float> m_generated_fps{0.0f};
+    std::uint32_t m_generated_frame_count = 0;
     bool m_render_fps_init = false;
 
 };

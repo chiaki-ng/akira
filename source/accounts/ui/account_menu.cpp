@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "accounts/ui/account_avatar.hpp"
+#include "app/ui/pill.hpp"
 #include "util/text_format.hpp"
 
 namespace akira::accounts::ui {
@@ -87,12 +88,7 @@ auto AccountMenu::body(composition::Context& context) const -> composition::Elem
 
 auto AccountMenu::legacyBadge(const app::Strings& strings) -> composition::Element
 {
-    return components::Text(strings.text("akira/settings/profile_legacy"))
-        .font(theme::Font::caption.weight(theme::Font::Weight::semibold))
-        .foreground_style(theme::ColourRole::orange)
-        .line_limit(1)
-        .padding(theme::Insets::symmetric(theme::Space{ 8.0F }, theme::Space{ 3.0F }))
-        .background(theme::ColourValue(theme::ColourRole::orange).opacity(0.16F), theme::Shape::capsule())
+    return composition::Element(app::ui::Pill(strings.text("akira/settings/profile_legacy")))
         .id(composition::ElementKey{ "header.account.legacy" });
 }
 

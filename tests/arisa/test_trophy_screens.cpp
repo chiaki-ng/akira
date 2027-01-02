@@ -205,3 +205,23 @@ TEST(arisa_shot_trophies_not_linked)
     CHECK(trophies.shots.has("trophies.not-linked"));
     CHECK(trophies.shots.write("trophies_not_linked"));
 }
+
+TEST(menu_entered_from_a_page_keeps_that_page)
+{
+    using arisa::provider::Button;
+    using arisa::provider::Buttons;
+    constexpr int longestWalk = 8;
+    for (int drop = 0; drop < 5; ++drop)
+    {
+        TrophyShots trophies;
+        REQUIRE(trophies.start());
+        for (int step = 0; step < drop; ++step)
+            REQUIRE(trophies.shots.pad(Buttons{ Button::dpad_down }));
+        CHECK(!trophies.shots.focusedWithin("rail"));
+        for (int step = 0; step < longestWalk && !trophies.shots.focusedWithin("rail"); ++step)
+            REQUIRE(trophies.shots.pad(Buttons{ Button::dpad_left }));
+        CHECK(trophies.shots.focusedWithin("rail"));
+        CHECK(trophies.shots.focusedWithin("rail.stop.1"));
+        CHECK(trophies.shots.model.view().get().page == ShellModel::Page::Trophies);
+    }
+}

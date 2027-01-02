@@ -1,11 +1,13 @@
 #pragma once
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <string_view>
 
 #include "platform/video/deko3d/frame_decoder.hpp"
+#include "platform/video/deko3d/frame_generation_provider.hpp"
 #include "platform/video/deko3d/gpu_host.hpp"
 #include "platform/video/deko3d/shader_source.hpp"
 #include "platform/video/overlay_palette.hpp"
@@ -45,6 +47,8 @@ public:
         const play::StreamState& streamState;
         const network::WireGuardManager& wireGuard;
         const video::OverlayPalette& palette;
+        DisplayProvider& display;
+        const FrameGenerationProvider& generation;
     };
 
     Deko3dVideoProvider(const char* name, Presentation presentation, DecoderChoice decoder, ShaderFactory makeShaders,
@@ -56,7 +60,7 @@ public:
     const char* name() const override { return m_name; }
     std::string_view decoderName() const override { return active().name; }
     std::string_view decoderStat() const override { return active().stat; }
-    VideoOptions options() const override { return {}; }
+    VideoOptions options() const override { return { .frameGeneration = true }; }
 
     VideoDecoder* decoder() override;
     VideoDecoder& ensureDecoder() override;

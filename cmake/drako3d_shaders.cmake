@@ -47,3 +47,8 @@ drako3d_shader(frag video_fsh.glsl video_fsh_dither_easu DITHER_NOISE FSR_EASU)
 drako3d_shader(frag video_fsh.glsl video_fsh_rcas FSR_RCAS)
 drako3d_shader(frag video_fsh.glsl video_fsh_pass FSR_PASS)
 message(STATUS "Compiled drako3d shaders to ${DRAKO3D_SHADER_OUTPUT_DIR}")
+
+include(framegen_shaders)
+set(FRAMEGEN_COMPILER ${UAM2_EXE})
+set(FRAMEGEN_OUTPUT_DIR "${DRAKO3D_SHADER_OUTPUT_DIR}/drako3d/framegen")
+framegen_shaders()

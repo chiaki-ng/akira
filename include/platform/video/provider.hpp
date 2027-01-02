@@ -16,6 +16,7 @@ struct VideoOptions
 {
     bool softwareHevc = false;
     bool zeroCopy = false;
+    bool frameGeneration = false;
 };
 
 struct FrameInfo

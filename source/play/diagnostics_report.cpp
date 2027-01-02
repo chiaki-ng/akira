@@ -185,7 +185,7 @@ auto DiagnosticsReport::decodeStage() const -> Stage
     const StreamStats& stats = sample.stats;
     const std::uint64_t errors = history.recent(&DiagnosticsHistory::Interval::decodeErrors);
     const Tone source = history.empty() ? Tone::Neutral : ratioTone(stats.source_fps, std::max(1, stats.requested_fps));
-    return Stage{ .kind = StageKind::Decode,
+    Stage shown{ .kind = StageKind::Decode,
         .headline = oneDecimal(stats.source_fps),
         .unit = "akira/diagnostics/unit_fps",
         .tone = std::max(source, countTone(errors, true)),
@@ -193,38 +193,58 @@ auto DiagnosticsReport::decodeStage() const -> Stage
         .rows = { Row{ .label = "akira/diagnostics/errors", .value = std::to_string(errors), .tone = countTone(errors, true) },
             Row{ .label = "akira/diagnostics/time",
                 .value = stats.decode_ms > 0.0f ? milliseconds(stats.decode_ms) : std::string(unavailable) } } };
+    if (stats.game_fps > 0)
+        shown.rows.push_back(Row{ .label = "akira/diagnostics/game", .value = std::to_string(stats.game_fps) + " fps" });
+    return shown;
+}
+
+auto DiagnosticsReport::loadTone(double spent, double limit) -> Tone
+{
+    if (spent < limit * 0.75)
+        return Tone::Good;
+    return spent < limit ? Tone::Warning : Tone::Bad;
 }
 
 auto DiagnosticsReport::renderStage() const -> Stage
 {
     const StreamStats& stats = sample.stats;
-    const double budget = budgetMilliseconds();
-    Tone tone = Tone::Bad;
-    if (stats.visual_ms < budget * 0.6)
-        tone = Tone::Good;
-    else if (stats.visual_ms < budget * 0.9)
-        tone = Tone::Warning;
+    const bool measured = stats.draw_ms > 0.0f;
+    const bool generating = stats.generation_ms > 0.0f;
+    const float gpu = stats.draw_ms + stats.generation_ms;
+    const Tone decode = loadTone(stats.decode_ms, budgetMilliseconds());
     return Stage{ .kind = StageKind::Render,
-        .headline = millisecondsNumber(stats.visual_ms),
-        .unit = "akira/diagnostics/unit_ms_frame",
-        .tone = tone,
+        .headline = measured ? akira::text::format("{} / {}", oneDecimal(gpu),
+                                       oneDecimal(DiagnosticsHistory::gpuBudgetMilliseconds(stats)))
+                             : std::string(unavailable),
+        .unit = "akira/diagnostics/unit_ms",
+        .tone = std::max(measured ? loadTone(gpu, DiagnosticsHistory::gpuLimitMilliseconds(stats)) : Tone::Neutral, decode),
         .series = history.series(&DiagnosticsHistory::Frame::renderMilliseconds),
-        .rows = { Row{ .label = "akira/diagnostics/budget", .value = milliseconds(budget) },
-            Row{ .label = "akira/diagnostics/upscaler",
-                .value = upscaler().value_or("akira/diagnostics/off"),
-                .keyed = !upscaler().has_value() } } };
+        .rows = { Row{ .label = "akira/diagnostics/decode",
+                      .value = stats.decode_ms > 0.0f
+                          ? akira::text::format("{} ms {}", oneDecimal(stats.decode_ms), stats.is_hardware_decoder ? "HW" : "CPU")
+                          : std::string(unavailable),
+                      .tone = decode == Tone::Good ? Tone::Neutral : decode },
+            Row{ .label = "akira/diagnostics/framegen",
+                .value = generating ? akira::text::format("{} ms", oneDecimal(stats.generation_ms)) : "akira/diagnostics/disabled",
+                .keyed = !generating },
+            Row{ .label = "akira/diagnostics/draw",
+                .value = measured ? akira::text::format("{} ms", oneDecimal(stats.draw_ms)) : std::string(unavailable) } } };
 }
 
 auto DiagnosticsReport::displayStage() const -> Stage
 {
     const StreamStats& stats = sample.stats;
+    const bool generating = stats.generated_fps > 0.0f;
     return Stage{ .kind = StageKind::Display,
-        .headline = stats.requested_fps > 0 ? std::to_string(stats.requested_fps) : std::string(unavailable),
+        .headline = stats.screen_hz > 0 ? std::to_string(stats.screen_hz) : std::string(unavailable),
         .unit = "akira/diagnostics/unit_hz",
         .tone = Tone::Neutral,
         .series = history.series(&DiagnosticsHistory::Frame::decodedFps),
         .rows = { Row{ .label = "akira/diagnostics/rendered", .value = akira::text::format("{} fps", oneDecimal(stats.fps)) },
-            Row{ .label = "akira/diagnostics/present", .value = milliseconds(stats.present_ms) },
+            Row{ .label = "akira/diagnostics/generated",
+                .value = generating ? akira::text::format("{} fps", oneDecimal(stats.generated_fps)) : "akira/diagnostics/off",
+                .keyed = !generating },
+            Row{ .label = "akira/diagnostics/present", .value = milliseconds(stats.present_ms + stats.queue_ms) },
             Row{ .label = "akira/diagnostics/jitter", .value = milliseconds(stats.jitter_ms) } } };
 }
 
@@ -288,7 +308,7 @@ auto DiagnosticsReport::presentationSection() const -> Section
         Row{ .label = "akira/diagnostics/source_fps", .value = akira::text::format("{} fps", oneDecimal(stats.source_fps)) },
         Row{ .label = "akira/diagnostics/rendered", .value = akira::text::format("{} fps", oneDecimal(stats.fps)) },
         Row{ .label = "akira/diagnostics/decode", .value = milliseconds(stats.decode_ms) },
-        Row{ .label = "akira/diagnostics/present", .value = milliseconds(stats.present_ms) },
+        Row{ .label = "akira/diagnostics/present", .value = milliseconds(stats.present_ms + stats.queue_ms) },
         Row{ .label = "akira/diagnostics/decoder", .value = sample.decoder.empty() ? std::string(unavailable) : sample.decoder } };
     if (const std::optional<std::string> scaling = upscaler())
         rows.push_back(Row{ .label = "akira/diagnostics/upscaler", .value = *scaling });
@@ -305,8 +325,8 @@ auto DiagnosticsReport::latencySection() const -> Section
     return Section{ .title = "akira/diagnostics/latency",
         .rows = { Row{ .label = "akira/diagnostics/total", .value = shown(stats.total_ms), .tone = tone },
             Row{ .label = "akira/diagnostics/net", .value = shown(stats.net_ms) },
-            Row{ .label = "akira/diagnostics/visual", .value = milliseconds(stats.visual_ms) },
-            Row{ .label = "akira/diagnostics/jitter", .value = milliseconds(stats.jitter_ms) } } };
+            Row{ .label = "akira/diagnostics/decode", .value = milliseconds(stats.decode_ms) },
+            Row{ .label = "akira/diagnostics/present", .value = milliseconds(stats.present_ms + stats.queue_ms) } } };
 }
 
 auto DiagnosticsReport::counters() const -> std::vector<Counter>

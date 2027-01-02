@@ -15,6 +15,8 @@
 #include "app/arisa/vulkan_host.hpp"
 #include "app/screenshot.hpp"
 #include "log/log.hpp"
+#include "platform/display/provider.hpp"
+#include "play/chiaki_core.hpp"
 
 namespace akira::app::arisa {
 
@@ -315,10 +317,12 @@ void VulkanPresenter::Readback::refuse(std::string reason)
         std::exchange(delivery, nullptr)(std::unexpected(std::move(reason)));
 }
 
-VulkanPresenter::VulkanPresenter(VulkanHost& host, platform::vulkan::FramePass& pass)
+VulkanPresenter::VulkanPresenter(VulkanHost& host, platform::vulkan::FramePass& pass,
+    platform::DisplayProvider& display, const play::Playout& playout)
     : host(host)
     , pass(pass)
-    , loop(*this, play::PresentLoop::Pacing{})
+    , display(display)
+    , loop(*this, play::PresentLoop::Pacing{}, playout, display)
 {
     for (std::unique_ptr<FrameSlot>& slot : slots)
         slot = std::make_unique<FrameSlot>(host.device(), host.queueFamilyIndex());
@@ -365,6 +369,21 @@ void VulkanPresenter::capture(StreamCapture::Delivery delivery)
     wanted.emplace(std::move(delivery));
 }
 
+void VulkanPresenter::advance(const play::Advance& advance)
+{
+    pass.advance(advance);
+}
+
+void VulkanPresenter::forget()
+{
+    pass.forget();
+}
+
+void VulkanPresenter::enterPacingThread()
+{
+    play::ChiakiCore::placeCurrentThread(libchiaking::platform::ThreadRole::video);
+}
+
 auto VulkanPresenter::awaitScene(std::chrono::milliseconds limit) -> play::PresentLoop::Scene
 {
     const std::shared_ptr<const provider::FrameSource> source = scenes.load();
@@ -391,6 +410,7 @@ void VulkanPresenter::follow(const Gpu::FrameTarget& frame)
     if (!offered || frame.generation == lentGeneration)
         return;
     lentGeneration = frame.generation;
+    applyInterval();
     log::info("[PRESENT] the lent swapchain is now {}x{}; re-embedding the overlay", frame.extent.width,
         frame.extent.height);
     host.handoff().resize(extent);
@@ -469,8 +489,7 @@ auto VulkanPresenter::seize() -> bool
     }
     overlay.emplace(std::move(*opened));
     scenes.store(std::make_shared<const provider::FrameSource>(overlay->frames()));
-    if (interval)
-        takeover->set_swap_interval(*interval);
+    applyInterval();
     seized.store(true, std::memory_order_release);
     log::info("[PRESENT] took the GPU over: {} lent images, presenting from the stream thread", takeover->image_count());
     return true;
@@ -479,8 +498,15 @@ auto VulkanPresenter::seize() -> bool
 void VulkanPresenter::swapInterval(std::uint32_t value)
 {
     interval = provider::SwapInterval::create(value);
-    if (takeover && interval)
-        takeover->set_swap_interval(*interval);
+    applyInterval();
+}
+
+void VulkanPresenter::applyInterval()
+{
+    if (!takeover || !interval)
+        return;
+    takeover->set_swap_interval(*interval);
+    display.swapIntervalChanged();
 }
 
 void VulkanPresenter::transition(VkCommandBuffer commands, VkImage image, VkImageLayout from, VkImageLayout to)

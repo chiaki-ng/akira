@@ -9,6 +9,7 @@
 #include "app/boot_trace.hpp"
 #include "platform/factory.hpp"
 
+#include <algorithm>
 #include <cstring>
 
 namespace akira::play {
@@ -453,7 +454,17 @@ StreamStats Session::getStreamStats()
     m_platform.pads().fillStreamStats(stats);
 
     if (akira::platform::VideoRenderer* renderer = m_video->renderer())
+    {
         stats.fps = renderer->getRenderFPS();
+        stats.generated_fps = renderer->getGeneratedFPS();
+        stats.game_fps = renderer->getGameFPS();
+        stats.queue_ms = renderer->getQueueMs();
+        const float real = stats.fps - stats.generated_fps;
+        const float drawsPerFrame = real > 0.0f ? std::clamp(stats.fps / real, 1.0f, 4.0f) : 1.0f;
+        stats.draw_ms = renderer->getDrawMs() * drawsPerFrame;
+        stats.generation_ms = stats.generated_fps > 0.0f ? renderer->getGenerationMs() : 0.0f;
+    }
+    stats.screen_hz = m_platform.display().screenRate().value_or(0);
 
     if (akira::platform::VideoDecoder* decoder = m_video->decoder())
     {
@@ -520,8 +531,8 @@ StreamStats Session::getStreamStats()
     stats.visual_ms = stats.decode_ms + stats.present_ms;
     if (stats.rtt_valid)
     {
-        stats.net_ms = stats.rtt_ms * 0.5f + stats.jitter_ms;
-        stats.total_ms = stats.net_ms + stats.visual_ms;
+        stats.net_ms = stats.rtt_ms * 0.5f + (stats.transfer_valid ? stats.transfer_ms : 0.0f);
+        stats.total_ms = stats.net_ms + stats.visual_ms + stats.queue_ms;
         stats.latency_valid = true;
     }
 

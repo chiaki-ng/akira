@@ -93,13 +93,10 @@ auto ShellScreen::body(composition::Context& context) const -> composition::Elem
         return appletNotice();
     const bool connecting = view.phase == ShellModel::Phase::Connecting;
     const bool settings = view.settings && view.phase == ShellModel::Phase::Home;
-    composition::Element shell = dnsCard(exitCard(ending(announced(home(view, railEdge(context), settings), view.phase == ShellModel::Phase::Streaming),
+    composition::Element shell = dnsCard(exitCard(ending(announced(home(view, railEdge(context), settings, context.namespace_id(contentFocus)), view.phase == ShellModel::Phase::Streaming),
                                                       view, context.namespace_id(endingFocus)),
                                              view),
         view, context.namespace_id(dnsFocus));
-    composition::Element panel = components::Group();
-    if (settings)
-        panel = settingsPanel(railEdge(context));
     composition::Element loading = components::Group();
     if (connecting)
         loading = play::ui::ConnectingScreen(view.progress, *parts->stream, *strings, loadingArt(context, view.progress.console));
@@ -110,7 +107,6 @@ auto ShellScreen::body(composition::Context& context) const -> composition::Elem
     if (onboarding)
         flow = accounts::ui::AccountFlow(*profiles, *strings);
     composition::Element shown = linking(std::move(shell)
-                                             .overlay(settings, composition::OverlayLayer::sheet, std::move(panel))
                                              .overlay(connecting, composition::OverlayLayer::sheet, std::move(loading))
                                              .overlay(onboarding, composition::OverlayLayer::sheet, std::move(flow)),
         context);
@@ -159,24 +155,29 @@ auto ShellScreen::railEdge(composition::Context& context) const -> RailEdge
     return parts->settings.model->parts().app.railEdge();
 }
 
-auto ShellScreen::home(const ShellModel::View& view, RailEdge edge, bool sheet) const -> composition::Element
+auto ShellScreen::home(const ShellModel::View& view, RailEdge edge, bool sheet, composition::Namespace::ID content) const
+    -> composition::Element
 {
     const ShellModel::Page shown = view.page;
     ShellModel* held = model;
-    composition::Element rail = Rail(*model, *strings, parts->settings.accounts, edge);
+    const std::optional<RailEdge> beside = sheet ? std::nullopt : std::optional(edge);
     std::vector<composition::Element> layers;
     layers.push_back(backdrop());
-    layers.push_back(page(view, edge));
+    layers.push_back(page(view, beside, content));
     if (edge != RailEdge::Bottom && !sheet)
         layers.push_back(composition::Element(network::ui::NetworkFactsRow(view.network, *strings))
                 .padding(theme::Insets{ .leading = theme::Space{ hintsTrailing },
                     .bottom = theme::Space{ hintsBottom + railBand(edge) } })
                 .frame({ .max_width = composition::infinity, .max_height = composition::infinity,
                     .alignment = composition::Alignment::bottom_leading }));
-    layers.push_back(std::move(rail));
-    layers.push_back(hints(edge));
-    return components::ZStack(components::ZStackOptions{ .alignment = composition::Alignment::top_leading }, std::move(layers))
-        .on_command(provider::Button::y, strings->text("akira/rail/menu"), [held] { held->callRail(); })
+    if (beside)
+        layers.push_back(Rail(*model, *strings, parts->settings.accounts, edge, content));
+    layers.push_back(hints(beside));
+    composition::Element stack =
+        components::ZStack(components::ZStackOptions{ .alignment = composition::Alignment::top_leading }, std::move(layers));
+    if (beside)
+        stack = std::move(stack).on_command(provider::Button::y, strings->text("akira/rail/menu"), [held] { held->callRail(); });
+    return std::move(stack)
         .on_exit_command(strings->text("akira/app/exit"), [held] { held->askExit(); });
 }
 
@@ -194,18 +195,27 @@ auto ShellScreen::backdrop() -> composition::Element
         .id(composition::ElementKey{ "shell.backdrop" });
 }
 
-auto ShellScreen::page(const ShellModel::View& view, RailEdge edge) const -> composition::Element
+auto ShellScreen::page(const ShellModel::View& view, std::optional<RailEdge> edge, composition::Namespace::ID content) const
+    -> composition::Element
 {
     const ShellModel::Page shown = view.page;
     const float railSide = edge == RailEdge::Right ? pageLeading - pageTrailing : 0.0F;
-    return components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
-                                  .spacing = theme::Space{ pageSpacing } },
-        Header(pageTitle(shown), *strings, edge == RailEdge::Bottom ? std::optional(view.network) : std::nullopt,
-            parts->settings.accounts),
-        pageContent(shown)
+    const bool settings = !edge;
+    std::vector<composition::Element> rows;
+    if (!settings)
+        rows.push_back(Header(pageTitle(shown), *strings, edge == RailEdge::Bottom ? std::optional(view.network) : std::nullopt,
+            parts->settings.accounts));
+    rows.push_back((settings ? composition::Element(settings::ui::SettingsScreen(parts->settings, *strings, *model, content))
+                                   .id(composition::ElementKey{ "shell.settings" })
+                             : pageContent(shown))
             .padding(theme::Edge::trailing, theme::Space{ railSide })
             .frame({ .max_width = composition::infinity, .max_height = composition::infinity,
-                .alignment = composition::Alignment::top_leading }))
+                .alignment = composition::Alignment::top_leading })
+            .focus_scope(content));
+    return components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
+                                  .spacing = theme::Space{ pageSpacing } },
+        std::move(rows))
+        .focus_section()
         .padding(theme::Insets{ .top = theme::Space{ edge == RailEdge::Top ? pageTopUnderBar : pageTop },
             .leading = theme::Space{ edge == RailEdge::Left ? pageLeading : pageTrailing },
             .bottom = theme::Space{ edge == RailEdge::Bottom ? pageBottomOverBar : pageBottom },
@@ -238,12 +248,12 @@ auto ShellScreen::pageContent(ShellModel::Page shown) const -> composition::Elem
         .id(composition::ElementKey{ "shell.consoles" });
 }
 
-auto ShellScreen::railBand(RailEdge edge) -> float
+auto ShellScreen::railBand(std::optional<RailEdge> edge) -> float
 {
     return edge == RailEdge::Bottom ? Rail::barHeight + Rail::inset : 0.0F;
 }
 
-auto ShellScreen::hints(RailEdge edge) -> composition::Element
+auto ShellScreen::hints(std::optional<RailEdge> edge) -> composition::Element
 {
     return composition::Element(components::HintBar())
         .foreground_style(theme::ColourRole::secondary_label)
@@ -251,45 +261,6 @@ auto ShellScreen::hints(RailEdge edge) -> composition::Element
         .frame({ .max_width = composition::infinity, .max_height = composition::infinity,
             .alignment = composition::Alignment::bottom_trailing })
         .id(composition::ElementKey{ "shell.hints" });
-}
-
-auto ShellScreen::settingsPanel(RailEdge edge) const -> composition::Element
-{
-    ShellModel* held = model;
-    settings::ui::SettingsModel* settingsModel = parts->settings.model;
-    auto close = [held, settingsModel] {
-        if (settingsModel)
-            settingsModel->close();
-        held->showSettings(false);
-    };
-    composition::Element heading =
-        components::HStack(components::HStackOptions{ .spacing = theme::Space{ 10.0F } },
-            components::Image(components::Image::SystemName{ "settings" })
-                .foreground_style(theme::ColourRole::secondary_label),
-            components::Text(strings->text("akira/tabs/settings")).font(theme::Font::headline),
-            components::Spacer(),
-            components::Button(close,
-                components::Image(components::Image::SystemName{ "close" }).frame({ .width = 22.0F, .height = 22.0F }))
-                .button_style(components::ButtonStyle::glass(theme::Glass::clear()))
-                .button_border_shape(components::ButtonBorderShape::circle())
-                .id(composition::ElementKey{ "settings.close" }))
-            .padding(theme::Insets{ .top = theme::Space{ 16.0F }, .leading = theme::Space{ 22.0F },
-                .trailing = theme::Space{ 18.0F } });
-    composition::Element panel =
-        components::VStack(components::VStackOptions{ .spacing = theme::space::none }, std::move(heading),
-            composition::Element(settings::ui::SettingsScreen(parts->settings, *strings))
-                .frame({ .max_width = composition::infinity, .max_height = composition::infinity }))
-            .frame({ .max_width = composition::infinity, .max_height = composition::infinity })
-            .glass_panel(components::PanelRadius::large);
-    return components::VStack(components::VStackOptions{ .spacing = theme::space::none }, std::move(panel))
-        .padding(theme::Insets{ .top = theme::Space{ settingsTop },
-            .leading = theme::Space{ settingsSide },
-            .bottom = theme::Space{ settingsBottom + railBand(edge) },
-            .trailing = theme::Space{ settingsSide } })
-        .frame({ .max_width = composition::infinity, .max_height = composition::infinity })
-        .background(theme::ColourValue(theme::Colour::hex(0x000000)).opacity(settingsScrim))
-        .on_exit_command(strings->text("akira/common/close"), close)
-        .id(composition::ElementKey{ "settings.panel" });
 }
 
 auto ShellScreen::announced(composition::Element content, bool streaming) const -> composition::Element

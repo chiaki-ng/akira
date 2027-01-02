@@ -49,7 +49,8 @@ bool Deko3dVideoProvider::startRenderer(int width, int height, FrameHooks hooks)
 {
     log::info("Creating {} renderer", name());
     auto renderer = std::make_unique<Deko3dRenderer>(m_presentation.gpu, m_make_shaders(), std::string(decoderStat()),
-        m_presentation.stream, m_presentation.streamState, m_presentation.wireGuard, m_presentation.palette);
+        m_presentation.stream, m_presentation.streamState, m_presentation.wireGuard, m_presentation.palette,
+        m_presentation.display, m_presentation.generation);
     if (!renderer->initialize(width, height))
         return false;
     m_renderer = std::move(renderer);

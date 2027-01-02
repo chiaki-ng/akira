@@ -57,6 +57,12 @@ ARISA_TEST_MODELS   = $(CURDIR)/source/log/log.cpp \
                       $(CURDIR)/source/util/text_format.cpp \
                       $(CURDIR)/source/play/present_timing.cpp \
                       $(CURDIR)/source/play/present_loop.cpp \
+                      $(CURDIR)/source/play/playout_schedule.cpp \
+                      $(CURDIR)/source/play/refresh_clock.cpp \
+                      $(CURDIR)/source/play/generation_timing.cpp \
+                      $(CURDIR)/source/play/screen_delay.cpp \
+                      $(CURDIR)/source/play/repeat_detector.cpp \
+                      $(CURDIR)/source/play/stream_rate.cpp \
                       $(CURDIR)/source/app/strings.cpp \
                       $(CURDIR)/source/consoles/console_entry.cpp \
                       $(CURDIR)/source/consoles/console_list.cpp \
@@ -129,6 +135,7 @@ ARISA_TEST_SCREENS  = $(CURDIR)/source/consoles/ui/console_shelf.cpp \
                       $(CURDIR)/source/play/ui/couch.cpp \
                       $(CURDIR)/source/play/ui/players_panel.cpp \
                       $(CURDIR)/source/play/ui/share_model.cpp \
+                      $(CURDIR)/source/app/ui/pill.cpp \
                       $(CURDIR)/source/play/ui/share_panel.cpp \
                       $(CURDIR)/source/play/ui/share_join.cpp \
                       $(CURDIR)/source/play/ui/share_screen.cpp \
@@ -238,6 +245,12 @@ TEST_SRC     := $(wildcard $(CURDIR)/tests/*.cpp) \
                 $(CURDIR)/source/play/touchpad_area.cpp \
                 $(CURDIR)/source/play/present_timing.cpp \
                 $(CURDIR)/source/play/present_loop.cpp \
+                $(CURDIR)/source/play/playout_schedule.cpp \
+                $(CURDIR)/source/play/refresh_clock.cpp \
+                $(CURDIR)/source/play/generation_timing.cpp \
+                $(CURDIR)/source/play/screen_delay.cpp \
+                $(CURDIR)/source/play/repeat_detector.cpp \
+                $(CURDIR)/source/play/stream_rate.cpp \
                 $(CURDIR)/source/play/audio_gain.cpp \
                 $(CURDIR)/source/play/volume.cpp \
                 $(CURDIR)/source/play/colour_adjustments.cpp \

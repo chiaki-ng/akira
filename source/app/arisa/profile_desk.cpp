@@ -350,6 +350,12 @@ void ProfileDesk::signInWithQr(bool createProfile, Qr progress)
         progress(QrProgress{ .step = QrStep::Failed, .failureKey = "akira/qr_sign_in/status_failed" });
         return;
     }
+    if (!createProfile && services.accounts.isLegacyProfileActive())
+    {
+        log::warning("[ACCOUNTS] refusing a QR sign-in into the active legacy profile");
+        progress(QrProgress{ .step = QrStep::Failed, .failureKey = "akira/pair/mode_mismatch" });
+        return;
+    }
     progress(QrProgress{ .step = QrStep::Preparing });
     psn->signInWithQr(
         [guard = alive, progress](const libchiaking::users::QrSignInState& state) {

@@ -44,6 +44,9 @@
     "body": "Taxa de bits de vídeo pedida pelo túnel WireGuard do Akira, em passos de 500 kbps. O console pode entregar menos.",
     "image": ""
   },
+  "settings/frameGeneration": { "title": "Geração de quadros", "body": "Desenha um quadro extra entre os quadros do console para deixar o movimento mais suave. Aumenta um pouco o atraso dos controles, e movimentos rápidos podem mostrar pequenos defeitos. Uma transmissão de 30 fps passa a 60. Uma de 60 fps passa a 120 na tela do próprio Switch 2. Vale a partir da próxima transmissão.", "image": "" },
+  "settings/frameGenerationFullRate": { "title": "Preencher 120 Hz a partir de 30 fps", "body": "Desenha três quadros extras entre os quadros de um jogo a 30 fps, em vez de um, para usar cada atualização de uma tela de 120 Hz. Fica mais suave, mas uma parte maior da imagem é gerada, então espere mais defeitos e um pouco mais de atraso nos controles. Jogos a 60 fps não são afetados. Vale a partir da próxima transmissão.", "image": "" },
+  "settings/framePacing": { "title": "Ritmo de quadros uniforme", "body": "Mostra os quadros no ritmo da tela, e não no momento em que chegam, o que disfarça variações da rede. Aumenta um pouco o atraso dos controles. Vale a partir da próxima transmissão.", "image": "" },
   "settings/enableDithering": {
     "title": "Dithering",
     "body": "Adiciona um ruído sutil para reduzir as faixas de cor visíveis em gradientes.",

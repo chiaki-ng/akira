@@ -3,6 +3,7 @@
 #include <arisa/components/button.hpp>
 #include <arisa/components/button_style.hpp>
 #include <arisa/components/divider.hpp>
+#include <arisa/components/environment.hpp>
 #include <arisa/components/glass_panel.hpp>
 #include <arisa/components/group.hpp>
 #include <arisa/components/hstack.hpp>
@@ -31,11 +32,13 @@ namespace composition = ::arisa::composition;
 namespace controls = ::arisa::controls;
 namespace theme = ::arisa::theme;
 
-Rail::Rail(ShellModel& model, const app::Strings& strings, accounts::ui::AccountModel* accounts, RailEdge edge)
+Rail::Rail(ShellModel& model, const app::Strings& strings, accounts::ui::AccountModel* accounts, RailEdge edge,
+    composition::Namespace::ID content)
     : model(&model)
     , strings(&strings)
     , accounts(accounts)
     , edge(edge)
+    , content(content)
 {
 }
 
@@ -50,6 +53,7 @@ auto Rail::body(composition::Context& context) const -> composition::Element
     const auto focus = context.state(stopFocus);
     const bool upright = vertical(edge);
     const Look look{ .expanded = !upright || focus.get().has_value(), .vertical = upright, .focus = focus };
+    const composition::ResetFocusAction enter = context.environment(components::Environment::reset_focus);
     ShellModel* held = model;
     std::vector<composition::Element> stops;
     std::vector<std::optional<ShellModel::Page>> shownPages;
@@ -59,11 +63,20 @@ auto Rail::body(composition::Context& context) const -> composition::Element
     {
         if (page == view.page)
             current = index;
-        stops.push_back(stop(title(page), symbol(page), page == view.page, [held, page] { held->show(page); }, index++, look));
+        stops.push_back(stop(title(page), symbol(page), page == view.page,
+            [held, page, enter, content = content] {
+                held->show(page);
+                enter(content);
+            },
+            index++, look));
         shownPages.emplace_back(page);
     }
     stops.push_back(components::Divider());
-    stops.push_back(stop(strings->text("akira/tabs/settings"), "settings", false, [held] { held->showSettings(true); },
+    stops.push_back(stop(strings->text("akira/tabs/settings"), "settings", false,
+        [held, enter, content = content] {
+            held->showSettings(true);
+            enter(content);
+        },
         index++, look));
     if (std::optional<composition::Element> account = profile(context, index, look))
     {
@@ -84,9 +97,13 @@ auto Rail::body(composition::Context& context) const -> composition::Element
     composition::Element panel = std::move(stack)
                                      .padding(theme::Space{ padding })
                                      .glass_panel(components::PanelRadius::large)
-                                     .focus_section()
                                      .on_change(focus.get(),
-                                         [held, shownPages](const std::optional<std::size_t>&, const std::optional<std::size_t>& now) {
+                                         [held, shownPages, focus, current](const std::optional<std::size_t>& before, const std::optional<std::size_t>& now) {
+                                             if (now && !before && *now != current)
+                                             {
+                                                 focus.set(current);
+                                                 return;
+                                             }
                                              if (now && *now < shownPages.size() && shownPages[*now])
                                                  held->show(*shownPages[*now]);
                                          })
@@ -100,6 +117,8 @@ auto Rail::placed(composition::Element panel, bool expanded) const -> compositio
     if (!vertical(edge))
         return std::move(panel)
             .padding(theme::Space{ inset })
+            .frame({ .max_width = composition::infinity })
+            .focus_section()
             .frame({ .max_width = composition::infinity, .max_height = composition::infinity,
                 .alignment = edge == RailEdge::Top ? composition::Alignment::top : composition::Alignment::bottom });
     const composition::Alignment side = edge == RailEdge::Left ? composition::Alignment::leading : composition::Alignment::trailing;
@@ -108,7 +127,7 @@ auto Rail::placed(composition::Element panel, bool expanded) const -> compositio
             .frame({ .max_width = composition::infinity, .max_height = composition::infinity })
             .background(theme::ColourValue(theme::Colour::hex(0x000000)).opacity(expanded ? dimOpacity : 0.0F))
             .allows_hit_testing(false),
-        std::move(panel).padding(theme::Space{ inset }))
+        std::move(panel).padding(theme::Space{ inset }).frame({ .max_height = composition::infinity }).focus_section())
         .frame({ .max_width = composition::infinity, .max_height = composition::infinity, .alignment = side });
 }
 

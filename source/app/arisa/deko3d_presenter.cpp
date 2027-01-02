@@ -1,6 +1,7 @@
 #include "app/arisa/deko3d_presenter.hpp"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstring>
 #include <memory>
@@ -13,6 +14,8 @@
 
 #include "app/arisa/deko3d_host.hpp"
 #include "log/log.hpp"
+#include "platform/display/provider.hpp"
+#include "play/chiaki_core.hpp"
 
 namespace akira::app::arisa {
 
@@ -22,6 +25,9 @@ using Clock = play::PresentLoop::Clock;
 Deko3dPresenter::CommandSlot::CommandSlot(dk::Device device)
     : device(device)
     , commands(dk::CmdBufMaker{device}.setUserData(this).setCbAddMem(&CommandSlot::grow).create())
+    , stamps(dk::MemBlockMaker{device, DK_MEMBLOCK_ALIGNMENT}
+                 .setFlags(DkMemBlockFlags_CpuUncached | DkMemBlockFlags_GpuCached)
+                 .create())
 {
     add(chunkSize);
 }
@@ -60,6 +66,26 @@ auto Deko3dPresenter::CommandSlot::begin() -> dk::CmdBuf
     return commands;
 }
 
+void Deko3dPresenter::CommandSlot::finishDrawing()
+{
+    commands.barrier(DkBarrier_Fragments, 0);
+    commands.reportCounter(DkCounter_Timestamp, stamps.getGpuAddr() + stampBytes);
+    timed = true;
+}
+
+auto Deko3dPresenter::CommandSlot::takeDrawTime() -> std::optional<std::chrono::nanoseconds>
+{
+    if (!std::exchange(timed, false))
+        return std::nullopt;
+    std::array<std::uint64_t, 4> written{};
+    std::memcpy(written.data(), stamps.getCpuAddr(), sizeof(written));
+    const std::uint64_t began = written[1];
+    const std::uint64_t ended = written[3];
+    if (ended <= began)
+        return std::nullopt;
+    return std::chrono::nanoseconds{ static_cast<std::int64_t>(dkTimestampToNs(ended - began)) };
+}
+
 void Deko3dPresenter::CommandSlot::submit(dk::Queue queue)
 {
     queue.submitCommands(commands.finishList());
@@ -67,10 +93,13 @@ void Deko3dPresenter::CommandSlot::submit(dk::Queue queue)
     pending = true;
 }
 
-Deko3dPresenter::Recorder::Recorder(const Deko3dHost& host, dk::CmdBuf commands, const Gpu::FrameTarget& frame)
+Deko3dPresenter::Recorder::Recorder(const Deko3dHost& host, dk::CmdBuf commands, const Gpu::FrameTarget& frame,
+    DkGpuAddr began)
     : commands(commands)
     , frame(frame)
+    , began(began)
 {
+    commands.reportCounter(DkCounter_Timestamp, began);
     commands.bindRenderTargets(&frame.view);
     commands.setViewports(0, { { 0.0f, 0.0f, static_cast<float>(frame.width), static_cast<float>(frame.height), 0.0f,
         1.0f } });
@@ -96,6 +125,13 @@ void Deko3dPresenter::Recorder::flush()
 auto Deko3dPresenter::Recorder::target() -> dk::Image&
 {
     return frame.image;
+}
+
+void Deko3dPresenter::Recorder::waitFor(dk::Fence& fence)
+{
+    commands.waitFence(fence);
+    commands.barrier(DkBarrier_Full, DkInvalidateFlags_Image);
+    commands.reportCounter(DkCounter_Timestamp, began);
 }
 
 Deko3dPresenter::Readback::Readback(dk::Device device, std::uint32_t width, std::uint32_t height,
@@ -152,10 +188,12 @@ void Deko3dPresenter::Readback::refuse(std::string reason)
         std::exchange(delivery, nullptr)(std::unexpected(std::move(reason)));
 }
 
-Deko3dPresenter::Deko3dPresenter(Deko3dHost& host, platform::deko3d::FramePass& pass)
+Deko3dPresenter::Deko3dPresenter(Deko3dHost& host, platform::deko3d::FramePass& pass,
+    platform::DisplayProvider& display, const play::Playout& playout)
     : host(host)
     , pass(pass)
-    , loop(*this, play::PresentLoop::Pacing{})
+    , display(display)
+    , loop(*this, play::PresentLoop::Pacing{}, playout, display)
 {
     for (std::unique_ptr<CommandSlot>& slot : slots)
         slot = std::make_unique<CommandSlot>(host.device());
@@ -236,8 +274,7 @@ auto Deko3dPresenter::seize() -> bool
     overlay.emplace(std::move(*opened));
     scenes.store(std::make_shared<const provider::FrameSource>(overlay->frames()));
     lentGeneration = first->generation;
-    if (interval)
-        takeover->set_swap_interval(*interval);
+    applyInterval();
     const provider::SurfaceSize extent{ .width = provider::SurfaceWidth{ first->width },
         .height = provider::SurfaceHeight{ first->height } };
     host.handoff().offer(overlay->frames(), extent);
@@ -250,8 +287,41 @@ auto Deko3dPresenter::seize() -> bool
 void Deko3dPresenter::swapInterval(std::uint32_t value)
 {
     interval = provider::SwapInterval::create(value);
-    if (takeover && interval)
-        takeover->set_swap_interval(*interval);
+    applyInterval();
+}
+
+void Deko3dPresenter::applyInterval()
+{
+    if (!takeover || !interval)
+        return;
+    takeover->set_swap_interval(*interval);
+    display.swapIntervalChanged();
+}
+
+void Deko3dPresenter::advance(const play::Advance& advance)
+{
+    pass.advance(advance);
+}
+
+void Deko3dPresenter::forget()
+{
+    pass.forget();
+}
+
+void Deko3dPresenter::choose(std::optional<play::BetweenStep> between)
+{
+    pass.choose(between);
+}
+
+void Deko3dPresenter::prepareNext(std::uint32_t betweens)
+{
+    if (takeover)
+        pass.prepareNext(betweens);
+}
+
+void Deko3dPresenter::enterPacingThread()
+{
+    play::ChiakiCore::placeCurrentThread(libchiaking::platform::ThreadRole::video);
 }
 
 auto Deko3dPresenter::awaitScene(std::chrono::milliseconds limit) -> play::PresentLoop::Scene
@@ -271,6 +341,7 @@ void Deko3dPresenter::follow(const Gpu::FrameTarget& frame)
     if (frame.generation == lentGeneration)
         return;
     lentGeneration = frame.generation;
+    applyInterval();
     log::info("[PRESENT] the lent swapchain is now {}x{}; re-embedding the overlay", frame.width, frame.height);
     host.handoff().resize(provider::SurfaceSize{ .width = provider::SurfaceWidth{ frame.width },
         .height = provider::SurfaceHeight{ frame.height } });
@@ -311,6 +382,8 @@ auto Deko3dPresenter::present(play::PresentTiming::Kind, play::PresentTiming&)
     CommandSlot& slot = *slots[next];
     if (!slot.idle())
         return std::unexpected(play::PresentTiming::Miss::busy);
+    if (const std::optional<std::chrono::nanoseconds> drawn = slot.takeDrawTime())
+        drawTime.add(*drawn);
     const std::expected<std::uint32_t, provider::ProviderError> index = takeover->acquire();
     if (!index)
     {
@@ -327,7 +400,7 @@ auto Deko3dPresenter::present(play::PresentTiming::Kind, play::PresentTiming&)
     follow(*frame);
     dk::CmdBuf commands = slot.begin();
     {
-        Recorder recorder(host, commands, *frame);
+        Recorder recorder(host, commands, *frame, slot.drawingBegan());
         pass.record(recorder);
     }
     if (overlay)
@@ -336,6 +409,7 @@ auto Deko3dPresenter::present(play::PresentTiming::Kind, play::PresentTiming&)
             !recorded && overlayFailures++ % 120 == 0)
             log::warning("[PRESENT] the overlay was not recorded: {}", recorded.error().explanation());
     }
+    slot.finishDrawing();
     startReadback(commands, *frame);
     slot.submit(*queue);
     {

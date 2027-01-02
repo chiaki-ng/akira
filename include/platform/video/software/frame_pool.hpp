@@ -45,7 +45,7 @@ private:
 class FramePool : public std::enable_shared_from_this<FramePool>
 {
 public:
-    static constexpr std::uint32_t Slots = 6;
+    static constexpr std::uint32_t Slots = 10;
 
     static std::optional<std::shared_ptr<FramePool>> create(std::uint32_t width, std::uint32_t height);
 

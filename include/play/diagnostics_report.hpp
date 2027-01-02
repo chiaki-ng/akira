@@ -104,6 +104,7 @@ private:
     auto networkStage() const -> Stage;
     auto assemblyStage() const -> Stage;
     auto decodeStage() const -> Stage;
+    static auto loadTone(double spent, double limit) -> Tone;
     auto renderStage() const -> Stage;
     auto displayStage() const -> Stage;
     auto networkSection() const -> Section;

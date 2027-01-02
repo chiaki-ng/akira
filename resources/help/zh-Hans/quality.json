@@ -44,6 +44,9 @@
     "body": "通过 Akira WireGuard 隧道请求的视频码率，以 500 kbps 为步进。主机实际提供的码率可能更低。",
     "image": ""
   },
+  "settings/frameGeneration": { "title": "帧生成", "body": "在主机画面的帧之间绘制额外的帧，使动态更流畅。会略微增加操作延迟，快速运动时可能出现轻微瑕疵。30 fps 串流会变为 60。60 fps 串流在 Switch 2 自带屏幕上会变为 120。下次开始串流时生效。", "image": "" },
+  "settings/frameGenerationFullRate": { "title": "将 30 fps 补满至 120 Hz", "body": "在 30 fps 游戏的帧之间绘制三个额外的帧而不是一个，以利用 120 Hz 屏幕的每次刷新。画面更流畅，但生成的画面更多，瑕疵和操作延迟也会略微增加。60 fps 游戏不受影响。下次开始串流时生效。", "image": "" },
+  "settings/framePacing": { "title": "均匀帧节奏", "body": "按屏幕刷新显示画面，而不是收到即显示，可掩盖网络时间波动。会略微增加操作延迟。下次开始串流时生效。", "image": "" },
   "settings/enableDithering": {
     "title": "抖动",
     "body": "添加细微噪点，减少渐变中可见的色带。",

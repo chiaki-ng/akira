@@ -1,5 +1,7 @@
 #include "settings/ui/setting_rows.hpp"
 
+#include "app/ui/pill.hpp"
+
 #include <arisa/components/button.hpp>
 #include <arisa/components/button_style.hpp>
 #include <arisa/components/environment.hpp>
@@ -119,6 +121,14 @@ auto SettingRows::section(std::string header, std::vector<composition::Element> 
     if (header.empty())
         return structure::Section(structure::Section::Labels{}, std::move(rows));
     return structure::Section(structure::Section::Labels{ .header = components::Text(std::move(header)) }, std::move(rows));
+}
+
+auto SettingRows::experimentalSection(std::string header, std::vector<composition::Element> rows) const
+    -> composition::Element
+{
+    composition::Element title = components::HStack(components::HStackOptions{ .spacing = theme::Space{ 8.0F } },
+        components::Text(std::move(header)), app::ui::Pill(strings->text("akira/common/experimental")));
+    return structure::Section(structure::Section::Labels{ .header = std::move(title) }, std::move(rows));
 }
 
 }

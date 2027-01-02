@@ -2,6 +2,9 @@
 
 #include <netdb.h>
 
+#include <optional>
+#include <thread>
+
 #include "network/resolver_hook.hpp"
 #include "network/sony_gate.hpp"
 
@@ -53,6 +56,40 @@ TEST(sony_gate_leaves_other_hosts_alone_while_closed)
     CHECK(!SonyGate::refusesUrl("https://example.com/?next=https://m.np.playstation.com"));
     CHECK(!SonyGate::refusesUrl("http://192.168.1.13:9295/sie/ps5/rp/sess/rgst"));
     CHECK(!SonyGate::refusesUrl("https://[fe80::1]:8443/playstation.com"));
+}
+
+TEST(sony_gate_pass_lets_only_its_own_thread_make_sony_requests)
+{
+    const ClosedGate closed;
+    constexpr auto url = "https://ca.account.sony.com/api/authz/v3/oauth/token";
+    {
+        const SonyGate::Pass pass;
+        CHECK(!SonyGate::refusesUrl(url));
+        bool refusedElsewhere = false;
+        std::thread([&refusedElsewhere] { refusedElsewhere = SonyGate::refusesUrl(url); }).join();
+        CHECK(refusedElsewhere);
+    }
+    CHECK(SonyGate::refusesUrl(url));
+}
+
+TEST(resolver_hook_resolves_sony_names_on_a_worker_while_a_pass_is_held)
+{
+    const ClosedGate closed;
+    std::optional<SonyGate::Pass> first(std::in_place);
+    std::optional<SonyGate::Pass> second(std::in_place);
+    const auto refusedOnWorker = [] {
+        bool refused = false;
+        std::thread([&refused] {
+            addrinfo* result = nullptr;
+            refused = ResolverHook::getaddrinfo("ca.account.sony.com", "443", nullptr, &result).has_value();
+        }).join();
+        return refused;
+    };
+    CHECK(!refusedOnWorker());
+    first.reset();
+    CHECK(!refusedOnWorker());
+    second.reset();
+    CHECK(refusedOnWorker());
 }
 
 TEST(resolver_hook_never_resolves_a_sony_name_while_closed)

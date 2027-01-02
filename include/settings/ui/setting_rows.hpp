@@ -47,6 +47,9 @@ public:
     auto section(std::string header, std::vector<::arisa::composition::Element> rows) const
         -> ::arisa::composition::Element;
 
+    auto experimentalSection(std::string header, std::vector<::arisa::composition::Element> rows) const
+        -> ::arisa::composition::Element;
+
     template <class... Rows>
         requires(sizeof...(Rows) > 0 && (std::convertible_to<Rows, ::arisa::composition::Element> && ...))
     auto section(std::string header, Rows&&... rows) const -> ::arisa::composition::Element

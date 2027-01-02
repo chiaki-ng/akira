@@ -1,6 +1,5 @@
 #include "settings/ui/settings_screen.hpp"
 
-#include <arisa/components/control_size.hpp>
 #include <arisa/components/button.hpp>
 #include <arisa/components/button_border_shape.hpp>
 #include <arisa/components/button_role.hpp>
@@ -16,16 +15,19 @@
 #include <arisa/components/vstack.hpp>
 #include <arisa/composition/geometry_proxy.hpp>
 #include <arisa/composition/binding.hpp>
+#include <arisa/composition/content_shape_kinds.hpp>
+#include <arisa/composition/default_focus_evaluation_priority.hpp>
 #include <arisa/composition/namespace.hpp>
 #include <arisa/composition/visibility.hpp>
 #include <arisa/controls/toggle_style.hpp>
 #include <arisa/presentation/alert.hpp>
 #include <arisa/presentation/presentations.hpp>
 #include <arisa/provider/input/buttons.hpp>
-#include <arisa/structure/dock_bar.hpp>
 #include <arisa/structure/form.hpp>
 #include <arisa/structure/form_style.hpp>
+#include <arisa/theme/colour.hpp>
 #include <arisa/theme/glass.hpp>
+#include <arisa/theme/shape.hpp>
 #include <arisa/theme/space.hpp>
 #include <arisa/theme/typography.hpp>
 
@@ -68,15 +70,18 @@ namespace provider = ::arisa::provider;
 namespace structure = ::arisa::structure;
 namespace theme = ::arisa::theme;
 
-SettingsScreen::SettingsScreen(Parts parts, const app::Strings& strings)
+SettingsScreen::SettingsScreen(Parts parts, const app::Strings& strings, app::arisa::ShellModel& shell,
+    composition::Namespace::ID home)
     : parts(parts)
     , strings(&strings)
+    , shell(&shell)
+    , home(home)
 {
 }
 
 auto SettingsScreen::pages(const SettingsModel& model) -> std::vector<Page>
 {
-    std::vector<Page> shown;
+    std::vector<Page> shown{ Page::About };
     if (model.features().accounts)
         shown.push_back(Page::Account);
     shown.insert(shown.end(), { Page::General, Page::Picture, Page::Controls });
@@ -85,13 +90,12 @@ auto SettingsScreen::pages(const SettingsModel& model) -> std::vector<Page>
     shown.push_back(Page::Network);
     shown.push_back(Page::Debug);
     shown.push_back(Page::Config);
+    shown.push_back(Page::BuildInfo);
     if (model.parts().developer.powerUserMenuUnlocked())
     {
         shown.push_back(Page::PowerUser);
         shown.push_back(Page::Developer);
     }
-    shown.push_back(Page::BuildInfo);
-    shown.push_back(Page::About);
     return shown;
 }
 
@@ -101,6 +105,16 @@ auto SettingsScreen::next(const std::vector<Page>& shown, Page current, int step
     const int count = static_cast<int>(shown.size());
     const int at = found == shown.end() ? 0 : static_cast<int>(found - shown.begin());
     return shown[static_cast<std::size_t>(((at + step) % count + count) % count)];
+}
+
+void SettingsScreen::turn(const composition::StateHandle<Page>& chosen, const composition::FocusBinding<std::size_t>& focus,
+    SettingsModel& model, const std::vector<Page>& shown, Page current, int step)
+{
+    const Page target = next(shown, current, step);
+    model.close();
+    chosen.set(target);
+    if (focus.get())
+        focus.set(static_cast<std::size_t>(std::ranges::find(shown, target) - shown.begin()));
 }
 
 auto SettingsScreen::title(Page shown) const -> std::string
@@ -143,6 +157,11 @@ auto SettingsScreen::symbol(Page shown) -> std::string
     return "circle";
 }
 
+auto SettingsScreen::developerTool(Page shown) -> bool
+{
+    return shown == Page::PowerUser || shown == Page::Developer;
+}
+
 auto SettingsScreen::content(Page shown) const -> composition::Element
 {
     SettingsModel& model = *parts.model;
@@ -177,59 +196,178 @@ auto SettingsScreen::content(Page shown) const -> composition::Element
     return PictureSection(*parts.picture, model, help, *strings);
 }
 
-auto SettingsScreen::fitted(float wanted, float limit) -> float
+auto SettingsScreen::detailTitle(const SettingsModel::Status& status) const -> std::string
 {
-    return limit > 0.0F ? std::min(wanted, limit - (sideMargin * 2.0F)) : wanted;
+    switch (status.detail)
+    {
+        case SettingsModel::Detail::Mapping: return strings->text("akira/remap/title");
+        case SettingsModel::Detail::Pad: return status.pad < status.pads.size() ? status.pads[status.pad].label : std::string();
+        case SettingsModel::Detail::Logs: return strings->text("akira/settings/dev_logs");
+        case SettingsModel::Detail::DiscoveryLog: return strings->text("akira/settings/discovery_log_viewer");
+        case SettingsModel::Detail::Benchmark: return strings->text("akira/benchmark/title");
+        case SettingsModel::Detail::None: break;
+    }
+    return {};
 }
 
-auto SettingsScreen::detail(const SettingsModel::Status& status, float limit) const -> composition::Element
+auto SettingsScreen::detail(const SettingsModel::Status& status) const -> composition::Element
 {
     SettingsModel* model = parts.model;
-    std::string heading;
     composition::Element shown = components::Group();
-    float width = contentWidth;
     switch (status.detail)
     {
         case SettingsModel::Detail::Mapping:
-            heading = strings->text("akira/remap/title");
             shown = components::ScrollView(play::ui::ButtonBoardView(*parts.mapping, *strings, true));
-            width = boardWidth;
             break;
-        case SettingsModel::Detail::Pad:
-            heading = status.pad < status.pads.size() ? status.pads[status.pad].label : std::string();
-            shown = PadPage(*model, *parts.help, *strings);
-            break;
+        case SettingsModel::Detail::Pad: shown = PadPage(*model, *parts.help, *strings); break;
         case SettingsModel::Detail::Logs:
-            heading = strings->text("akira/settings/dev_logs");
             if (parts.logs)
                 shown = composition::Element(log::ui::LogBrowser(*parts.logs, *strings))
                             .on_appear([logs = parts.logs] { logs->open(); });
             break;
-        case SettingsModel::Detail::DiscoveryLog:
-            heading = strings->text("akira/settings/discovery_log_viewer");
-            shown = DiscoveryLogPage(*model, *strings);
-            break;
-        case SettingsModel::Detail::Benchmark:
-            heading = strings->text("akira/benchmark/title");
-            shown = BenchmarkPage(*model, *strings);
-            break;
+        case SettingsModel::Detail::DiscoveryLog: shown = DiscoveryLogPage(*model, *strings); break;
+        case SettingsModel::Detail::Benchmark: shown = BenchmarkPage(*model, *strings); break;
         case SettingsModel::Detail::None: break;
     }
-    return components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
-                                  .spacing = theme::Space{ 12.0F } },
-        components::HStack(components::HStackOptions{ .spacing = theme::Space{ 10.0F } },
-            components::Button([model] { model->close(); },
-                components::Image(components::Image::SystemName{ "arrow_back" }).frame({ .width = 20.0F, .height = 20.0F }))
+    return std::move(shown)
+        .frame({ .max_width = composition::infinity, .max_height = composition::infinity,
+            .alignment = composition::Alignment::top_leading })
+        .id(composition::ElementKey{ "settings.detail" });
+}
+
+auto SettingsScreen::header(composition::Context& context, Page shown, const SettingsModel::Status& status) const
+    -> composition::Element
+{
+    const composition::ResetFocusAction enter = context.environment(components::Environment::reset_focus);
+    SettingsModel* model = parts.model;
+    const bool nested = status.detail != SettingsModel::Detail::None;
+    std::vector<composition::Element> items;
+    if (nested)
+        items.push_back(components::Button([model] { model->close(); },
+            components::Image(components::Image::SystemName{ "arrow_back" }).frame({ .width = headerIcon, .height = headerIcon }))
                 .button_style(components::ButtonStyle::glass(theme::Glass::clear()))
                 .button_border_shape(components::ButtonBorderShape::circle())
-                .id(composition::ElementKey{ "settings.detail.back" }),
-            components::Text(heading).font(theme::Font::title3).font_weight(theme::Font::Weight::semibold)),
-        std::move(shown)
-            .frame({ .max_width = composition::infinity, .max_height = composition::infinity,
-                .alignment = composition::Alignment::top_leading }))
-        .frame({ .width = fitted(width, limit), .max_height = composition::infinity })
-        .on_exit_command(strings->text("akira/common/back"), [model] { model->close(); })
-        .id(composition::ElementKey{ "settings.detail" });
+                .id(composition::ElementKey{ "settings.detail.back" }));
+    items.push_back(components::Text(title(shown))
+                        .font(theme::Font::title3)
+                        .font_weight(nested ? theme::Font::Weight::medium : theme::Font::Weight::semibold)
+                        .foreground_style(nested ? theme::ColourRole::secondary_label : theme::ColourRole::label)
+                        .line_limit(1));
+    if (nested)
+    {
+        items.push_back(components::Image(components::Image::SystemName{ "chevron_right" })
+                            .foreground_style(theme::ColourRole::secondary_label));
+        items.push_back(components::Text(detailTitle(status))
+                            .font(theme::Font::title3)
+                            .font_weight(theme::Font::Weight::semibold)
+                            .line_limit(1));
+    }
+    items.push_back(components::Spacer());
+    items.push_back(components::Button(
+        [held = shell, model, enter, home = home] {
+            model->close();
+            held->showSettings(false);
+            enter(home);
+        },
+        components::Image(components::Image::SystemName{ "close" }).frame({ .width = headerIcon, .height = headerIcon }))
+            .button_style(components::ButtonStyle::glass(theme::Glass::clear()))
+            .button_border_shape(components::ButtonBorderShape::circle())
+            .id(composition::ElementKey{ "settings.close" }));
+    return components::HStack(components::HStackOptions{ .spacing = theme::Space{ 8.0F } }, std::move(items))
+        .padding(theme::Insets::symmetric(theme::Space{ nested ? 0.0F : formInset }, theme::Space{ 0.0F }))
+        .frame({ .max_width = composition::infinity, .min_height = headerHeight })
+        .focus_section();
+}
+
+auto SettingsScreen::entry(composition::Context& context, const List& list, std::size_t index) const -> composition::Element
+{
+    const composition::ResetFocusAction enter = context.environment(components::Environment::reset_focus);
+    const composition::Namespace::ID body = context.namespace_id(bodyFocus);
+    const Page shown = list.pages[index];
+    const bool selected = index == list.current;
+    const theme::ColourRole ink = selected ? theme::ColourRole::label
+        : developerTool(shown)             ? theme::ColourRole::tertiary_label
+                                           : theme::ColourRole::secondary_label;
+    std::vector<composition::Element> label;
+    label.push_back(components::Image(components::Image::SystemName{ symbol(shown) })
+                        .font(theme::Font::system(entryIconSize, theme::Font::Weight::medium))
+                        .foreground_style(ink)
+                        .frame({ .width = entryIconColumn, .height = entryIconColumn }));
+    if (!list.compact)
+        label.push_back(components::Text(title(shown))
+                            .font(theme::Font::callout)
+                            .font_weight(theme::Font::Weight::medium)
+                            .foreground_style(ink)
+                            .line_limit(1));
+    composition::Element row =
+        components::HStack(components::HStackOptions{ .alignment = components::VerticalAlignment::center,
+                               .spacing = theme::Space{ 12.0F } },
+            std::move(label))
+            .padding(theme::Insets::symmetric(theme::Space{ list.compact ? 0.0F : entryInset }, theme::Space{ 0.0F }))
+            .frame({ .max_width = composition::infinity, .min_height = entryHeight,
+                .alignment = list.compact ? composition::Alignment::center : composition::Alignment::leading })
+            .background(theme::ColourValue(theme::ColourRole::accent).opacity(selected ? selectedOpacity : 0.0F),
+                theme::Shape::rounded(entryRadius));
+    return components::Button(
+        [model = parts.model, chosen = list.chosen, shown, selected, enter, body] {
+            if (!selected)
+            {
+                model->close();
+                chosen.set(shown);
+            }
+            enter(body);
+        },
+        std::move(row))
+        .button_style(components::ButtonStyle::plain())
+        .content_shape(composition::ContentShapeKinds::interaction | composition::ContentShapeKinds::focus_effect,
+            theme::Shape::rounded(entryRadius))
+        .focused(list.focus, index)
+        .id(composition::ElementKey{ "settings.page." + std::to_string(static_cast<int>(shown)) });
+}
+
+auto SettingsScreen::categories(composition::Context& context, const List& list) const -> composition::Element
+{
+    const composition::ResetFocusAction enter = context.environment(components::Environment::reset_focus);
+    SettingsModel* model = parts.model;
+    std::vector<composition::Element> entries;
+    for (std::size_t index = 0; index < list.pages.size(); ++index)
+    {
+        if (developerTool(list.pages[index]) && (index == 0 || !developerTool(list.pages[index - 1])))
+            entries.push_back(components::Divider());
+        entries.push_back(entry(context, list, index));
+    }
+    std::vector<composition::Element> column;
+    if (!list.compact)
+        column.push_back(components::Text(strings->text("akira/tabs/settings"))
+                             .font(theme::Font::title)
+                             .font_weight(theme::Font::Weight::bold)
+                             .line_limit(1)
+                             .padding(theme::Edge::leading, theme::Space{ entryInset }));
+    column.push_back(components::ScrollView(components::VStack(
+        components::VStackOptions{ .alignment = components::HorizontalAlignment::leading, .spacing = theme::Space{ entrySpacing } },
+        std::move(entries))));
+    return components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
+                                  .spacing = theme::Space{ 10.0F } },
+        std::move(column))
+        .frame({ .width = list.compact ? compactListWidth : listWidth, .max_height = composition::infinity,
+            .alignment = composition::Alignment::top_leading })
+        .focus_section()
+        .default_focus(list.focus, list.current, composition::DefaultFocusEvaluationPriority::user_initiated)
+        .on_change(list.focus.get(),
+            [model, pages = list.pages, chosen = list.chosen](
+                const std::optional<std::size_t>&, const std::optional<std::size_t>& now) {
+                if (!now || *now >= pages.size() || pages[*now] == chosen.get())
+                    return;
+                model->close();
+                chosen.set(pages[*now]);
+            })
+        .on_exit_command(strings->text("akira/common/close"),
+            [held = shell, model, enter, home = home] {
+                model->close();
+                held->showSettings(false);
+                enter(home);
+            })
+        .id(composition::ElementKey{ "settings.pages" });
 }
 
 auto SettingsScreen::presented(composition::Element screen, const SettingsModel::Status& status) const
@@ -282,56 +420,53 @@ auto SettingsScreen::body(composition::Context& context) const -> composition::E
     const auto chosen = context.state(page);
     const Page current = std::ranges::contains(shown, chosen.get()) ? chosen.get() : Page::About;
     const auto measured = context.state(available);
-    composition::Binding<std::size_t> selection(
-        [chosen, shown] {
-            const auto found = std::ranges::find(shown, chosen.get());
-            return found == shown.end() ? std::size_t{ 0 } : static_cast<std::size_t>(found - shown.begin());
-        },
-        [chosen, shown, model = parts.model](std::size_t index) {
-            if (index < shown.size())
-            {
-                model->close();
-                chosen.set(shown[index]);
-            }
-        });
-    std::vector<structure::DockBar::Item> tabs;
-    for (const Page tab : shown)
-        tabs.push_back({ title(tab), symbol(tab) });
-    composition::Element body = status.detail == SettingsModel::Detail::None ? content(current).frame({ .width = fitted(contentWidth, measured.get()), .max_height = composition::infinity })
-                                                                               : detail(status, measured.get());
+    const auto focus = context.state(entryFocus);
+    const std::size_t index = static_cast<std::size_t>(std::ranges::find(shown, current) - shown.begin());
+    const List list{ .pages = shown,
+        .current = index,
+        .compact = measured.get() > 0.0F && measured.get() < compactBelow,
+        .chosen = chosen,
+        .focus = focus };
+    const float beside = (list.compact ? compactListWidth : listWidth) + columnGap;
+    const std::optional<float> width = measured.get() > beside
+        ? std::optional(std::min(pageMaxWidth, measured.get() - beside))
+        : std::nullopt;
     SettingsModel* model = parts.model;
-    composition::Element screen =
-        components::VStack(components::VStackOptions{ .spacing = theme::space::none },
-            composition::Element(structure::DockBar(std::move(selection), std::move(tabs), {},
-                                     structure::DockBar::Options{ .follows_focus = true, .scrolls = true }))
-                .control_size(components::ControlSize::small)
-                .labels_hidden()
-                .padding(theme::Edge::top, theme::Space{ 8.0F })
-                .id(composition::ElementKey{ "settings.pages" }),
-            composition::Element(components::Group()).frame({ .height = 14.0F }),
-            components::Divider(),
+    const bool nested = status.detail != SettingsModel::Detail::None;
+    composition::Element body = nested ? detail(status) : content(current);
+    composition::Element column =
+        components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
+                               .spacing = theme::Space{ 10.0F } },
+            header(context, current, status),
             std::move(body)
                 .form_style(structure::FormStyle::cards())
                 .toggle_style(controls::ToggleStyle::checkbox())
                 .scroll_content_background(composition::Visibility::hidden)
-                .padding(theme::Edge::top, theme::Space{ 6.0F })
-                .frame({ .max_width = composition::infinity, .max_height = composition::infinity,
-                    .alignment = composition::Alignment::top }))
+                .frame({ .width = width, .max_height = composition::infinity, .alignment = composition::Alignment::top_leading })
+                .focus_scope(context.namespace_id(bodyFocus))
+                .focus_section())
+            .frame({ .width = width, .max_height = composition::infinity, .alignment = composition::Alignment::top_leading })
+            .on_exit_command(strings->text("akira/common/back"), [model, nested, focus, index] {
+                if (nested)
+                    model->close();
+                else
+                    focus.set(index);
+            });
+    composition::Element screen =
+        components::HStack(components::HStackOptions{ .alignment = components::VerticalAlignment::top,
+                               .spacing = theme::Space{ columnGap } },
+            categories(context, list), std::move(column))
             .frame({ .max_width = composition::infinity, .max_height = composition::infinity,
-                .alignment = composition::Alignment::top })
+                .alignment = composition::Alignment::top_leading })
             .on_geometry_change(
                 std::type_identity<float>{}, [](const composition::GeometryProxy& proxy) { return proxy.size().width; },
                 [measured](const float& width) { measured.set(width); })
             .on_command(provider::Button::l, strings->text("akira/settings/previous_page"),
-                [chosen, shown, current, model] {
-                    model->close();
-                    chosen.set(next(shown, current, -1));
-                })
+                [chosen, shown, current, model, focus] { SettingsScreen::turn(chosen, focus, *model, shown, current, -1); })
             .on_command(provider::Button::r, strings->text("akira/settings/next_page"),
-                [chosen, shown, current, model] {
-                    model->close();
-                    chosen.set(next(shown, current, 1));
-                });
+                [chosen, shown, current, model, focus] { SettingsScreen::turn(chosen, focus, *model, shown, current, 1); })
+            .on_disappear([model] { model->close(); })
+            .id(composition::ElementKey{ "settings.panel" });
     return presented(std::move(screen), status);
 }
 

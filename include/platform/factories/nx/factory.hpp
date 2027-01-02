@@ -5,6 +5,7 @@
 #include "platform/pads/couch/provider.hpp"
 #include "platform/stats/nxext/provider.hpp"
 #include "platform/updates/github/provider.hpp"
+#include "platform/video/deko3d/block_match_provider.hpp"
 
 namespace akira::platform
 {
@@ -38,6 +39,7 @@ private:
     github::GithubUpdateProvider m_updates;
     nxext::NxextStatsProvider m_stats;
     couch::CouchPadProvider m_pads;
+    deko3d::BlockMatchProvider m_generation{ 180, 1 };
 };
 
 }

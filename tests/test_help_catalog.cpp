@@ -33,11 +33,12 @@ TEST(help_catalog_merges_a_locale_over_the_base)
 TEST(help_catalog_has_every_row_the_arisa_settings_show)
 {
     const HelpCatalog help(std::filesystem::path(AKIRA_RESOURCES_DIR) / "help", "");
-    constexpr std::array<std::string_view, 15> rows{
+    constexpr std::array<std::string_view, 18> rows{
         "settings/streamProfile", "settings/localResolution", "settings/localFps", "settings/localBitrate",
         "settings/remoteResolution", "settings/remoteFps", "settings/remoteBitrate", "settings/upscaleTarget",
         "settings/rcasEnabled", "settings/rcasSharpness", "settings/touchpad", "settings/swipeGestures",
         "settings/rumbleSource", "settings/hapticIntensity", "settings/natType",
+        "settings/frameGeneration", "settings/frameGenerationFullRate", "settings/framePacing",
     };
     for (const std::string_view row : rows)
     {

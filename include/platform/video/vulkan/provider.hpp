@@ -52,7 +52,7 @@ class VulkanVideoProvider final : public VideoProvider
 public:
     VulkanVideoProvider(GpuHost& gpu, play::StreamSettings& stream, const play::StreamState& streamState,
         const settings::DeveloperSettings& developer, const network::WireGuardManager& wireGuard,
-        const video::OverlayPalette& palette);
+        const video::OverlayPalette& palette, DisplayProvider& display);
     ~VulkanVideoProvider() override;
     VulkanVideoProvider(const VulkanVideoProvider&) = delete;
     VulkanVideoProvider& operator=(const VulkanVideoProvider&) = delete;
@@ -78,6 +78,7 @@ private:
     const settings::DeveloperSettings& m_developer;
     const network::WireGuardManager& m_wire_guard;
     const video::OverlayPalette& m_palette;
+    DisplayProvider& m_display;
     std::unique_ptr<akira::platform::viddec::ViddecDecoder> m_decoder;
     std::unique_ptr<akira::platform::software::HevcDecoder> m_software;
     std::unique_ptr<VulkanRenderer> m_renderer;

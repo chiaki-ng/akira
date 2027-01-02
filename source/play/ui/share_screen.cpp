@@ -19,6 +19,8 @@
 #include <utility>
 #include <vector>
 
+#include "app/ui/pill.hpp"
+
 namespace akira::play::ui {
 
 namespace components = ::arisa::components;
@@ -50,7 +52,9 @@ auto ShareScreen::heading(const char* title, const char* hint) const -> composit
 {
     return components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
                                   .spacing = theme::Space{ 6.0F } },
-        components::Text(strings->text(title)).font(theme::Font::title2).font_weight(theme::Font::Weight::semibold),
+        components::HStack(components::HStackOptions{ .spacing = theme::Space{ 10.0F } },
+            components::Text(strings->text(title)).font(theme::Font::title2).font_weight(theme::Font::Weight::semibold),
+            app::ui::Pill(strings->text("akira/common/experimental"))),
         components::Text(strings->text(hint)).font(theme::Font::callout).foreground_style(theme::ColourRole::secondary_label));
 }
 

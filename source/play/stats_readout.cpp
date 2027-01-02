@@ -213,7 +213,7 @@ auto StatsReadout::latency() const -> Cell
 auto StatsReadout::bar() const -> Bar
 {
     const StreamStats& stats = sample.stats;
-    const float total = stats.latency_valid ? stats.total_ms : stats.visual_ms;
+    const float total = stats.latency_valid ? stats.total_ms : stats.visual_ms + stats.queue_ms;
     const float filled = std::clamp(total / latencyReferenceMs, 0.0f, 1.0f);
     const float network = stats.latency_valid && total > 0.0f ? filled * std::clamp(stats.net_ms / total, 0.0f, 1.0f) : 0.0f;
     return Bar{ .filled = filled, .network = network };

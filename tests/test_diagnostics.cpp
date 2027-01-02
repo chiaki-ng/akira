@@ -30,6 +30,8 @@ auto steady() -> StreamStats
     stats.source_fps = 60.0f;
     stats.measured_bitrate_mbps = 20.0f;
     stats.visual_ms = 6.0f;
+    stats.decode_ms = 4.6f;
+    stats.draw_ms = 1.2f;
     stats.rtt_valid = true;
     stats.rtt_ms = 12.0f;
     return stats;
@@ -116,4 +118,67 @@ TEST(diagnostics_appearance_persists_in_the_overlay_table)
         CHECK(stream.diagnostics() == expected);
     }
     std::filesystem::remove_all(root);
+}
+
+TEST(diagnostics_display_reads_the_screen_and_not_the_stream_setting)
+{
+    StreamStats stats = steady();
+    stats.screen_hz = 120;
+    stats.generated_fps = 59.5f;
+    const DiagnosticsHistory history;
+    const auto displayOf = [&history](const StreamStats& shown) {
+        return DiagnosticsReport({ .stats = shown }, history).stages().back();
+    };
+    CHECK_EQ(displayOf(stats).headline, std::string("120"));
+    CHECK_EQ(displayOf(stats).rows[1].value, std::string("59.5 fps"));
+    stats.generated_fps = 0.0f;
+    CHECK(displayOf(stats).rows[1].keyed);
+    stats.queue_ms = 40.0f;
+    CHECK_EQ(displayOf(stats).rows[2].value, std::string("40 ms"));
+}
+
+TEST(diagnostics_render_adds_up_the_gpu_work_and_lists_decoding_apart)
+{
+    StreamStats stats = steady();
+    const DiagnosticsHistory history;
+    const auto renderOf = [&history](const StreamStats& shown) { return DiagnosticsReport({ .stats = shown }, history).stages()[3]; };
+    CHECK_EQ(renderOf(stats).headline, std::string("1.2 / 16.7"));
+    CHECK_EQ(renderOf(stats).rows[0].value, std::string("4.6 ms CPU"));
+    CHECK(renderOf(stats).rows[1].keyed);
+    CHECK(renderOf(stats).tone == DiagnosticsReport::Tone::Good);
+    stats.draw_ms = 8.0f;
+    stats.generation_ms = 5.3f;
+    CHECK_EQ(renderOf(stats).headline, std::string("13.3 / 16.7"));
+    CHECK_EQ(renderOf(stats).rows[1].value, std::string("5.3 ms"));
+    CHECK(renderOf(stats).tone == DiagnosticsReport::Tone::Good);
+    stats.draw_ms = 12.5f;
+    CHECK(renderOf(stats).tone == DiagnosticsReport::Tone::Warning);
+    stats.draw_ms = 16.0f;
+    CHECK(renderOf(stats).tone == DiagnosticsReport::Tone::Bad);
+    stats.draw_ms = 13.3f;
+    stats.generation_ms = 0.0f;
+    CHECK(renderOf(stats).tone == DiagnosticsReport::Tone::Warning);
+    stats.draw_ms = 8.0f;
+    stats.generation_ms = 5.3f;
+    stats.decode_ms = 20.0f;
+    CHECK(renderOf(stats).tone == DiagnosticsReport::Tone::Bad);
+    CHECK_EQ(renderOf(stats).headline, std::string("13.3 / 16.7"));
+}
+
+TEST(diagnostics_latency_rows_add_up_to_the_total)
+{
+    StreamStats stats = steady();
+    stats.latency_valid = true;
+    stats.net_ms = 1.7f;
+    stats.decode_ms = 9.5f;
+    stats.present_ms = 0.0f;
+    stats.queue_ms = 61.0f;
+    stats.total_ms = 72.2f;
+    const DiagnosticsHistory history;
+    const DiagnosticsReport::Section latency = DiagnosticsReport({ .stats = stats }, history).fullSections().back();
+    REQUIRE(latency.rows.size() == 4);
+    CHECK_EQ(latency.rows[0].value, std::string("72 ms"));
+    CHECK_EQ(latency.rows[1].value, std::string("1.7 ms"));
+    CHECK_EQ(latency.rows[2].value, std::string("9.5 ms"));
+    CHECK_EQ(latency.rows[3].value, std::string("61 ms"));
 }

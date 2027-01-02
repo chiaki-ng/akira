@@ -26,6 +26,8 @@ struct DeviceFeatures {
     std::string videoName;
     bool softwareHevc = false;
     bool zeroCopy = false;
+    bool frameGeneration = false;
+    bool highRefresh = false;
     std::filesystem::path configFile;
     std::filesystem::path buildInfoFile;
     std::filesystem::path logFolder;

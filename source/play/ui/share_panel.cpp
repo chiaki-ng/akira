@@ -23,6 +23,7 @@
 #include <utility>
 #include <vector>
 
+#include "app/ui/pill.hpp"
 #include "play/share/datagram.hpp"
 #include "play/share/host_address.hpp"
 #include "util/text_format.hpp"
@@ -197,6 +198,7 @@ auto SharePanel::row(const ShareModel::Row& shown, std::size_t number) const -> 
         .padding(theme::Insets::symmetric(theme::Space{ 12.0F }, theme::Space{ 8.0F }))
         .frame({ .max_width = composition::infinity, .min_height = 54.0F })
         .background(theme::ColourValue(theme::ColourRole::label).opacity(0.07F), theme::Shape::rounded(12.0F))
+        .focus_section()
         .id(composition::ElementKey{ "share.guest." + key });
 }
 
@@ -219,7 +221,9 @@ auto SharePanel::hosting(const ShareModel::View& view, composition::StateHandle<
                            .foreground_style(theme::ColourRole::secondary_label));
     for (std::size_t index = 0; index < view.rows.size(); ++index)
         rows.push_back(row(view.rows[index], index + 1));
-    rows.push_back(action(strings->text("akira/share/stop"), "share.stop", [held = share] { held->stop(); }));
+    rows.push_back(components::HStack(
+        action(strings->text("akira/share/stop"), "share.stop", [held = share] { held->stop(); }), components::Spacer())
+                       .focus_section());
     return components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
                                   .spacing = theme::Space{ rowSpacing } },
         std::move(rows));
@@ -252,9 +256,11 @@ auto SharePanel::body(composition::Context& context) const -> composition::Eleme
     const auto typed = context.state(guestAddress);
     const auto typedPort = context.state(guestPort);
     std::vector<composition::Element> rows;
-    rows.push_back(components::Text(strings->text("akira/share/title"))
-                       .font(theme::Font::title2)
-                       .font_weight(theme::Font::Weight::semibold));
+    rows.push_back(components::HStack(components::HStackOptions{ .spacing = theme::Space{ 10.0F } },
+        components::Text(strings->text("akira/share/title"))
+            .font(theme::Font::title2)
+            .font_weight(theme::Font::Weight::semibold),
+        app::ui::Pill(strings->text("akira/common/experimental"))));
     if (view.failure)
         rows.push_back(components::Text(strings->text(failureKey(*view.failure)))
                            .font(theme::Font::callout)

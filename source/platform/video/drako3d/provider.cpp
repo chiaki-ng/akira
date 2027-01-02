@@ -17,9 +17,11 @@ namespace akira::platform::drako3d
 
 Drako3dVideoProvider::Drako3dVideoProvider(deko3d::GpuHost& gpu, play::StreamSettings& stream,
     const play::StreamState& streamState, const settings::DeveloperSettings& developer,
-    const network::WireGuardManager& wireGuard, const video::OverlayPalette& palette)
+    const network::WireGuardManager& wireGuard, const video::OverlayPalette& palette,
+    DisplayProvider& display)
     : m_deko3d("drako3d",
-          { .gpu = gpu, .stream = stream, .streamState = streamState, .wireGuard = wireGuard, .palette = palette },
+          { .gpu = gpu, .stream = stream, .streamState = streamState, .wireGuard = wireGuard, .palette = palette,
+              .display = display, .generation = m_generation },
           deko3d::Deko3dVideoProvider::DecoderChoice{ .name = "Switch 2 hardware decoder", .stat = "HW",
               .make =
                   [&developer] {

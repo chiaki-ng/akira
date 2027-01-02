@@ -17,6 +17,16 @@ enum class StaticShader
     BorderFragment,
 };
 
+enum class GeneratorShader
+{
+    Shrink,
+    Search,
+    Settle,
+    Choose,
+    BuildLuma,
+    BuildChroma,
+};
+
 struct VideoFragmentVariant
 {
     bool dithering = false;
@@ -42,12 +52,20 @@ public:
 
     virtual std::optional<Code> load(StaticShader shader) = 0;
     virtual std::optional<Code> load(const VideoFragmentVariant& variant) = 0;
+    std::optional<Code> load(GeneratorShader shader);
     virtual DitherStrength ditherStrength() const = 0;
 
 protected:
+    explicit ShaderSource(std::string directory);
+
     static std::string_view stem(StaticShader shader);
+    static std::string_view stem(GeneratorShader shader);
     static bool isVertex(StaticShader shader);
     static std::optional<std::string> readFile(const std::string& path);
+    const std::string& directory() const { return m_directory; }
+
+private:
+    std::string m_directory;
 };
 
 }

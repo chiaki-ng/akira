@@ -40,7 +40,9 @@ public:
     void retireAfterFrame(std::function<void()> release) override;
     auto submit(const VkSubmitInfo2& submit, VkFence fence) -> VkResult override;
     auto waitIdle() -> VkResult override;
-    auto present(platform::vulkan::FramePass& pass) -> std::unique_ptr<platform::vulkan::Presentation> override;
+    auto present(platform::vulkan::FramePass& pass, platform::DisplayProvider& display,
+        const play::Playout& playout)
+        -> std::unique_ptr<platform::vulkan::Presentation> override;
 
     auto arisa() -> ::arisa::provider::vulkan::VulkanGpu& { return gpu; }
     auto handoff() -> OverlayHandoff& { return overlayHandoff; }

@@ -3,6 +3,7 @@
 #include <string_view>
 #include <utility>
 
+#include "platform/video/deko3d/block_match_provider.hpp"
 #include "platform/video/deko3d/provider.hpp"
 
 namespace akira::settings
@@ -20,7 +21,7 @@ class Drako3dVideoProvider final : public VideoProvider
 public:
     Drako3dVideoProvider(deko3d::GpuHost& gpu, play::StreamSettings& stream, const play::StreamState& streamState,
         const settings::DeveloperSettings& developer, const network::WireGuardManager& wireGuard,
-        const video::OverlayPalette& palette);
+        const video::OverlayPalette& palette, DisplayProvider& display);
     Drako3dVideoProvider(const Drako3dVideoProvider&) = delete;
     Drako3dVideoProvider& operator=(const Drako3dVideoProvider&) = delete;
 
@@ -29,7 +30,7 @@ public:
     const char* name() const override { return m_deko3d.name(); }
     std::string_view decoderName() const override { return m_deko3d.decoderName(); }
     std::string_view decoderStat() const override { return m_deko3d.decoderStat(); }
-    VideoOptions options() const override { return { .softwareHevc = true }; }
+    VideoOptions options() const override { return { .softwareHevc = true, .frameGeneration = true }; }
 
     VideoDecoder* decoder() override { return m_deko3d.decoder(); }
     VideoDecoder& ensureDecoder() override { return m_deko3d.ensureDecoder(); }
@@ -46,6 +47,7 @@ public:
 private:
     static constexpr std::string_view ShaderDirectory = "romfs:/shaders/drako3d";
 
+    deko3d::BlockMatchProvider m_generation{ 540, 3 };
     deko3d::Deko3dVideoProvider m_deko3d;
 };
 

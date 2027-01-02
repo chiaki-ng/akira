@@ -19,6 +19,7 @@
 #include "app/arisa/stream_capture.hpp"
 #include "platform/video/deko3d/gpu_host.hpp"
 #include "play/present_loop.hpp"
+#include "play/running_average.hpp"
 
 namespace akira::app::arisa {
 
@@ -26,7 +27,8 @@ class Deko3dHost;
 
 class Deko3dPresenter final : public platform::deko3d::Presentation, private play::PresentLoop::Target {
 public:
-    Deko3dPresenter(Deko3dHost& host, platform::deko3d::FramePass& pass);
+    Deko3dPresenter(Deko3dHost& host, platform::deko3d::FramePass& pass, platform::DisplayProvider& display,
+        const play::Playout& playout);
     ~Deko3dPresenter() override;
 
     Deko3dPresenter(const Deko3dPresenter&) = delete;
@@ -34,6 +36,8 @@ public:
 
     void frameReady() override;
     void paused(bool paused) override;
+    void sourceRate(std::uint32_t rate) override { loop.sourceRate(rate); }
+    auto drawMs() const -> float override { return drawTime.milliseconds(); }
 
     auto takenOver() const -> bool { return seized.load(std::memory_order_acquire); }
     void capture(StreamCapture::Delivery delivery);
@@ -45,6 +49,7 @@ private:
     static constexpr std::uint32_t slotCount = 3;
     static constexpr std::uint32_t chunkSize = 256 * 1024;
     static constexpr std::uint32_t pixelBytes = 4;
+    static constexpr std::uint32_t stampBytes = 16;
 
     class CommandSlot {
     public:
@@ -55,6 +60,9 @@ private:
 
         auto idle() -> bool;
         auto begin() -> dk::CmdBuf;
+        void finishDrawing();
+        [[nodiscard]] auto takeDrawTime() -> std::optional<std::chrono::nanoseconds>;
+        auto drawingBegan() -> DkGpuAddr { return stamps.getGpuAddr(); }
         void submit(dk::Queue queue);
 
     private:
@@ -64,22 +72,26 @@ private:
         dk::Device device;
         dk::UniqueCmdBuf commands;
         std::vector<dk::UniqueMemBlock> memory;
+        dk::UniqueMemBlock stamps;
+        bool timed = false;
         dk::Fence done{};
         bool pending = false;
     };
 
     class Recorder final : public platform::deko3d::FrameRecorder {
     public:
-        Recorder(const Deko3dHost& host, dk::CmdBuf commands, const Gpu::FrameTarget& frame);
+        Recorder(const Deko3dHost& host, dk::CmdBuf commands, const Gpu::FrameTarget& frame, DkGpuAddr began);
 
         void run(DkCmdList list) override;
         void settle() override;
         void flush() override;
         auto target() -> dk::Image& override;
+        void waitFor(dk::Fence& fence) override;
 
     private:
         dk::CmdBuf commands;
         const Gpu::FrameTarget& frame;
+        DkGpuAddr began;
     };
 
     class Readback {
@@ -104,7 +116,13 @@ private:
     auto present(play::PresentTiming::Kind kind, play::PresentTiming& timing)
         -> std::expected<play::PresentLoop::Presented, play::PresentTiming::Miss> override;
     void swapInterval(std::uint32_t interval) override;
+    void applyInterval();
     auto awaitScene(std::chrono::milliseconds limit) -> play::PresentLoop::Scene override;
+    void advance(const play::Advance& advance) override;
+    void forget() override;
+    void choose(std::optional<play::BetweenStep> between) override;
+    void prepareNext(std::uint32_t betweens) override;
+    void enterPacingThread() override;
     [[nodiscard]] auto seize() -> bool;
     void follow(const Gpu::FrameTarget& frame);
     void collectReadback();
@@ -112,8 +130,10 @@ private:
 
     Deko3dHost& host;
     platform::deko3d::FramePass& pass;
+    platform::DisplayProvider& display;
     std::array<std::unique_ptr<CommandSlot>, slotCount> slots;
     std::uint32_t next = 0;
+    play::RunningAverage drawTime;
     std::optional<Gpu::Takeover> takeover;
     std::optional<Gpu::Overlay> overlay;
     std::optional<::arisa::provider::SwapInterval> interval;

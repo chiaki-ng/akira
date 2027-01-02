@@ -9,6 +9,12 @@
 
 #include <vulkan/vulkan.h>
 
+#include "play/playout.hpp"
+
+namespace akira::platform {
+class DisplayProvider;
+}
+
 namespace akira::platform::vulkan {
 
 class FrameRecorder {
@@ -28,6 +34,8 @@ public:
     virtual ~FramePass() = default;
 
     virtual void record(FrameRecorder& frame) = 0;
+    virtual void advance(const play::Advance& advance) = 0;
+    virtual void forget() = 0;
 };
 
 class Presentation {
@@ -36,6 +44,7 @@ public:
 
     virtual void frameReady() = 0;
     virtual void paused(bool paused) { static_cast<void>(paused); }
+    virtual void sourceRate(std::uint32_t rate) { static_cast<void>(rate); }
 };
 
 class GpuHost {
@@ -60,7 +69,8 @@ public:
     virtual void retireAfterFrame(std::function<void()> release) = 0;
     virtual auto submit(const VkSubmitInfo2& submit, VkFence fence) -> VkResult = 0;
     virtual auto waitIdle() -> VkResult = 0;
-    virtual auto present(FramePass& pass) -> std::unique_ptr<Presentation> = 0;
+    virtual auto present(FramePass& pass, DisplayProvider& display, const play::Playout& playout)
+        -> std::unique_ptr<Presentation> = 0;
 };
 
 }

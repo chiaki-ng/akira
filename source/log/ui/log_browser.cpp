@@ -149,7 +149,8 @@ auto LogBrowser::body(composition::Context& context) const -> composition::Eleme
                 components::Button(strings->text("akira/settings/log_refresh"), components::Image::SystemName{ "refresh" },
                     [held] { held->refresh(); })
                     .button_style(components::ButtonStyle::glass(theme::Glass::clear()))
-                    .id(composition::ElementKey{ "logs.refresh" })),
+                    .id(composition::ElementKey{ "logs.refresh" }))
+                .focus_section(),
             components::Text(path).font(theme::Font::caption).foreground_style(theme::ColourRole::tertiary_label).line_limit(1),
             view.file ? file(view) : folder(view))
             .frame({ .max_width = composition::infinity, .max_height = composition::infinity, .alignment = composition::Alignment::top_leading })
